@@ -1,0 +1,148 @@
+# ahrymx.yazi — keymap
+#
+# Direct keys for what the fingers already know; `,` opens the group menus for
+# the long tail. Everything here is prepended, so Yazi's defaults survive except
+# where a key is deliberately taken over.
+
+# --- Menus -------------------------------------------------------------------
+
+[[mgr.prepend_keymap]]
+on   = ","
+run  = "plugin ahrymx-groups"
+desc = "Groups"
+
+[[mgr.prepend_keymap]]
+on   = "<C-e>"
+run  = "plugin ahrymx-actions"
+desc = "Custom actions, by category"
+
+# The context list: only what fits the hovered file, and — when nothing does —
+# a single row offering to write an action for it.
+[[mgr.prepend_keymap]]
+on   = "<C-Enter>"
+run  = "plugin ahrymx-actions -- context"
+desc = "Actions for this file"
+
+# [b] bookmark here, [u] unbookmark, [g] go to one.
+[[mgr.prepend_keymap]]
+on   = "b"
+run  = "plugin ahrymx-bookmarks"
+desc = "Bookmarks"
+
+# A group worth its own key doesn't need the group list. `,` is taken by the
+# plugin above, so a direct group bind needs a key of its own:
+#
+# [[mgr.prepend_keymap]]
+# on   = "<C-g>"
+# run  = "plugin ahrymx-groups -- v"
+# desc = "View group"
+
+# --- Layout ------------------------------------------------------------------
+
+[[mgr.prepend_keymap]]
+on   = "\\"
+run  = "plugin ahrymx-preview"
+desc = "Toggle the preview underneath"
+
+# --- File operations ---------------------------------------------------------
+#
+# Windows-style. Yazi's own y / x / p / d still work — these are prepended
+# alongside them, not instead of them.
+#
+# `c` is deliberately untouched: it stays Yazi's copy-the-*name* prefix —
+# cc path, cd dirname, cf filename, cn name without extension.
+#
+# <Esc>, not <C-c>, is still what cancels a selection or a prompt.
+
+# `yank` only fills Yazi's own clipboard, which nothing outside Yazi can see.
+# Copying to the system clipboard as well is what makes a paste land in a GUI
+# app. <C-y> is still there for the system clipboard alone.
+# Windows-style select-all, which is also Yazi's own binding — stated here
+# rather than inherited, since the actions menu used to sit on this key.
+[[mgr.prepend_keymap]]
+on   = "<C-a>"
+run  = "select_all --state=true"
+desc = "Select all files"
+
+[[mgr.prepend_keymap]]
+on   = "<C-c>"
+run  = [ "yank", "plugin ahrymx-wl-clipboard" ]
+desc = "Copy file(s), in Yazi and to the system clipboard"
+
+[[mgr.prepend_keymap]]
+on   = "<C-x>"
+run  = [ "yank --cut", "plugin ahrymx-wl-clipboard -- cut" ]
+desc = "Cut file(s), in Yazi and to the system clipboard"
+
+[[mgr.prepend_keymap]]
+on   = "<C-v>"
+run  = "paste"
+desc = "Paste"
+
+[[mgr.prepend_keymap]]
+on   = "r"
+run  = "rename --cursor=before_ext"
+desc = "Rename"
+
+[[mgr.prepend_keymap]]
+on   = "<Delete>"
+run  = "remove"
+desc = "Trash file(s)"
+
+# Enter asks which application; Shift-Enter goes straight to the default one.
+# Directories still walk in on either. `o` mirrors Shift-Enter, because a
+# terminal can only tell the two Enters apart under the kitty keyboard
+# protocol — everywhere else Shift-Enter arrives as a plain Enter.
+[[mgr.prepend_keymap]]
+on   = "<Enter>"
+run  = "plugin ahrymx-confirm-open"
+desc = "Open with…"
+
+[[mgr.prepend_keymap]]
+on   = "<S-Enter>"
+run  = "plugin ahrymx-confirm-open -- direct"
+desc = "Open with the default application"
+
+[[mgr.prepend_keymap]]
+on   = "o"
+run  = "plugin ahrymx-confirm-open -- direct"
+desc = "Open with the default application"
+
+[[mgr.prepend_keymap]]
+on   = "<C-y>"
+run  = "plugin ahrymx-wl-clipboard"
+desc = "Copy file(s) to the system clipboard"
+
+# --- Tabs --------------------------------------------------------------------
+
+[[mgr.prepend_keymap]]
+on   = "["
+run  = "tab_switch -1 --relative"
+desc = "Previous tab"
+
+# Takes over Yazi's "next tab", which does nothing on the last one.
+[[mgr.prepend_keymap]]
+on   = "]"
+run  = "plugin ahrymx-smart-tab"
+desc = "Next tab, or create one"
+
+# Copy took <C-c>, which was "close the current tab, or quit if it is the last".
+# <C-w> is where that reflex lives on Windows anyway.
+[[mgr.prepend_keymap]]
+on   = "<C-w>"
+run  = "close"
+desc = "Close tab"
+
+# --- Session -----------------------------------------------------------------
+
+[[mgr.prepend_keymap]]
+on   = "<C-q>"
+run  = "plugin ahrymx-confirm-quit"
+desc = "Quit, asking first if tabs are open"
+
+# Yazi's default `q` quits outright, which would walk straight past the
+# confirmation above. It asks too, rather than being left as a live wire.
+[[mgr.prepend_keymap]]
+on   = "q"
+run  = "plugin ahrymx-confirm-quit"
+desc = "Quit, asking first if tabs are open"
