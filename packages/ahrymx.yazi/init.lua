@@ -67,15 +67,7 @@ require("ahrymx-projects"):setup {}
 --=============================================================================
 -- Defaults
 --
--- It needs no configuration — setup() is a no-op — and is required here purely
--- so that it loads at startup along with everything else.
---
--- This plugin had a syntax error for its entire life and nothing said so. A
--- plugin loaded on demand is compiled when it is first invoked, and a module
--- that fails to compile leaves Yazi holding a task that can never finish: the
--- only symptom is "unfinished tasks, quit anyway?" naming a plugin, with no
--- line and no error. Required here, the same fault is an error dialog at
--- startup that names the file and the line.
+-- Set what [opener] (open, reveal) and the [editor] (edit) use in yazi.toml.
 --=============================================================================
 
 require("ahrymx-defaults"):setup()
@@ -155,12 +147,12 @@ require("ahrymx-groups"):setup {
         {
             on = "d",
             label = "Defaults",
-            hint = "which app opens what",
+            hint = "default apps & editor",
             sticky = false,
             items = {
-                { run = "plugin ahrymx-defaults -- set",    desc = "Default app for this file's type" },
-                { run = "plugin ahrymx-defaults -- all",    desc = "…choose from every installed app" },
-                { run = "plugin ahrymx-defaults -- export", desc = "Export a Yazi opener block" },
+                { on = "e", run = "plugin ahrymx-defaults -- edit",   desc = "Default Editor" },
+                { on = "o", run = "plugin ahrymx-defaults -- open",   desc = "Default Opener" },
+                { on = "r", run = "plugin ahrymx-defaults -- reveal", desc = "Reveal Command" },
             },
         },
         {

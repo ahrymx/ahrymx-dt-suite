@@ -111,7 +111,7 @@ openings.
 | [ahrymx-preview](yazi-plugins/ahrymx-preview.yazi) | Toggles the preview pane to underneath the file list |
 | [ahrymx-groups](yazi-plugins/ahrymx-groups.yazi) | Groups of actions behind one key, with sticky menus |
 | [ahrymx-bookmarks](yazi-plugins/ahrymx-bookmarks.yazi) | Directory bookmarks filed under categories |
-| [ahrymx-defaults](yazi-plugins/ahrymx-defaults.yazi) | Pick which installed app opens a file type, via `xdg-mime` |
+| [ahrymx-defaults](yazi-plugins/ahrymx-defaults.yazi) | Change what `[opener]` (open, reveal) and `[editor]` (edit) use in `yazi.toml` |
 | [ahrymx-projects](yazi-plugins/ahrymx-projects.yazi) | Save, load and merge sets of tabs. Fork of `projects` |
 | ahrymx-actions | Context-aware custom shell actions, stored in `actions.toml` |
 | [ahrymx-smart-tab](yazi-plugins/ahrymx-smart-tab.yazi) | Next tab, or create one. Fork of `smart-tab` |
@@ -126,18 +126,12 @@ openings.
 
 ## Openers
 
-`yazi.toml` ships with the generic openers only — `$EDITOR`, `xdg-open`, reveal. Per-type
-applications come from `ahrymx-defaults` rather than being written by hand:
+`yazi.toml` ships with default openers (`edit`, `open`, `reveal`) managed via `ahrymx-defaults`:
 
-1. `,d` → `[s]`, pick the application. That points `xdg-open` at it system-wide, so it
-   applies outside Yazi too.
-2. `,d` → `[y]` writes `openers.generated.toml` from every default you've set.
-3. Paste its two blocks into `yazi.toml` — the rules go in the marked region inside
-   `prepend_rules`.
-
-Step 3 is only needed for what `xdg-open` can't express: `block = true` for a terminal
-program that must take over the terminal, `orphan = true` for a GUI app that should outlive
-Yazi.
+1. `,d` → `[e]` to choose your default text editor (Neovim, Vim, Helix, Micro, Nano, VS Code, Zed, Sublime, Emacs, or custom).
+2. `,d` → `[o]` to choose your default file opener (`xdg-open`, `gio open`, Thunar, Nautilus, Dolphin, or custom).
+3. `,d` → `[r]` to configure folder reveal command.
+4. Changes are written directly to `yazi.toml` (`block = true` for terminal apps, `orphan = true` for GUI apps) and take effect immediately.
 
 ## Notes
 

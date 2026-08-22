@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kitty Keybindings Reference</title>
+<style>
+  :root {
+    --bg-primary: #0f141c;
+    --bg-secondary: #18202c;
+    --bg-card: #1f2937;
+    --text-primary: #f3f4f6;
+    --text-secondary: #9ca3af;
+    --accent: #38bdf8;
+    --accent-hover: #0ea5e9;
+    --border: #374151;
+    --badge-custom: #fbbf24;
+    --badge-default: #6b7280;
+    --badge-conflict: #ef4444;
+    --kbd-bg: #111827;
+    --kbd-border: #4b5563;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.5;
+    padding: 2rem 1rem;
+  }
+  .container { max-width: 1200px; margin: 0 auto; }
+  header { margin-bottom: 2rem; }
+  h1 { font-size: 2.25rem; font-weight: 700; color: #fff; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.75rem; }
+  .subtitle { color: var(--text-secondary); margin-bottom: 1.5rem; }
+  .stats-bar { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem; }
+  .stat-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem 1.5rem;
+    flex: 1;
+    min-width: 180px;
+  }
+  .stat-num { font-size: 1.75rem; font-weight: 700; color: var(--accent); }
+  .stat-label { color: var(--text-secondary); font-size: 0.875rem; }
+  .search-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    background: var(--bg-secondary);
+    padding: 1rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .search-input {
+    flex: 2;
+    min-width: 250px;
+    padding: 0.65rem 1rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: #fff;
+    font-size: 1rem;
+  }
+  .search-input:focus { outline: none; border-color: var(--accent); }
+  .filter-select {
+    flex: 1;
+    min-width: 180px;
+    padding: 0.65rem 1rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: #fff;
+    font-size: 1rem;
+  }
+  .table-container {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; text-align: left; }
+  th {
+    background: #151d28;
+    padding: 0.85rem 1rem;
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1px solid var(--border);
+  }
+  td { padding: 0.85rem 1rem; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover { background-color: rgba(255, 255, 255, 0.02); }
+  kbd {
+    background-color: var(--kbd-bg);
+    border: 1px solid var(--kbd-border);
+    border-radius: 4px;
+    box-shadow: 0 1px 1px rgba(0,0,0,0.4);
+    color: #e5e7eb;
+    display: inline-block;
+    font-family: monospace;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.15rem 0.45rem;
+    margin: 0 0.15rem;
+  }
+  .chord-sep { color: var(--text-secondary); font-size: 0.75rem; margin: 0 0.2rem; }
+  .badge {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .badge-custom { background: rgba(251, 191, 36, 0.15); color: var(--badge-custom); border: 1px solid var(--badge-custom); }
+  .badge-default { background: rgba(107, 114, 128, 0.2); color: #d1d5db; }
+  .badge-disabled { background: rgba(239, 68, 68, 0.15); color: #ef4444; }
+  code { font-family: monospace; color: #a5f3fc; background: #111827; padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.9rem; }
+  .mode-badge { background: #4f46e5; color: #fff; font-size: 0.75rem; padding: 0.1rem 0.4rem; border-radius: 4px; margin-right: 0.4rem; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🐱 Kitty Keybindings Reference</h1>
+    <p class="subtitle">Complete interactive keybinding reference for Kitty terminal emulator</p>
+    <div class="stats-bar">
+      <div class="stat-card"><div class="stat-num">66</div><div class="stat-label">Total Keybindings</div></div>
+      <div class="stat-card"><div class="stat-num">14</div><div class="stat-label">Custom Overrides</div></div>
+      <div class="stat-card"><div class="stat-num">52</div><div class="stat-label">Default Bindings</div></div>
+      <div class="stat-card"><div class="stat-num">0</div><div class="stat-label">Conflicts / Warnings</div></div>
+    </div>
+  </header>
+
+  <div class="search-controls">
+    <input type="text" id="searchInput" class="search-input" placeholder="Search by key, action, or description (e.g. 'ctrl+shift', 'tab', 'split')...">
+    <select id="categoryFilter" class="filter-select">
+      <option value="ALL">All Categories</option>
+      <option value="Clipboard & Selection">Clipboard & Selection</option><option value="Font & Appearance">Font & Appearance</option><option value="Hints & Kittens">Hints & Kittens</option><option value="Layout Management">Layout Management</option><option value="Scrolling & History">Scrolling & History</option><option value="Shell & Utilities">Shell & Utilities</option><option value="Tab Management">Tab Management</option><option value="Window Management">Window Management</option>
+    </select>
+    <select id="typeFilter" class="filter-select">
+      <option value="ALL">All Types</option>
+      <option value="CUSTOM">Custom Only</option>
+      <option value="DEFAULT">Default Only</option>
+    </select>
+  </div>
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 280px;">Key Combination</th>
+          <th>Action Command</th>
+          <th>Category</th>
+          <th>Description</th>
+          <th style="text-align: center; width: 100px;">Type</th>
+        </tr>
+      </thead>
+      <tbody id="bindingsTableBody">
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const data = [{"key": "ctrl+shift+c", "display_key": "ctrl+shift+c", "mode": "", "action": "copy_to_clipboard", "category": "Clipboard & Selection", "description": "Copy selection to clipboard", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+o", "display_key": "ctrl+shift+o", "mode": "", "action": "pass_selection_to_program", "category": "Clipboard & Selection", "description": "Pass selection to program", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+s", "display_key": "ctrl+shift+s", "mode": "", "action": "paste_from_selection", "category": "Clipboard & Selection", "description": "Paste from primary selection", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+v", "display_key": "ctrl+shift+v", "mode": "", "action": "paste_from_clipboard", "category": "Clipboard & Selection", "description": "Paste from clipboard", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+backspace", "display_key": "ctrl+shift+backspace", "mode": "", "action": "change_font_size all 0", "category": "Font & Appearance", "description": "Reset font size to default", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+equal", "display_key": "ctrl+shift+equal", "mode": "", "action": "change_font_size all +2.0", "category": "Font & Appearance", "description": "Increase font size", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+minus", "display_key": "ctrl+shift+minus", "mode": "", "action": "change_font_size all -2.0", "category": "Font & Appearance", "description": "Decrease font size", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+plus", "display_key": "ctrl+shift+plus", "mode": "", "action": "change_font_size all +2.0", "category": "Font & Appearance", "description": "Increase font size", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+e", "display_key": "ctrl+shift+e", "mode": "", "action": "open_url_with_hints", "category": "Hints & Kittens", "description": "Open URL with hints", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+k", "display_key": "ctrl+shift+k", "mode": "", "action": "kitten /workspace/kitty-plugins/keybindings.py", "category": "Hints & Kittens", "description": "Open Kitty Keybindings Manager", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 39}, {"key": "ctrl+shift+p>f", "display_key": "ctrl+shift+p>f", "mode": "", "action": "kitten hints --type path --program -", "category": "Hints & Kittens", "description": "Insert path hint", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+p>h", "display_key": "ctrl+shift+p>h", "mode": "", "action": "kitten hints --type hash --program -", "category": "Hints & Kittens", "description": "Insert hash hint", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+p>l", "display_key": "ctrl+shift+p>l", "mode": "", "action": "kitten hints --type line --program -", "category": "Hints & Kittens", "description": "Insert line hint", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+p>n", "display_key": "ctrl+shift+p>n", "mode": "", "action": "kitten hints --type linenum", "category": "Hints & Kittens", "description": "Open file at line number", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+p>w", "display_key": "ctrl+shift+p>w", "mode": "", "action": "kitten hints --type word --program -", "category": "Hints & Kittens", "description": "Insert word hint", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+u", "display_key": "ctrl+shift+u", "mode": "", "action": "kitten unicode_input", "category": "Hints & Kittens", "description": "Open Unicode input helper", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+l", "display_key": "ctrl+shift+l", "mode": "", "action": "next_layout", "category": "Layout Management", "description": "Switch to the next window layout", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 30}, {"key": "ctrl+shift+z", "display_key": "ctrl+shift+z", "mode": "", "action": "toggle_layout stack", "category": "Layout Management", "description": "Toggle between a specific layout (like stack) and previous layout", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 29}, {"key": "ctrl+shift+down", "display_key": "ctrl+shift+down", "mode": "", "action": "scroll_line_down", "category": "Scrolling & History", "description": "Scroll down 1 line", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+end", "display_key": "ctrl+shift+end", "mode": "", "action": "scroll_end", "category": "Scrolling & History", "description": "Scroll to bottom of buffer", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+h", "display_key": "ctrl+shift+h", "mode": "", "action": "show_scrollback", "category": "Scrolling & History", "description": "Open scrollback in pager", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+home", "display_key": "ctrl+shift+home", "mode": "", "action": "scroll_home", "category": "Scrolling & History", "description": "Scroll to top of buffer", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+j", "display_key": "ctrl+shift+j", "mode": "", "action": "scroll_line_down", "category": "Scrolling & History", "description": "Scroll down 1 line", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+page_down", "display_key": "ctrl+shift+page_down", "mode": "", "action": "scroll_page_down", "category": "Scrolling & History", "description": "Scroll down 1 page", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+page_up", "display_key": "ctrl+shift+page_up", "mode": "", "action": "scroll_page_up", "category": "Scrolling & History", "description": "Scroll up 1 page", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+up", "display_key": "ctrl+shift+up", "mode": "", "action": "scroll_line_up", "category": "Scrolling & History", "description": "Scroll up 1 line", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+x", "display_key": "ctrl+shift+x", "mode": "", "action": "scroll_to_prompt 1", "category": "Scrolling & History", "description": "Scroll to next prompt", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "alt+cmd+s", "display_key": "alt+cmd+s", "mode": "", "action": "toggle_macos_secure_keyboard_entry", "category": "Shell & Utilities", "description": "Toggle secure keyboard entry (macOS)", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+delete", "display_key": "ctrl+shift+delete", "mode": "", "action": "clear_terminal reset active", "category": "Shell & Utilities", "description": "Reset terminal", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+escape", "display_key": "ctrl+shift+escape", "mode": "", "action": "kitty_shell window", "category": "Shell & Utilities", "description": "Open interactive Kitty shell", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+f5", "display_key": "ctrl+shift+f5", "mode": "", "action": "load_config_file", "category": "Shell & Utilities", "description": "Reload kitty configuration", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+f6", "display_key": "ctrl+shift+f6", "mode": "", "action": "debug_config", "category": "Shell & Utilities", "description": "Show kitty configuration debug info", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+alt+shift+t", "display_key": "ctrl+alt+shift+t", "mode": "", "action": "set_tab_title", "category": "Tab Management", "description": "Set title of active tab", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+,", "display_key": "ctrl+shift+,", "mode": "", "action": "move_tab_backward", "category": "Tab Management", "description": "Move tab backward in bar", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+.", "display_key": "ctrl+shift+.", "mode": "", "action": "move_tab_forward", "category": "Tab Management", "description": "Move tab forward in bar", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+left", "display_key": "ctrl+shift+left", "mode": "", "action": "previous_tab", "category": "Tab Management", "description": "Switch to the previous tab", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 25}, {"key": "ctrl+shift+q", "display_key": "ctrl+shift+q", "mode": "", "action": "close_tab", "category": "Tab Management", "description": "Close the active tab", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 24}, {"key": "ctrl+shift+right", "display_key": "ctrl+shift+right", "mode": "", "action": "next_tab", "category": "Tab Management", "description": "Switch to the next tab", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 26}, {"key": "ctrl+shift+t", "display_key": "ctrl+shift+t", "mode": "", "action": "new_tab_with_cwd", "category": "Tab Management", "description": "Create a new tab in the current working directory", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 23}, {"key": "alt+h", "display_key": "alt+h", "mode": "", "action": "neighboring_window left", "category": "Window Management", "description": "Focus neighboring window in the given direction (left/right/up/down)", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 33}, {"key": "alt+j", "display_key": "alt+j", "mode": "", "action": "neighboring_window down", "category": "Window Management", "description": "Focus neighboring window in the given direction (left/right/up/down)", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 36}, {"key": "alt+k", "display_key": "alt+k", "mode": "", "action": "neighboring_window up", "category": "Window Management", "description": "Focus neighboring window in the given direction (left/right/up/down)", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 35}, {"key": "alt+l", "display_key": "alt+l", "mode": "", "action": "neighboring_window right", "category": "Window Management", "description": "Focus neighboring window in the given direction (left/right/up/down)", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 34}, {"key": "ctrl+alt+enter", "display_key": "ctrl+alt+enter", "mode": "", "action": "launch --location=vsplit --cwd=current", "category": "Window Management", "description": "Launch a program in a new window, tab, or overlay", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 19}, {"key": "ctrl+alt+shift+enter", "display_key": "ctrl+alt+shift+enter", "mode": "", "action": "launch --location=hsplit --cwd=current", "category": "Window Management", "description": "Launch a program in a new window, tab, or overlay", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 20}, {"key": "ctrl+shift+0", "display_key": "ctrl+shift+0", "mode": "", "action": "tenth_window", "category": "Window Management", "description": "Focus 10th window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+1", "display_key": "ctrl+shift+1", "mode": "", "action": "first_window", "category": "Window Management", "description": "Focus 1st window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+2", "display_key": "ctrl+shift+2", "mode": "", "action": "second_window", "category": "Window Management", "description": "Focus 2nd window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+3", "display_key": "ctrl+shift+3", "mode": "", "action": "third_window", "category": "Window Management", "description": "Focus 3rd window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+4", "display_key": "ctrl+shift+4", "mode": "", "action": "fourth_window", "category": "Window Management", "description": "Focus 4th window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+5", "display_key": "ctrl+shift+5", "mode": "", "action": "fifth_window", "category": "Window Management", "description": "Focus 5th window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+6", "display_key": "ctrl+shift+6", "mode": "", "action": "sixth_window", "category": "Window Management", "description": "Focus 6th window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+7", "display_key": "ctrl+shift+7", "mode": "", "action": "seventh_window", "category": "Window Management", "description": "Focus 7th window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+8", "display_key": "ctrl+shift+8", "mode": "", "action": "eighth_window", "category": "Window Management", "description": "Focus 8th window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+9", "display_key": "ctrl+shift+9", "mode": "", "action": "ninth_window", "category": "Window Management", "description": "Focus 9th window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+[", "display_key": "ctrl+shift+[", "mode": "", "action": "previous_window", "category": "Window Management", "description": "Focus previous window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+]", "display_key": "ctrl+shift+]", "mode": "", "action": "next_window", "category": "Window Management", "description": "Focus next window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+`", "display_key": "ctrl+shift+`", "mode": "", "action": "move_window_to_top", "category": "Window Management", "description": "Move window to top/main position", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+b", "display_key": "ctrl+shift+b", "mode": "", "action": "move_window_backward", "category": "Window Management", "description": "Move window backward", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+enter", "display_key": "ctrl+shift+enter", "mode": "", "action": "launch --cwd=current", "category": "Window Management", "description": "Launch a program in a new window, tab, or overlay", "is_custom": true, "is_disabled": false, "file": "examples/sample_kitty.conf", "line": 18}, {"key": "ctrl+shift+f", "display_key": "ctrl+shift+f", "mode": "", "action": "move_window_forward", "category": "Window Management", "description": "Move window forward", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+f7", "display_key": "ctrl+shift+f7", "mode": "", "action": "focus_visible_window", "category": "Window Management", "description": "Focus visible window visually", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+f8", "display_key": "ctrl+shift+f8", "mode": "", "action": "swap_with_window", "category": "Window Management", "description": "Swap with visible window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+n", "display_key": "ctrl+shift+n", "mode": "", "action": "new_os_window", "category": "Window Management", "description": "Open new OS window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+r", "display_key": "ctrl+shift+r", "mode": "", "action": "start_resizing_window", "category": "Window Management", "description": "Start resizing window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}, {"key": "ctrl+shift+w", "display_key": "ctrl+shift+w", "mode": "", "action": "close_window", "category": "Window Management", "description": "Close active window", "is_custom": false, "is_disabled": false, "file": "kitty defaults", "line": 0}];
+  
+  function formatKeyHtml(key, mode) {
+    const chords = key.split('>');
+    const chordHtml = chords.map(c => {
+      const parts = c.split('+').filter(p => p.length > 0);
+      return parts.map(p => `<kbd>${p.trim()}</kbd>`).join('+');
+    }).join(' <span class="chord-sep">then</span> ');
+    
+    if (mode) {
+      return `<span class="mode-badge">[${mode}]</span> ${chordHtml}`;
+    }
+    return chordHtml;
+  }
+
+  function renderTable(items) {
+    const tbody = document.getElementById('bindingsTableBody');
+    if (items.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 2rem; color: #9ca3af;">No matching keybindings found.</td></tr>';
+      return;
+    }
+    
+    tbody.innerHTML = items.map(b => {
+      let badgeHtml = '';
+      if (b.is_disabled) {
+        badgeHtml = '<span class="badge badge-disabled">Disabled</span>';
+      } else if (b.is_custom) {
+        badgeHtml = '<span class="badge badge-custom">Custom</span>';
+      } else {
+        badgeHtml = '<span class="badge badge-default">Default</span>';
+      }
+      
+      return `
+        <tr>
+          <td>${formatKeyHtml(b.key, b.mode)}</td>
+          <td><code>${b.action}</code></td>
+          <td><span style="color: #cbd5e1; font-size: 0.9rem;">${b.category}</span></td>
+          <td>${b.description || '<span style="color:#6b7280">-</span>'}</td>
+          <td style="text-align: center;">${badgeHtml}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function filterBindings() {
+    const query = document.getElementById('searchInput').value.toLowerCase().trim();
+    const cat = document.getElementById('categoryFilter').value;
+    const type = document.getElementById('typeFilter').value;
+
+    const filtered = data.filter(b => {
+      const matchesQuery = !query || 
+        b.key.toLowerCase().includes(query) ||
+        b.action.toLowerCase().includes(query) ||
+        b.description.toLowerCase().includes(query) ||
+        b.category.toLowerCase().includes(query);
+      
+      const matchesCat = cat === 'ALL' || b.category === cat;
+      const matchesType = type === 'ALL' || 
+        (type === 'CUSTOM' && b.is_custom) ||
+        (type === 'DEFAULT' && b.is_default);
+
+      return matchesQuery && matchesCat && matchesType;
+    });
+
+    renderTable(filtered);
+  }
+
+  document.getElementById('searchInput').addEventListener('input', filterBindings);
+  document.getElementById('categoryFilter').addEventListener('change', filterBindings);
+  document.getElementById('typeFilter').addEventListener('change', filterBindings);
+
+  renderTable(data);
+</script>
+</body>
+</html>

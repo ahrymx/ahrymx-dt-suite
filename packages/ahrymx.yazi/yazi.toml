@@ -22,27 +22,19 @@ scrolloff      = 5
 # wrong way round gives you either a frozen-looking Yazi or an editor that dies
 # when you quit.
 edit = [
-	{ run = '$EDITOR "$@"', desc = "Edit", block = true, for = "unix" },
+	{ run = 'micro "%s"', desc = "Micro", block = true, for = "unix" },
 ]
 open = [
-	{ run = 'xdg-open "$@"', desc = "Open", orphan = true, for = "linux" },
+	{ run = 'xdg-open "%s"', desc = "Open", orphan = true, for = "linux" },
 ]
 reveal = [
-	{ run = 'xdg-open "$(dirname "$0")"', desc = "Reveal", orphan = true, for = "linux" },
+	{ run = 'xdg-open "%d1"', desc = "Reveal", orphan = true, for = "linux" },
 ]
 
 [open]
 # `prepend_rules`, never `rules`: Yazi's own table stays underneath as fallback.
 # First match wins, and the first name in `use` is what Enter opens with — the
 # rest are what the picker offers.
-#
-# Per-type applications belong in the marked region below. Don't write them by
-# hand: set them with `ahrymx-defaults` [s], which points xdg-open at them
-# system-wide, then [y] writes openers.generated.toml from every default you've
-# set, and its two blocks get pasted here and into [opener] above.
 prepend_rules = [
-	# >>> from `ahrymx-defaults` [y] — paste openers.generated.toml rules here >>>
-	# <<< <<<
-
 	{ mime = "text/*", use = [ "edit", "open", "reveal" ] },
 ]
