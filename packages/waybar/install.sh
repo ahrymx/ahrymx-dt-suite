@@ -170,4 +170,13 @@ if [ -f "$launcher_src" ]; then
 fi
 
 say "Waybar taskbar installation complete!"
-say "To reload running Waybar: pkill -SIGUSR2 waybar"
+if [ "$dry" -eq 0 ]; then
+    if command -v pkill >/dev/null 2>&1 && pgrep -x waybar >/dev/null 2>&1; then
+        say "Reloading running Waybar instance (SIGUSR2)..."
+        pkill -SIGUSR2 waybar 2>/dev/null || true
+    else
+        say "To reload running Waybar: pkill -SIGUSR2 waybar"
+    fi
+else
+    say "To reload running Waybar: pkill -SIGUSR2 waybar"
+fi

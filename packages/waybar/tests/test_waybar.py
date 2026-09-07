@@ -59,6 +59,16 @@ def test_config_jsonc_valid():
         assert submod in data, f"{submod} must be defined in config"
         assert "on-click" in data[submod], f"{submod} must define an on-click action"
 
+    # Check clock formatting syntax
+    assert "clock" in data
+    clock_cfg = data["clock"]
+    assert "format" in clock_cfg
+    assert "{:" in clock_cfg["format"], "clock format must use '{:' specifier for strftime compatibility"
+    assert "{%" not in clock_cfg["format"], "clock format must not have '{%' syntax error"
+    if "format-alt" in clock_cfg:
+        assert "{:" in clock_cfg["format-alt"], "format-alt must use '{:' specifier"
+        assert "{%" not in clock_cfg["format-alt"], "format-alt must not have '{%' syntax error"
+
 
 def test_style_css_valid():
     css_path = PACKAGE_DIR / "style.css"

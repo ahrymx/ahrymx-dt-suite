@@ -78,6 +78,20 @@ try:
         print("FAIL: 'custom/settuings' must define 'on-click' command")
         sys.exit(1)
 
+    # Check clock formatting syntax
+    if "clock" in data:
+        clock_fmt = data["clock"].get("format", "")
+        if "{%" in clock_fmt:
+            print("FAIL: 'clock.format' contains invalid syntax '{%', must use '{:' for strftime")
+            sys.exit(1)
+        if "{:" not in clock_fmt:
+            print("FAIL: 'clock.format' must specify formatting tokens with '{:'")
+            sys.exit(1)
+        alt_fmt = data["clock"].get("format-alt", "")
+        if "{%" in alt_fmt:
+            print("FAIL: 'clock.format-alt' contains invalid syntax '{%', must use '{:' for strftime")
+            sys.exit(1)
+
     print("  ok    config.jsonc is valid JSONC and contains required modules")
 except Exception as exc:
     print(f"  FAIL  JSONC parsing failed: {exc}")
