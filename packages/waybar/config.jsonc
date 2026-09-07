@@ -16,6 +16,7 @@
         "clock"
     ],
     "modules-right": [
+        "group/hardware",
         "network",
         "pulseaudio",
         "bluetooth",
@@ -133,6 +134,56 @@
     "tray": {
         "icon-size": 18,
         "spacing": 10
+    },
+    "group/hardware": {
+        "orientation": "inherit",
+        "drawer": {
+            "transition-duration": 500,
+            "children-class": "hardware-submodule",
+            "transition-left-to-right": true
+        },
+        "spacing": 4,
+        "modules": [
+            "custom/cpu",
+            "memory",
+            "disk",
+            "network#io"
+        ]
+    },
+    "custom/cpu": {
+        "exec": "$HOME/.config/waybar/scripts/cpu-sensors.sh",
+        "return-type": "json",
+        "interval": 2,
+        "format": "{}",
+        "tooltip": true,
+        "on-click-right": "settuings-launch --view system"
+    },
+    "memory": {
+        "interval": 3,
+        "format": "󰍛 {percentage}%",
+        "states": {
+            "warning": 75,
+            "critical": 90
+        },
+        "tooltip": true,
+        "tooltip-format": "RAM: {used:0.1f}GiB / {total:0.1f}GiB ({percentage}%)\nSwap: {swapUsed:0.1f}GiB / {swapTotal:0.1f}GiB ({swapPercentage}%)\n• Right-click: System Diagnostics",
+        "on-click-right": "settuings-launch --view system"
+    },
+    "disk": {
+        "interval": 30,
+        "format": "󰋊 {percentage_used}%",
+        "path": "/",
+        "tooltip": true,
+        "tooltip-format": "Disk Root (/): {used} / {total} ({percentage_used}% used)\nFree: {free}\n• Right-click: System Diagnostics",
+        "on-click-right": "settuings-launch --view system"
+    },
+    "network#io": {
+        "interval": 2,
+        "format": "󰛴 {bandwidthDownBytes} 󰛵 {bandwidthUpBytes}",
+        "format-disconnected": "󰲜 Offline",
+        "tooltip": true,
+        "tooltip-format": "Network Traffic\nInterface: {ifname}\nDownload: {bandwidthDownBytes}\nUpload: {bandwidthUpBytes}\n• Right-click: Network Settings",
+        "on-click-right": "settuings-launch --view network"
     },
     "group/power": {
         "orientation": "inherit",

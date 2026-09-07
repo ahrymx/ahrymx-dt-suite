@@ -89,7 +89,7 @@ if [ "$uninstall" -eq 1 ]; then
     removed=0
     kept=0
 
-    for file in "config.jsonc" "config" "style.css"; do
+    for file in "config.jsonc" "config" "style.css" "scripts/cpu-sensors.sh"; do
         dest="$target/$file"
         if [ -e "$dest" ] || [ -L "$dest" ]; then
             if points_into_repo "$dest"; then
@@ -103,17 +103,19 @@ if [ "$uninstall" -eq 1 ]; then
         fi
     done
 
-    launcher="$bin_dir/settuings-launch"
-    if [ -e "$launcher" ] || [ -L "$launcher" ]; then
-        if points_into_repo "$launcher"; then
-            run rm -f "$launcher"
-            say "  removed $launcher"
-            removed=$((removed + 1))
-        else
-            say "  kept $launcher (not linked to this repo)"
-            kept=$((kept + 1))
+    for bin_file in "settuings-launch" "waybar-cpu-sensors"; do
+        launcher="$bin_dir/$bin_file"
+        if [ -e "$launcher" ] || [ -L "$launcher" ]; then
+            if points_into_repo "$launcher"; then
+                run rm -f "$launcher"
+                say "  removed $launcher"
+                removed=$((removed + 1))
+            else
+                say "  kept $launcher (not linked to this repo)"
+                kept=$((kept + 1))
+            fi
         fi
-    fi
+    done
 
     say "Uninstall finished: $removed removed, $kept kept."
     exit 0
@@ -167,6 +169,16 @@ launcher_src="$SCRIPTS_SRC/settuings-launch.sh"
 if [ -f "$launcher_src" ]; then
     install_file "$launcher_src" "$bin_dir/settuings-launch"
     run chmod +x "$bin_dir/settuings-launch"
+fi
+
+# Install hardware cpu-sensors script
+cpu_sensor_src="$SCRIPTS_SRC/cpu-sensors.sh"
+if [ -f "$cpu_sensor_src" ]; then
+    run mkdir -p "$target/scripts"
+    install_file "$cpu_sensor_src" "$target/scripts/cpu-sensors.sh"
+    run chmod +x "$target/scripts/cpu-sensors.sh"
+    install_file "$cpu_sensor_src" "$bin_dir/waybar-cpu-sensors"
+    run chmod +x "$bin_dir/waybar-cpu-sensors"
 fi
 
 say "Waybar taskbar installation complete!"

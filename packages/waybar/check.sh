@@ -24,7 +24,7 @@ bad()   { printf '  FAIL  %s\n' "$*"; errors=$((errors + 1)); }
 # ------------------------------------------------------------------------------
 head_ "File Integrity"
 # ------------------------------------------------------------------------------
-for f in "config.jsonc" "style.css" "install.sh" "README.md" "scripts/settuings-launch.sh"; do
+for f in "config.jsonc" "style.css" "install.sh" "README.md" "scripts/settuings-launch.sh" "scripts/cpu-sensors.sh"; do
     if [ -f "$f" ]; then
         ok "$f exists"
     else
@@ -33,7 +33,7 @@ for f in "config.jsonc" "style.css" "install.sh" "README.md" "scripts/settuings-
 done
 
 # Check script permissions
-for s in "install.sh" "scripts/settuings-launch.sh"; do
+for s in "install.sh" "scripts/settuings-launch.sh" "scripts/cpu-sensors.sh"; do
     if [ -x "$s" ]; then
         ok "$s is executable"
     else
@@ -90,6 +90,22 @@ try:
         alt_fmt = data["clock"].get("format-alt", "")
         if "{%" in alt_fmt:
             print("FAIL: 'clock.format-alt' contains invalid syntax '{%', must use '{:' for strftime")
+            sys.exit(1)
+
+    # Check group/hardware drawer and submodules
+    if "group/hardware" not in data:
+        print("FAIL: 'group/hardware' must be defined in config.jsonc")
+        sys.exit(1)
+    hw_group = data["group/hardware"]
+    if "drawer" not in hw_group:
+        print("FAIL: 'group/hardware' must have 'drawer' configuration")
+        sys.exit(1)
+    for required_mod in ("custom/cpu", "memory", "disk", "network#io"):
+        if required_mod not in hw_group.get("modules", []):
+            print(f"FAIL: 'group/hardware.modules' missing required module '{required_mod}'")
+            sys.exit(1)
+        if required_mod not in data:
+            print(f"FAIL: Module '{required_mod}' not defined in config.jsonc")
             sys.exit(1)
 
     print("  ok    config.jsonc is valid JSONC and contains required modules")

@@ -33,10 +33,24 @@ def test_config_jsonc_valid():
     assert "settuings-launch" in settuings_mod.get("on-click", "")
 
     # Check key indicators
+    assert "group/hardware" in data["modules-right"]
     assert "network" in data["modules-right"]
     assert "pulseaudio" in data["modules-right"]
     assert "battery" in data["modules-right"]
     assert "group/power" in data["modules-right"]
+
+    # Check group/hardware drawer definition and submodules
+    assert "group/hardware" in data
+    group_hw = data["group/hardware"]
+    assert "drawer" in group_hw
+    assert group_hw["drawer"].get("transition-duration") == 500
+    assert group_hw["drawer"].get("transition-left-to-right") is True
+    assert "modules" in group_hw
+    assert group_hw["modules"] == ["custom/cpu", "memory", "disk", "network#io"]
+    assert "custom/cpu" in data
+    assert "memory" in data
+    assert "disk" in data
+    assert "network#io" in data
 
     # Check group/power drawer definition and submodules
     assert "group/power" in data
@@ -88,10 +102,23 @@ def test_scripts_executable():
     launcher = PACKAGE_DIR / "scripts" / "settuings-launch.sh"
     installer = PACKAGE_DIR / "install.sh"
     checker = PACKAGE_DIR / "check.sh"
+    cpu_sensors = PACKAGE_DIR / "scripts" / "cpu-sensors.sh"
 
     assert launcher.is_file() and os.access(launcher, os.X_OK)
     assert installer.is_file() and os.access(installer, os.X_OK)
     assert checker.is_file() and os.access(checker, os.X_OK)
+    assert cpu_sensors.is_file() and os.access(cpu_sensors, os.X_OK)
+
+
+def test_cpu_sensors_script_output():
+    cpu_sensors = PACKAGE_DIR / "scripts" / "cpu-sensors.sh"
+    res = subprocess.run([str(cpu_sensors)], capture_output=True, text=True, timeout=5)
+    assert res.returncode == 0, f"cpu-sensors.sh failed:\n{res.stderr}"
+    data = json.loads(res.stdout)
+    assert "text" in data
+    assert "tooltip" in data
+    assert "percentage" in data
+    assert "" in data["text"]
 
 
 def test_check_sh_passes():
