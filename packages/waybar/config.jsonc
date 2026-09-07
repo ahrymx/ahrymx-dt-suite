@@ -1,0 +1,182 @@
+{
+    "layer": "top",
+    "position": "top",
+    "height": 40,
+    "margin-top": 6,
+    "margin-left": 16,
+    "margin-right": 24,
+    "margin-bottom": 0,
+    "spacing": 4,
+    "modules-left": [
+        "custom/settuings",
+        "sway/workspaces",
+        "sway/window"
+    ],
+    "modules-center": [
+        "clock"
+    ],
+    "modules-right": [
+        "network",
+        "pulseaudio",
+        "bluetooth",
+        "battery",
+        "tray",
+        "group/power"
+    ],
+    "custom/settuings": {
+        "format": "⚙",
+        "tooltip": true,
+        "tooltip-format": "SettUings Control Center\n• Left-click: Open Settings\n• Right-click: Appearance & Theme",
+        "on-click": "settuings-launch",
+        "on-click-right": "settuings-launch --view appearance"
+    },
+    "sway/workspaces": {
+        "disable-scroll": false,
+        "all-outputs": true,
+        "format": "{name}",
+        "tooltip": true,
+        "tooltip-format": "Workspace {name}\n• Left-click: Switch\n• Right-click: Window Manager Settings",
+        "on-click-right": "settuings-launch --view wm"
+    },
+    "sway/window": {
+        "format": "{title}",
+        "max-length": 45,
+        "rewrite": {
+            "(.*) — Mozilla Firefox": "󰈹 $1",
+            "(.*) - Kitty": "󰄛 $1",
+            "(.*) - Visual Studio Code": "󰨞 $1",
+            "(.*) - settuings": "⚙ SettUings",
+            "^$": "Desktop"
+        },
+        "separate-outputs": true
+    },
+    "clock": {
+        "interval": 1,
+        "format": "󰥔 {%H:%M}",
+        "format-alt": "󰃭 {:%A, %B %d, %Y (%H:%M:%S)}",
+        "tooltip-format": "<tt><small>{calendar}</small></tt>\n• Right-click: System Diagnostics",
+        "calendar": {
+            "mode": "year",
+            "mode-mon-col": 3,
+            "weeks-pos": "right",
+            "on-scroll": 1,
+            "format": {
+                "months": "<span color='#7aa2f7'><b>{}</b></span>",
+                "days": "<span color='#c0caf5'><b>{}</b></span>",
+                "weeks": "<span color='#7dcfff'><b>W{}</b></span>",
+                "weekdays": "<span color='#e0af68'><b>{}</b></span>",
+                "today": "<span color='#f7768e'><b><u>{}</u></b></span>"
+            }
+        },
+        "on-click-right": "settuings-launch --view system"
+    },
+    "network": {
+        "interval": 3,
+        "format-wifi": "󰤨 {essid}",
+        "format-ethernet": "󰈀 {ipaddr}",
+        "format-linked": "󰈀 {ifname} (No IP)",
+        "format-disconnected": "󰤭 Disconnected",
+        "tooltip-format-wifi": "Wi-Fi: {essid} ({signalStrength}%)\nIP: {ipaddr}\nGateway: {gwaddr}\n• Click: Network Settings",
+        "tooltip-format-ethernet": "Ethernet: {ifname}\nIP: {ipaddr}/{cidr}\n• Click: Network Settings",
+        "tooltip-format-disconnected": "No network connection\n• Click: Network Settings",
+        "on-click": "settuings-launch --view network"
+    },
+    "pulseaudio": {
+        "format": "{icon} {volume}%",
+        "format-muted": "󰝟 Muted",
+        "format-icons": {
+            "default": [
+                "󰕿",
+                "󰖀",
+                "󰕾"
+            ]
+        },
+        "scroll-step": 5,
+        "tooltip": true,
+        "tooltip-format": "Volume: {volume}%\n• Click: Toggle Mute\n• Right-click: Audio Settings\n• Scroll: Adjust Volume",
+        "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle || pactl set-sink-mute @DEFAULT_SINK@ toggle",
+        "on-click-right": "settuings-launch --view audio"
+    },
+    "bluetooth": {
+        "format": "󰂯 {status}",
+        "format-connected": "󰂱 {device_alias}",
+        "format-connected-battery": "󰂱 {device_alias} ({device_battery_percentage}%)",
+        "tooltip-format": "{controller_alias}\t{controller_address}\n• Click: Bluetooth Settings",
+        "tooltip-format-connected": "{controller_alias}\t{controller_address}\n\nConnected:\n{device_enumerate}\n• Click: Bluetooth Settings",
+        "on-click": "settuings-launch --view bluetooth"
+    },
+    "battery": {
+        "states": {
+            "warning": 30,
+            "critical": 15
+        },
+        "format": "{icon} {capacity}%",
+        "format-charging": "󰂄 {capacity}%",
+        "format-plugged": "󰚥 {capacity}%",
+        "format-icons": [
+            "󰂎",
+            "󰁺",
+            "󰁻",
+            "󰁼",
+            "󰁽",
+            "󰁾",
+            "󰁿",
+            "󰂀",
+            "󰂁",
+            "󰂂",
+            "󰁹"
+        ],
+        "tooltip": true,
+        "tooltip-format": "Battery: {capacity}%\nStatus: {timeTo}\n• Click: Power & Battery Settings",
+        "on-click": "settuings-launch --view power"
+    },
+    "tray": {
+        "icon-size": 22,
+        "spacing": 12
+    },
+    "group/power": {
+        "orientation": "inherit",
+        "drawer": {
+            "transition-duration": 500,
+            "children-class": "power-submodule",
+            "transition-left-to-right": false
+        },
+        "spacing": 6,
+        "modules": [
+            "custom/power",
+            "custom/quit",
+            "custom/lock",
+            "custom/suspend",
+            "custom/reboot"
+        ]
+    },
+    "custom/power": {
+        "format": "󰐥",
+        "tooltip": true,
+        "tooltip-format": "Power & Session Menu"
+    },
+    "custom/quit": {
+        "format": "󰗼",
+        "tooltip": true,
+        "tooltip-format": "Log Out (Exit Sway)\n• Click: Exit Session",
+        "on-click": "swaymsg exit"
+    },
+    "custom/lock": {
+        "format": "󰌾",
+        "tooltip": true,
+        "tooltip-format": "Lock Screen\n• Click: Lock Session",
+        "on-click": "swaylock -f || loginctl lock-session"
+    },
+    "custom/suspend": {
+        "format": "󰤄",
+        "tooltip": true,
+        "tooltip-format": "Suspend / Sleep\n• Click: Suspend System",
+        "on-click": "systemctl suspend"
+    },
+    "custom/reboot": {
+        "format": "󰜉",
+        "tooltip": true,
+        "tooltip-format": "Reboot System\n• Click: Reboot",
+        "on-click": "systemctl reboot"
+    }
+}

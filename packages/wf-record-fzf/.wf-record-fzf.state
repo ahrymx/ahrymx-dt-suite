@@ -1,8 +1,8 @@
 # wf-record-fzf portable state configuration
 # Automatically updated when settings are changed in the fzf menu
-STATE_RES="720p HD"
-STATE_CUSTOM_FILTER="scale=1280:720"
-STATE_AUDIO="Desktop"
+STATE_RES="1080p FHD"
+STATE_CUSTOM_FILTER="scale=1920:1080"
+STATE_AUDIO="Muted"
 STATE_CUSTOM_AUDIO_DEV=""
 STATE_FPS="60"
 STATE_GIF_FPS="15"

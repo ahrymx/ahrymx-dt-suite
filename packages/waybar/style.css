@@ -1,0 +1,371 @@
+/* =============================================================================
+   SettUings Waybar Stylesheet
+   Modern Floating Pill & Capsule Theme (Tokyo Night / Catppuccin Inspired)
+   ============================================================================= */
+
+/* Universal font and reset */
+* {
+    border: none;
+    border-radius: 0;
+    font-family: "JetBrains Mono", "Fira Code", "Noto Sans", monospace;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 0;
+}
+
+/* Waybar root window - transparent to allow floating pill capsules */
+window#waybar {
+    background-color: transparent;
+    color: #c0caf5;
+    transition-property: background-color;
+    transition-duration: 0.2s;
+}
+
+/* Hidden state */
+window#waybar.hidden {
+    opacity: 0.2;
+}
+
+/* Screen edge margin buffers for left and right clusters */
+.modules-left {
+    margin-left: 6px;
+}
+
+.modules-right {
+    margin-right: 14px;
+    padding-right: 6px;
+}
+
+/* =============================================================================
+   Base Module Styling & Pill Containers
+   ============================================================================= */
+
+#custom-settuings,
+#workspaces,
+#window,
+#clock,
+#network,
+#pulseaudio,
+#bluetooth,
+#battery,
+#tray,
+#power,
+#group.power,
+.power,
+#group-power {
+    background-color: rgba(26, 27, 38, 0.88);
+    color: #c0caf5;
+    padding: 2px 12px;
+    margin: 2px 3px;
+    border-radius: 12px;
+    border: 1px solid rgba(122, 162, 247, 0.22);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    transition: all 0.2s ease-in-out;
+}
+
+/* Hover effects for interactive pills */
+#custom-settuings:hover,
+#clock:hover,
+#network:hover,
+#pulseaudio:hover,
+#bluetooth:hover,
+#battery:hover,
+#power:hover,
+#group.power:hover,
+.power:hover,
+#group-power:hover {
+    background-color: rgba(36, 40, 59, 0.95);
+    border-color: rgba(122, 162, 247, 0.6);
+    box-shadow: 0 4px 12px rgba(122, 162, 247, 0.25);
+}
+
+/* =============================================================================
+   Left Modules: SettUings Launcher & Workspaces
+   ============================================================================= */
+
+/* SettUings Quick Launcher Button */
+#custom-settuings {
+    color: #7aa2f7;
+    font-size: 15px;
+    padding: 2px 10px;
+    border-color: rgba(122, 162, 247, 0.4);
+}
+
+#custom-settuings:hover {
+    color: #7dcfff;
+    background-color: rgba(122, 162, 247, 0.2);
+}
+
+/* Workspaces Container */
+#workspaces {
+    padding: 0 4px;
+}
+
+#workspaces button {
+    padding: 2px 8px;
+    margin: 2px 2px;
+    border-radius: 8px;
+    color: #a9b1d6;
+    background-color: transparent;
+    transition: all 0.2s ease;
+}
+
+#workspaces button:hover {
+    background-color: rgba(122, 162, 247, 0.2);
+    color: #c0caf5;
+}
+
+#workspaces button.focused,
+#workspaces button.active {
+    background-color: #7aa2f7;
+    color: #1a1b26;
+    font-weight: 800;
+    box-shadow: 0 2px 8px rgba(122, 162, 247, 0.5);
+}
+
+#workspaces button.urgent {
+    background-color: #f7768e;
+    color: #1a1b26;
+    font-weight: 800;
+    animation: urgent-pulse 1s infinite alternate;
+}
+
+@keyframes urgent-pulse {
+    0% {
+        box-shadow: 0 0 4px #f7768e;
+    }
+    100% {
+        box-shadow: 0 0 12px #f7768e;
+    }
+}
+
+/* Active Window Title */
+#window {
+    background-color: rgba(26, 27, 38, 0.65);
+    color: #9aa5ce;
+    font-style: italic;
+    border-color: rgba(122, 162, 247, 0.15);
+}
+
+/* =============================================================================
+   Center Module: Clock & Calendar
+   ============================================================================= */
+
+#clock {
+    color: #e0af68;
+    font-weight: 700;
+    padding: 2px 16px;
+    border-color: rgba(224, 175, 104, 0.3);
+}
+
+#clock:hover {
+    border-color: #e0af68;
+    box-shadow: 0 4px 12px rgba(224, 175, 104, 0.25);
+}
+
+/* =============================================================================
+   Right Modules: System Status & Indicators
+   ============================================================================= */
+
+/* Network */
+#network {
+    color: #7dcfff;
+}
+
+#network.disconnected {
+    color: #f7768e;
+    border-color: rgba(247, 118, 142, 0.4);
+}
+
+/* Audio & Volume */
+#pulseaudio {
+    color: #7aa2f7;
+}
+
+#pulseaudio.muted {
+    color: #565f89;
+    border-color: rgba(86, 95, 137, 0.3);
+}
+
+/* Bluetooth */
+#bluetooth {
+    color: #bb9af7;
+}
+
+#bluetooth.connected {
+    color: #7dcfff;
+    border-color: rgba(125, 207, 255, 0.3);
+}
+
+#bluetooth.disabled {
+    color: #565f89;
+}
+
+/* Battery */
+#battery {
+    color: #9ece6a;
+}
+
+#battery.charging,
+#battery.plugged {
+    color: #7dcfff;
+    border-color: rgba(125, 207, 255, 0.4);
+}
+
+#battery.warning:not(.charging) {
+    color: #e0af68;
+    border-color: rgba(224, 175, 104, 0.5);
+}
+
+#battery.critical:not(.charging) {
+    color: #f7768e;
+    border-color: rgba(247, 118, 142, 0.6);
+    animation: urgent-pulse 1s infinite alternate;
+}
+
+/* System Tray */
+#tray {
+    padding: 2px 12px;
+    margin: 2px 4px;
+}
+
+#tray > .passive {
+    -gtk-icon-effect: dim;
+}
+
+#tray > .needs-attention {
+    -gtk-icon-effect: highlight;
+    background-color: #f7768e;
+}
+
+#tray > widget {
+    padding: 2px 6px;
+    margin: 0 3px;
+    border-radius: 6px;
+    transition: all 0.2s ease-in-out;
+}
+
+#tray > widget:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+/* Power Group Drawer & Submodules */
+#power,
+#group.power,
+.power,
+#group-power {
+    padding: 2px 6px;
+    margin: 2px 14px 2px 6px;
+    border-color: rgba(247, 118, 142, 0.4);
+}
+
+#power:hover,
+#group.power:hover,
+.power:hover,
+#group-power:hover {
+    border-color: #f7768e;
+    box-shadow: 0 4px 14px rgba(247, 118, 142, 0.35);
+}
+
+/* Activator Handle: Non-interactable visual anchor to prevent misclicks */
+#custom-power {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    color: #f7768e;
+    font-size: 17px;
+    min-width: 26px;
+    min-height: 24px;
+    padding: 2px 6px;
+    margin: 1px 2px;
+    border-radius: 8px;
+    transition: all 0.2s ease-in-out;
+}
+
+#custom-power:hover {
+    background-color: rgba(247, 118, 142, 0.15);
+    color: #ff7a93;
+}
+
+/* Expansion Action Buttons: Sleek, refined, well-proportioned click targets */
+#custom-quit,
+#custom-lock,
+#custom-suspend,
+#custom-reboot,
+.power-submodule {
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: none;
+    min-width: 32px;
+    min-height: 24px;
+    padding: 2px 8px;
+    margin: 1px 2px;
+    border-radius: 8px;
+    font-size: 16px;
+    transition: all 0.2s ease-in-out;
+}
+
+/* Sub-action: Log out (Exit Sway) */
+#custom-quit {
+    color: #bb9af7;
+}
+
+#custom-quit:hover {
+    background-color: rgba(187, 154, 247, 0.35);
+    border-color: #bb9af7;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(187, 154, 247, 0.5);
+}
+
+/* Sub-action: Lock Screen */
+#custom-lock {
+    color: #7dcfff;
+}
+
+#custom-lock:hover {
+    background-color: rgba(125, 207, 255, 0.35);
+    border-color: #7dcfff;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(125, 207, 255, 0.5);
+}
+
+/* Sub-action: Suspend / Sleep */
+#custom-suspend {
+    color: #e0af68;
+}
+
+#custom-suspend:hover {
+    background-color: rgba(224, 175, 104, 0.35);
+    border-color: #e0af68;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(224, 175, 104, 0.5);
+}
+
+/* Sub-action: Reboot */
+#custom-reboot {
+    color: #ff9e64;
+}
+
+#custom-reboot:hover {
+    background-color: rgba(255, 158, 100, 0.35);
+    border-color: #ff9e64;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(255, 158, 100, 0.5);
+}
+
+/* =============================================================================
+   Tooltips
+   ============================================================================= */
+
+tooltip {
+    background: rgba(26, 27, 38, 0.95);
+    border: 1px solid #7aa2f7;
+    border-radius: 10px;
+    padding: 8px 12px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+
+tooltip label {
+    color: #c0caf5;
+    font-size: 12px;
+}
