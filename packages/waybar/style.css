@@ -52,7 +52,13 @@ window#waybar.hidden {
 #power,
 #group.power,
 .power,
-#group-power {
+#group-power,
+#custom-cpu,
+#memory,
+#disk,
+#network.io,
+#network-io,
+.hardware-submodule {
     background-color: rgba(26, 27, 38, 0.88);
     color: #c0caf5;
     padding: 2px 10px;
@@ -73,7 +79,13 @@ window#waybar.hidden {
 #power:hover,
 #group.power:hover,
 .power:hover,
-#group-power:hover {
+#group-power:hover,
+#custom-cpu:hover,
+#memory:hover,
+#disk:hover,
+#network.io:hover,
+#network-io:hover,
+.hardware-submodule:hover {
     background-color: rgba(36, 40, 59, 0.95);
     border-color: rgba(122, 162, 247, 0.6);
     box-shadow: 0 4px 12px rgba(122, 162, 247, 0.25);
@@ -253,116 +265,106 @@ window#waybar.hidden {
    Right Modules: Hardware Drawer & Sensors
    ============================================================================= */
 
-/* Hardware Group Drawer Container */
+/* Hardware Group Drawer Container (seamless wrapper) */
 #hardware,
 #group.hardware,
 .hardware,
 #group-hardware {
-    padding: 1px 4px;
-    margin: 1px 4px;
-    border-color: rgba(125, 207, 255, 0.4);
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
 }
 
 #hardware:hover,
 #group.hardware:hover,
 .hardware:hover,
 #group-hardware:hover {
-    border-color: #7dcfff;
-    box-shadow: 0 4px 14px rgba(125, 207, 255, 0.35);
-}
-
-/* Hardware Activator Handle: CPU Sensor & Thermometer */
-#custom-cpu {
     background-color: transparent;
     border: none;
     box-shadow: none;
+}
+
+/* Hardware Activator Handle: CPU Sensor & Thermometer Pill */
+#custom-cpu {
     color: #7dcfff;
-    font-size: 13px;
+    border-color: rgba(125, 207, 255, 0.3);
     font-weight: 600;
-    min-height: 0;
-    padding: 1px 6px;
-    margin: 0 1px;
-    border-radius: 6px;
-    transition: all 0.2s ease-in-out;
 }
 
 #custom-cpu:hover {
-    background-color: rgba(125, 207, 255, 0.15);
-    color: #b4f9f8;
+    background-color: rgba(36, 40, 59, 0.95);
+    border-color: #7dcfff;
+    box-shadow: 0 4px 12px rgba(125, 207, 255, 0.35);
 }
 
 #custom-cpu.warning {
     color: #e0af68;
+    border-color: rgba(224, 175, 104, 0.5);
 }
 
 #custom-cpu.critical {
     color: #f7768e;
+    border-color: #f7768e;
     animation: urgent-pulse 1s infinite alternate;
 }
 
-/* Hardware Drawer Submodules: RAM, Disks, Network IO */
-.hardware-submodule {
-    background-color: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: none;
-    min-height: 0;
-    padding: 1px 6px;
-    margin: 0 1px;
-    border-radius: 6px;
-    font-size: 12px;
-    font-weight: 500;
-    transition: all 0.2s ease-in-out;
-}
-
-/* Submodule: RAM (memory) */
+/* Submodule Pill: RAM (memory) */
 #memory {
     color: #bb9af7;
+    border-color: rgba(187, 154, 247, 0.3);
+    font-weight: 600;
 }
 
 #memory:hover {
-    background-color: rgba(187, 154, 247, 0.25);
+    background-color: rgba(36, 40, 59, 0.95);
     border-color: #bb9af7;
-    color: #ffffff;
-    box-shadow: 0 0 10px rgba(187, 154, 247, 0.4);
+    box-shadow: 0 4px 12px rgba(187, 154, 247, 0.35);
 }
 
 #memory.warning {
     color: #e0af68;
+    border-color: rgba(224, 175, 104, 0.5);
 }
 
 #memory.critical {
     color: #f7768e;
+    border-color: #f7768e;
 }
 
-/* Submodule: Disks (disk) */
+/* Submodule Pill: Disks (disk) */
 #disk {
     color: #9ece6a;
+    border-color: rgba(158, 206, 106, 0.3);
+    font-weight: 600;
 }
 
 #disk:hover {
-    background-color: rgba(158, 206, 106, 0.25);
+    background-color: rgba(36, 40, 59, 0.95);
     border-color: #9ece6a;
-    color: #ffffff;
-    box-shadow: 0 0 10px rgba(158, 206, 106, 0.4);
+    box-shadow: 0 4px 12px rgba(158, 206, 106, 0.35);
 }
 
-/* Submodule: Network IO (network#io) */
+/* Submodule Pill: Network IO (network#io) */
 #network.io,
 #network-io {
     color: #e0af68;
+    border-color: rgba(224, 175, 104, 0.3);
+    font-weight: 600;
 }
 
 #network.io:hover,
 #network-io:hover {
-    background-color: rgba(224, 175, 104, 0.25);
+    background-color: rgba(36, 40, 59, 0.95);
     border-color: #e0af68;
-    color: #ffffff;
-    box-shadow: 0 0 10px rgba(224, 175, 104, 0.4);
+    box-shadow: 0 4px 12px rgba(224, 175, 104, 0.35);
 }
 
 #network.io.disconnected,
 #network-io.disconnected {
     color: #565f89;
+    border-color: rgba(86, 95, 137, 0.25);
 }
 
 /* Power Group Drawer & Submodules */

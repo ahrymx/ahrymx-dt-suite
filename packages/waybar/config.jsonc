@@ -179,7 +179,7 @@
     },
     "network#io": {
         "interval": 2,
-        "format": "󰛴 {bandwidthDownBytes} 󰛵 {bandwidthUpBytes}",
+        "format": "󰛴 {bandwidthDownBytes}  󰛵 {bandwidthUpBytes}",
         "format-disconnected": "󰲜 Offline",
         "tooltip": true,
         "tooltip-format": "Network Traffic\nInterface: {ifname}\nDownload: {bandwidthDownBytes}\nUpload: {bandwidthUpBytes}\n• Right-click: Network Settings",
