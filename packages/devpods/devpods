@@ -1,0 +1,526 @@
+#!/usr/bin/env bash
+# =============================================================================
+# devpods - Lightweight CLI launcher for rootless Podman dev environments
+# =============================================================================
+set -euo pipefail
+
+VERSION="0.1.0"
+
+# Colors for output formatting
+CLR_RESET="\033[0m"
+CLR_BOLD="\033[1m"
+CLR_RED="\033[1;31m"
+CLR_GREEN="\033[1;32m"
+CLR_YELLOW="\033[1;33m"
+CLR_BLUE="\033[1;34m"
+CLR_MAGENTA="\033[1;35m"
+CLR_CYAN="\033[1;36m"
+
+# Default configuration
+DEVPODS_ROOT="${DEVPODS_ROOT:-$HOME/Projects/containers}"
+# Safely expand leading tilde
+DEVPODS_ROOT="${DEVPODS_ROOT/#\~/$HOME}"
+
+# Runtime flags
+FORCE_REBUILD=false
+DRY_RUN=false
+DEV_ENV=""
+PROJECT=""
+PASSTHROUGH_ARGS=()
+
+# -----------------------------------------------------------------------------
+# Display Help & Usage
+# -----------------------------------------------------------------------------
+show_help() {
+    printf "%b\n" \
+"${CLR_BOLD}devpods${CLR_RESET} v${VERSION} - Rootless Podman development environment launcher
+
+${CLR_BOLD}USAGE:${CLR_RESET}
+  devpods [OPTIONS] [dev-env] [project] [-- COMMAND [ARGS...]]
+
+${CLR_BOLD}DESCRIPTION:${CLR_RESET}
+  Manages and runs development environments adhering to the following structure:
+  ${CLR_CYAN}\$DEVPODS_ROOT/<dev-env>/workspaces/<project>${CLR_RESET}
+
+  When invoked without arguments, an interactive fuzzy-finder (${CLR_YELLOW}fzf${CLR_RESET})
+  guides environment and workspace selection. If both arguments are provided,
+  interactive selection is bypassed.
+
+${CLR_BOLD}OPTIONS:${CLR_RESET}
+  -r, --rebuild       Force rebuilding the container image before launching
+  -l, --list          List all discovered environments and their workspaces
+      --dry-run       Display planned Podman commands without executing them
+  -v, --version       Show devpods version
+  -h, --help          Show this help message
+
+${CLR_BOLD}ENVIRONMENT CONFIGURATION (devpods.conf):${CLR_RESET}
+  Place a ${CLR_YELLOW}devpods.conf${CLR_RESET} file in your environment directory to enable
+  per-environment settings sourced at launch time:
+
+    CONTAINER_USERNAME=\"him\"          # Container user — enables credential auto-mount
+    AUTO_MOUNT_CREDENTIALS=\"true\"     # Mount ~/.claude & ~/.gemini from host (default: true)
+    EXTRA_MOUNTS+=(\"-v\" \"/src:/dst:z\") # Append additional volume mounts
+
+  When CONTAINER_USERNAME is set and AUTO_MOUNT_CREDENTIALS is true, devpods
+  automatically bind-mounts ${CLR_CYAN}~/.claude${CLR_RESET} and ${CLR_CYAN}~/.gemini${CLR_RESET} from the host into
+  the container so AI assistants sign in without re-authentication.
+
+${CLR_BOLD}ENVIRONMENT VARIABLES:${CLR_RESET}
+  DEVPODS_ROOT                 Root directory containing environment folders
+                               (default: ~/Projects/containers)
+  DEVPODS_CONTAINER_USER       Override CONTAINER_USERNAME for all environments
+  DEVPODS_AUTO_MOUNT_CREDENTIALS  Override AUTO_MOUNT_CREDENTIALS globally
+
+${CLR_BOLD}EXAMPLES:${CLR_RESET}
+  devpods                                # Interactive selection via fzf
+  devpods tui-dev my-project             # Directly launch my-project in tui-dev
+  devpods tui-dev my-project -r          # Rebuild image and launch
+  devpods tui-dev my-project -- make     # Run command inside container
+  devpods --list                         # List all environments & workspaces"
+    exit 0
+}
+
+show_version() {
+    echo "devpods version ${VERSION}"
+    exit 0
+}
+
+# -----------------------------------------------------------------------------
+# Dependency Check
+# -----------------------------------------------------------------------------
+check_dependencies() {
+    # Allow skipping in test environments or dry-run if configured
+    if [ "${DEVPODS_SKIP_DEP_CHECK:-0}" = "1" ]; then
+        return 0
+    fi
+
+    local missing=()
+    if ! command -v podman &>/dev/null; then
+        # If dry-run requested without podman, warn but proceed if mockable
+        if [ "$DRY_RUN" = false ]; then
+            missing+=("podman")
+        fi
+    fi
+    if ! command -v fzf &>/dev/null; then
+        # fzf is only strictly required for interactive flows
+        if [ -z "$DEV_ENV" ] || [ -z "$PROJECT" ]; then
+            missing+=("fzf")
+        fi
+    fi
+
+    if [ ${#missing[@]} -gt 0 ]; then
+        echo -e "${CLR_RED}Error:${CLR_RESET} Missing required dependencies: ${CLR_YELLOW}${missing[*]}${CLR_RESET}" >&2
+        echo "Please install the missing tools and ensure they are accessible in your PATH." >&2
+        for tool in "${missing[@]}"; do
+            case "$tool" in
+                podman) echo "  • Podman: https://podman.io/docs/installation" >&2 ;;
+                fzf)    echo "  • fzf:    https://github.com/junegunn/fzf#installation" >&2 ;;
+            esac
+        done
+        exit 127
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# Environment & Workspace Discovery Helpers
+# -----------------------------------------------------------------------------
+find_environments() {
+    local envs=()
+    if [ ! -d "$DEVPODS_ROOT" ]; then
+        return 0
+    fi
+
+    while IFS= read -r dir; do
+        if [ -n "$dir" ]; then
+            local name
+            name="$(basename "$dir")"
+            if [ -f "$dir/Containerfile" ] || [ -f "$dir/Dockerfile" ]; then
+                envs+=("$name")
+            fi
+        fi
+    done < <(find "$DEVPODS_ROOT" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -f)
+
+    if [ ${#envs[@]} -gt 0 ]; then
+        printf '%s\n' "${envs[@]}"
+    fi
+}
+
+find_workspaces() {
+    local env_name="$1"
+    local ws_dir="$DEVPODS_ROOT/$env_name/workspaces"
+    local workspaces=()
+
+    if [ -d "$ws_dir" ]; then
+        while IFS= read -r dir; do
+            if [ -n "$dir" ]; then
+                workspaces+=("$(basename "$dir")")
+            fi
+        done < <(find "$ws_dir" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort -f)
+    fi
+
+    if [ ${#workspaces[@]} -gt 0 ]; then
+        printf '%s\n' "${workspaces[@]}"
+    fi
+}
+
+list_overview() {
+    printf "%b\n" "${CLR_BOLD}DEVPODS_ROOT:${CLR_RESET} ${CLR_CYAN}$DEVPODS_ROOT${CLR_RESET}\n"
+
+    local envs=()
+    while IFS= read -r line; do
+        [ -n "$line" ] && envs+=("$line")
+    done < <(find_environments)
+
+    if [ ${#envs[@]} -eq 0 ]; then
+        printf "%b\n" "${CLR_YELLOW}No development environments found in $DEVPODS_ROOT${CLR_RESET}"
+        echo "A development environment requires a directory containing a Containerfile or Dockerfile."
+        exit 0
+    fi
+
+    for env in "${envs[@]}"; do
+        printf "%b\n" "${CLR_GREEN}● ${env}${CLR_RESET}"
+        local ws=()
+        while IFS= read -r line; do
+            [ -n "$line" ] && ws+=("$line")
+        done < <(find_workspaces "$env")
+
+        if [ ${#ws[@]} -eq 0 ]; then
+            printf "%b\n" "  ${CLR_YELLOW}(no workspaces yet)${CLR_RESET}"
+        else
+            for w in "${ws[@]}"; do
+                printf "%b\n" "  └── ${CLR_CYAN}${w}${CLR_RESET}"
+            done
+        fi
+        echo ""
+    done
+    exit 0
+}
+
+# -----------------------------------------------------------------------------
+# Interactive Selection via fzf
+# -----------------------------------------------------------------------------
+select_dev_env() {
+    local envs=()
+    mapfile -t envs < <(find_environments)
+
+    if [ ${#envs[@]} -eq 0 ]; then
+        echo -e "${CLR_RED}Error:${CLR_RESET} No development environments found in: ${CLR_CYAN}$DEVPODS_ROOT${CLR_RESET}" >&2
+        echo "Create an environment folder with a Containerfile first (e.g. $DEVPODS_ROOT/my-env/Containerfile)." >&2
+        exit 1
+    fi
+
+    if [ ${#envs[@]} -eq 1 ] && [ ! -t 0 ]; then
+        echo "${envs[0]}"
+        return 0
+    fi
+
+    local selected
+    selected=$(printf '%s\n' "${envs[@]}" | fzf \
+        --prompt="⚡ Select Dev Environment > " \
+        --header="Environments found in $DEVPODS_ROOT" \
+        --reverse \
+        --height=40% \
+        --border)
+
+    if [ -z "$selected" ]; then
+        echo -e "${CLR_YELLOW}Selection cancelled.${CLR_RESET}" >&2
+        exit 130
+    fi
+
+    echo "$selected"
+}
+
+select_workspace() {
+    local env_name="$1"
+    local ws_dir="$DEVPODS_ROOT/$env_name/workspaces"
+    mkdir -p "$ws_dir"
+
+    local ws=()
+    mapfile -t ws < <(find_workspaces "$env_name")
+
+    local fzf_input=()
+    fzf_input+=("[+ Create new workspace]")
+    for w in "${ws[@]}"; do
+        [ -n "$w" ] && fzf_input+=("$w")
+    done
+
+    local selected
+    selected=$(printf '%s\n' "${fzf_input[@]}" | fzf \
+        --prompt="📁 Select Workspace [$env_name] > " \
+        --header="Select existing workspace or create a new one" \
+        --reverse \
+        --height=40% \
+        --border)
+
+    if [ -z "$selected" ]; then
+        echo -e "${CLR_YELLOW}Selection cancelled.${CLR_RESET}" >&2
+        exit 130
+    fi
+
+    if [ "$selected" = "[+ Create new workspace]" ]; then
+        local new_name=""
+        echo "" >&2
+        read -rp "Enter name for new workspace: " new_name
+        new_name="$(echo -n "$new_name" | sed 's/[^a-zA-Z0-9_.-]/_/g')"
+        if [ -z "$new_name" ]; then
+            echo -e "${CLR_RED}Error:${CLR_RESET} Workspace name cannot be empty." >&2
+            exit 1
+        fi
+        mkdir -p "$ws_dir/$new_name"
+        echo -e "${CLR_GREEN}==> Created workspace:${CLR_RESET} $new_name" >&2
+        echo "$new_name"
+    else
+        echo "$selected"
+    fi
+}
+
+# -----------------------------------------------------------------------------
+# Parse Command Line Arguments
+# -----------------------------------------------------------------------------
+POSITIONAL=()
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -h|--help)
+            show_help
+            ;;
+        -v|--version)
+            show_version
+            ;;
+        -r|--rebuild)
+            FORCE_REBUILD=true
+            shift
+            ;;
+        -l|--list)
+            list_overview
+            ;;
+        --dry-run)
+            DRY_RUN=true
+            shift
+            ;;
+        --)
+            shift
+            PASSTHROUGH_ARGS=("$@")
+            break
+            ;;
+        *)
+            POSITIONAL+=("$1")
+            shift
+            ;;
+    esac
+done
+
+# Assign positional arguments
+if [ ${#POSITIONAL[@]} -ge 1 ]; then
+    DEV_ENV="${POSITIONAL[0]}"
+fi
+if [ ${#POSITIONAL[@]} -ge 2 ]; then
+    PROJECT="${POSITIONAL[1]}"
+fi
+if [ ${#POSITIONAL[@]} -gt 2 ]; then
+    PASSTHROUGH_ARGS=("${POSITIONAL[@]:2}")
+fi
+
+# Run dependency verification
+check_dependencies
+
+# -----------------------------------------------------------------------------
+# Step 1: Resolve Dev Environment
+# -----------------------------------------------------------------------------
+if [ -z "$DEV_ENV" ]; then
+    DEV_ENV="$(select_dev_env)"
+fi
+
+ENV_DIR="$DEVPODS_ROOT/$DEV_ENV"
+CONTAINER_FILE=""
+if [ -f "$ENV_DIR/Containerfile" ]; then
+    CONTAINER_FILE="$ENV_DIR/Containerfile"
+elif [ -f "$ENV_DIR/Dockerfile" ]; then
+    CONTAINER_FILE="$ENV_DIR/Dockerfile"
+else
+    # Try case-insensitive matching in DEVPODS_ROOT
+    for d in "$DEVPODS_ROOT"/*; do
+        if [ -d "$d" ]; then
+            d_base="$(basename "$d")"
+            if [ "${d_base,,}" = "${DEV_ENV,,}" ]; then
+                DEV_ENV="$d_base"
+                ENV_DIR="$d"
+                if [ -f "$ENV_DIR/Containerfile" ]; then
+                    CONTAINER_FILE="$ENV_DIR/Containerfile"
+                elif [ -f "$ENV_DIR/Dockerfile" ]; then
+                    CONTAINER_FILE="$ENV_DIR/Dockerfile"
+                fi
+                break
+            fi
+        fi
+    done
+
+    if [ -z "$CONTAINER_FILE" ]; then
+        echo -e "${CLR_RED}Error:${CLR_RESET} Environment '${DEV_ENV}' does not contain a Containerfile or Dockerfile in: ${CLR_CYAN}$ENV_DIR${CLR_RESET}" >&2
+        exit 1
+    fi
+fi
+
+# -----------------------------------------------------------------------------
+# Step 1b: Load per-environment configuration (optional)
+# -----------------------------------------------------------------------------
+# devpods.conf may set:
+#   CONTAINER_USERNAME   – username inside the container (enables credential auto-mounting)
+#   AUTO_MOUNT_CREDENTIALS – "true"/"false" (default: true)
+#   EXTRA_MOUNTS         – bash array of additional "-v src:dst:opts" pairs
+CONTAINER_USERNAME="${DEVPODS_CONTAINER_USER:-}"
+AUTO_MOUNT_CREDENTIALS="${DEVPODS_AUTO_MOUNT_CREDENTIALS:-true}"
+EXTRA_MOUNTS=()
+
+DEVPODS_CONF_FILE="$ENV_DIR/devpods.conf"
+if [ -f "$DEVPODS_CONF_FILE" ]; then
+    # shellcheck source=/dev/null
+    source "$DEVPODS_CONF_FILE"
+fi
+
+# -----------------------------------------------------------------------------
+# Step 2: Resolve Project / Workspace
+# -----------------------------------------------------------------------------
+if [ -z "$PROJECT" ]; then
+    PROJECT="$(select_workspace "$DEV_ENV")"
+fi
+
+# Sanitize workspace name
+PROJECT_CLEAN="$(echo -n "$PROJECT" | sed 's/[^a-zA-Z0-9_.-]/_/g')"
+TARGET_WORKSPACE="$DEVPODS_ROOT/$DEV_ENV/workspaces/$PROJECT_CLEAN"
+if [ "$DRY_RUN" = false ]; then
+    mkdir -p "$TARGET_WORKSPACE"
+fi
+
+# -----------------------------------------------------------------------------
+# Step 3: Image Lifecycle & Normalization
+# -----------------------------------------------------------------------------
+# Normalize dev-env name for OCI tag (strictly lowercase, sanitized)
+ENV_TAG="$(echo -n "$DEV_ENV" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_.-]/_/g')"
+IMAGE_NAME="devpod-${ENV_TAG}:latest"
+
+image_exists() {
+    if [ "${DEVPODS_MOCK_IMAGE_EXISTS:-0}" = "1" ]; then
+        return 0
+    fi
+    if [ "$DRY_RUN" = true ] && ! command -v podman &>/dev/null; then
+        return 1
+    fi
+    podman image exists "$IMAGE_NAME" 2>/dev/null
+}
+
+if [ "$FORCE_REBUILD" = true ] || ! image_exists; then
+    echo -e "${CLR_YELLOW}==> Building Podman image [${IMAGE_NAME}]...${CLR_RESET}"
+    BUILD_CMD=("podman" "build" "-t" "$IMAGE_NAME" "-f" "$CONTAINER_FILE" "$ENV_DIR")
+    if [ "$DRY_RUN" = true ]; then
+        echo -e "${CLR_MAGENTA}[dry-run]${CLR_RESET} ${BUILD_CMD[*]}"
+    else
+        "${BUILD_CMD[@]}"
+    fi
+fi
+
+# -----------------------------------------------------------------------------
+# Step 4: Container Execution & Re-attachment
+# -----------------------------------------------------------------------------
+CONTAINER_PROJECT_CLEAN="$(echo -n "$PROJECT_CLEAN" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9_.-]/_/g')"
+CONTAINER_NAME="devpod-${ENV_TAG}-${CONTAINER_PROJECT_CLEAN}"
+
+is_container_running() {
+    if [ "${DEVPODS_MOCK_RUNNING:-0}" = "1" ]; then
+        return 0
+    fi
+    if [ "$DRY_RUN" = true ] && ! command -v podman &>/dev/null; then
+        return 1
+    fi
+    local status
+    status="$(podman container inspect -f '{{.State.Running}}' "$CONTAINER_NAME" 2>/dev/null || echo "false")"
+    [ "$status" = "true" ]
+}
+
+container_exists() {
+    if [ "$DRY_RUN" = true ] && ! command -v podman &>/dev/null; then
+        return 1
+    fi
+    podman container exists "$CONTAINER_NAME" 2>/dev/null
+}
+
+# Auto-mount AI credential directories from the host when CONTAINER_USERNAME is known.
+# Uses :z (shared SELinux label) rather than :Z so multiple containers can safely
+# read the same credential dirs simultaneously.
+if [ "$AUTO_MOUNT_CREDENTIALS" = "true" ] && [ -n "$CONTAINER_USERNAME" ]; then
+    for _cred_dir in ".claude" ".gemini"; do
+        _host_cred="$HOME/$_cred_dir"
+        if [ -d "$_host_cred" ]; then
+            EXTRA_MOUNTS+=("-v" "$_host_cred:/home/$CONTAINER_USERNAME/$_cred_dir:z")
+        fi
+    done
+fi
+
+echo -e "${CLR_BLUE}==> Devpod Configuration:${CLR_RESET}"
+echo -e "    • Environment:  ${CLR_GREEN}${DEV_ENV}${CLR_RESET}"
+echo -e "    • Workspace:    ${CLR_GREEN}${PROJECT_CLEAN}${CLR_RESET}"
+echo -e "    • Host Mount:   ${CLR_CYAN}${TARGET_WORKSPACE}${CLR_RESET}"
+echo -e "    • Container:    ${CLR_CYAN}${CONTAINER_NAME}${CLR_RESET}"
+echo -e "    • Image:        ${CLR_CYAN}${IMAGE_NAME}${CLR_RESET}"
+if [ -n "$CONTAINER_USERNAME" ]; then
+    echo -e "    • Ctr User:     ${CLR_CYAN}${CONTAINER_USERNAME}${CLR_RESET}"
+fi
+for _cred_dir in ".claude" ".gemini"; do
+    _host_cred="$HOME/$_cred_dir"
+    if [ -d "$_host_cred" ] && [ -n "$CONTAINER_USERNAME" ] && [ "$AUTO_MOUNT_CREDENTIALS" = "true" ]; then
+        echo -e "    • Credentials:  ${CLR_CYAN}${_host_cred}${CLR_RESET} → ${CLR_CYAN}/home/${CONTAINER_USERNAME}/${_cred_dir}${CLR_RESET}"
+    fi
+done
+
+# Case A: Container is already active -> Re-attach via exec
+if is_container_running; then
+    echo -e "${CLR_GREEN}==> Container [${CONTAINER_NAME}] is already running. Re-attaching...${CLR_RESET}"
+    if [ ${#PASSTHROUGH_ARGS[@]} -gt 0 ]; then
+        EXEC_CMD=("podman" "exec" "-it" "$CONTAINER_NAME" "${PASSTHROUGH_ARGS[@]}")
+    else
+        # Probe for bash first, fallback to /bin/sh
+        EXEC_CMD=("podman" "exec" "-it" "$CONTAINER_NAME" "/bin/sh" "-c" "if [ -x /bin/bash ]; then exec /bin/bash; else exec /bin/sh; fi")
+    fi
+
+    if [ "$DRY_RUN" = true ]; then
+        echo -e "${CLR_MAGENTA}[dry-run]${CLR_RESET} ${EXEC_CMD[*]}"
+    else
+        "${EXEC_CMD[@]}"
+    fi
+
+# Case B: Launch a fresh container
+else
+    # Remove stale stopped container if present
+    if container_exists; then
+        if [ "$DRY_RUN" = true ]; then
+            echo -e "${CLR_MAGENTA}[dry-run]${CLR_RESET} podman rm -f ${CONTAINER_NAME}"
+        else
+            podman rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+        fi
+    fi
+
+    RUN_CMD=(
+        "podman" "run" "-it" "--rm"
+        "--userns=keep-id"
+        "-e" "TERM=${TERM:-xterm-256color}"
+        "-e" "COLORTERM=${COLORTERM:-truecolor}"
+        "-v" "${TARGET_WORKSPACE}:/workspace:Z"
+        "-w" "/workspace"
+        "--name" "$CONTAINER_NAME"
+    )
+
+    if [ ${#EXTRA_MOUNTS[@]} -gt 0 ]; then
+        RUN_CMD+=("${EXTRA_MOUNTS[@]}")
+    fi
+
+    RUN_CMD+=("$IMAGE_NAME")
+
+    if [ ${#PASSTHROUGH_ARGS[@]} -gt 0 ]; then
+        RUN_CMD+=("${PASSTHROUGH_ARGS[@]}")
+    fi
+
+    if [ "$DRY_RUN" = true ]; then
+        echo -e "${CLR_MAGENTA}[dry-run]${CLR_RESET} ${RUN_CMD[*]}"
+    else
+        "${RUN_CMD[@]}"
+    fi
+fi

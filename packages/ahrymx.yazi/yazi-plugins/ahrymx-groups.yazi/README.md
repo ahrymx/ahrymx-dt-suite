@@ -61,7 +61,7 @@ And in your `keymap.toml`:
 
 ```toml
 [[mgr.prepend_keymap]]
-on   = ","
+on   = "'"
 run  = "plugin ahrymx-groups"
 desc = "Groups"
 ```
@@ -97,7 +97,7 @@ A group worth its own key doesn't need the group list:
 
 ```toml
 [[mgr.prepend_keymap]]
-on   = [",", "v"]
+on   = ["'", "v"]
 run  = "plugin ahrymx-groups -- v"
 desc = "View group"
 ```

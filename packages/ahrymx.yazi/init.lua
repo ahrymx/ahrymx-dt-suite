@@ -75,7 +75,7 @@ require("ahrymx-defaults"):setup()
 --=============================================================================
 -- Groups
 --
--- `,` opens the group list; each group opens its actions. Sticky groups stay
+-- `'` opens the group list; each group opens its actions. Sticky groups stay
 -- up so several actions can be fired in a row — <Esc> steps back out.
 --
 -- `run` takes keymap.toml syntax. Accelerators are assigned from each label
@@ -163,8 +163,8 @@ require("ahrymx-groups"):setup {
                 { run = "plugin ahrymx-smart-tab", desc = "Next tab, or create one" },
                 { run = "tab_create --current",    desc = "New tab here" },
                 { run = "close",                   desc = "Close tab" },
-                { run = "tab_swap -1",             desc = "Move tab left" },
-                { run = "tab_swap 1",              desc = "Move tab right" },
+                { run = "plugin ahrymx-smart-tab -- -1", desc = "Move tab left" },
+                { run = "plugin ahrymx-smart-tab -- 1",  desc = "Move tab right" },
             },
         },
         {

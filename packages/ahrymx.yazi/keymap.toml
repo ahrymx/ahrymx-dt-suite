@@ -1,13 +1,13 @@
 # ahrymx.yazi — keymap
 #
-# Direct keys for what the fingers already know; `,` opens the group menus for
+# Direct keys for what the fingers already know; `'` opens the group menus for
 # the long tail. Everything here is prepended, so Yazi's defaults survive except
 # where a key is deliberately taken over.
 
 # --- Menus -------------------------------------------------------------------
 
 [[mgr.prepend_keymap]]
-on   = ","
+on   = "'"
 run  = "plugin ahrymx-groups"
 desc = "Groups"
 
@@ -29,7 +29,7 @@ on   = "b"
 run  = "plugin ahrymx-bookmarks"
 desc = "Bookmarks"
 
-# A group worth its own key doesn't need the group list. `,` is taken by the
+# A group worth its own key doesn't need the group list. `'` is taken by the
 # plugin above, so a direct group bind needs a key of its own:
 #
 # [[mgr.prepend_keymap]]
@@ -125,6 +125,27 @@ desc = "Previous tab"
 on   = "]"
 run  = "plugin ahrymx-smart-tab"
 desc = "Next tab, or create one"
+
+# Shift + bracket moves tabs via smart-tab.
+[[mgr.prepend_keymap]]
+on   = "{"
+run  = "plugin ahrymx-smart-tab -- -1"
+desc = "Move tab left"
+
+[[mgr.prepend_keymap]]
+on   = "}"
+run  = "plugin ahrymx-smart-tab -- 1"
+desc = "Move tab right"
+
+[[mgr.prepend_keymap]]
+on   = "<S-[>"
+run  = "plugin ahrymx-smart-tab -- -1"
+desc = "Move tab left"
+
+[[mgr.prepend_keymap]]
+on   = "<S-]>"
+run  = "plugin ahrymx-smart-tab -- 1"
+desc = "Move tab right"
 
 # Copy took <C-c>, which was "close the current tab, or quit if it is the last".
 # <C-w> is where that reflex lives on Windows anyway.

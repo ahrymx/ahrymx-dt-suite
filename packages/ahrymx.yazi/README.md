@@ -4,7 +4,7 @@ My [Yazi](https://github.com/sxyazi/yazi) setup: config, keymap, and the plugins
 on, in one repo.
 
 The shape of it is one idea — **direct keys for what the fingers know, menus for the long
-tail.** Around a dozen bindings do the work; everything else lives behind `,`, which opens
+tail.** Around a dozen bindings do the work; everything else lives behind `'`, which opens
 a list of groups, each group a menu of actions.
 
 ## Install
@@ -58,7 +58,7 @@ startup dialog that names it.
 
 | Key | Does |
 | --- | --- |
-| `,` | Groups — View, Files, Go, Bookmarks, Defaults, Tabs, Projects, Actions |
+| `'` | Groups — View, Files, Go, Bookmarks, Defaults, Tabs, Projects, Actions |
 | `b` | Bookmarks — bookmark here, unbookmark, go |
 | `\` | Move the preview under the file list |
 | `<C-c>` / `<C-x>` / `<C-v>` | Copy / cut / paste file(s) |
@@ -72,6 +72,8 @@ startup dialog that names it.
 | `<C-a>` | Select all |
 | `[` | Previous tab |
 | `]` | Next tab, or create one if you're on the last |
+| `{` / `<S-[>` | Move tab left |
+| `}` / `<S-]>` | Move tab right |
 | `<C-w>` | Close tab |
 | `<C-q>` / `q` | Quit, asking first if tabs are open |
 
@@ -114,7 +116,7 @@ openings.
 | [ahrymx-defaults](yazi-plugins/ahrymx-defaults.yazi) | Change what `[opener]` (open, reveal) and `[editor]` (edit) use in `yazi.toml` |
 | [ahrymx-projects](yazi-plugins/ahrymx-projects.yazi) | Save, load and merge sets of tabs. Fork of `projects` |
 | ahrymx-actions | Context-aware custom shell actions, stored in `actions.toml` |
-| [ahrymx-smart-tab](yazi-plugins/ahrymx-smart-tab.yazi) | Next tab, or create one. Fork of `smart-tab` |
+| [ahrymx-smart-tab](yazi-plugins/ahrymx-smart-tab.yazi) | Next tab, or create one; move tab with shift + bracket. Fork of `smart-tab` |
 | [ahrymx-confirm-open](yazi-plugins/ahrymx-confirm-open.yazi) | Confirmation before opening a pile of files. Fork of `confirm-open` |
 | [ahrymx-confirm-quit](yazi-plugins/ahrymx-confirm-quit.yazi) | Confirmation before quitting with tabs open. Fork of `confirm-quit` |
 | [ahrymx-wl-clipboard](yazi-plugins/ahrymx-wl-clipboard.yazi) | Copies files to the Wayland clipboard as `text/uri-list`. Fork of `wl-clipboard` |
@@ -128,9 +130,9 @@ openings.
 
 `yazi.toml` ships with default openers (`edit`, `open`, `reveal`) managed via `ahrymx-defaults`:
 
-1. `,d` → `[e]` to choose your default text editor (Neovim, Vim, Helix, Micro, Nano, VS Code, Zed, Sublime, Emacs, or custom).
-2. `,d` → `[o]` to choose your default file opener (`xdg-open`, `gio open`, Thunar, Nautilus, Dolphin, or custom).
-3. `,d` → `[r]` to configure folder reveal command.
+1. `'d` → `[e]` to choose your default text editor (Neovim, Vim, Helix, Micro, Nano, VS Code, Zed, Sublime, Emacs, or custom).
+2. `'d` → `[o]` to choose your default file opener (`xdg-open`, `gio open`, Thunar, Nautilus, Dolphin, or custom).
+3. `'d` → `[r]` to configure folder reveal command.
 4. Changes are written directly to `yazi.toml` (`block = true` for terminal apps, `orphan = true` for GUI apps) and take effect immediately.
 
 ## Notes
