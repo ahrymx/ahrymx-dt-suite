@@ -53,12 +53,10 @@ window#waybar.hidden {
 #group.power,
 .power,
 #group-power,
-#custom-cpu,
-#memory,
-#disk,
-#network.io,
-#network-io,
-.hardware-submodule {
+#hardware,
+#group.hardware,
+.hardware,
+#group-hardware {
     background-color: rgba(26, 27, 38, 0.88);
     color: #c0caf5;
     padding: 2px 10px;
@@ -80,12 +78,10 @@ window#waybar.hidden {
 #group.power:hover,
 .power:hover,
 #group-power:hover,
-#custom-cpu:hover,
-#memory:hover,
-#disk:hover,
-#network.io:hover,
-#network-io:hover,
-.hardware-submodule:hover {
+#hardware:hover,
+#group.hardware:hover,
+.hardware:hover,
+#group-hardware:hover {
     background-color: rgba(36, 40, 59, 0.95);
     border-color: rgba(122, 162, 247, 0.6);
     box-shadow: 0 4px 12px rgba(122, 162, 247, 0.25);
@@ -265,11 +261,36 @@ window#waybar.hidden {
    Right Modules: Hardware Drawer & Sensors
    ============================================================================= */
 
-/* Hardware Group Drawer Container (seamless wrapper) */
+/* Hardware Group Drawer Container (single outer grouped pill border matching group/power) */
 #hardware,
 #group.hardware,
 .hardware,
 #group-hardware {
+    padding: 1px 4px;
+    margin: 1px 3px;
+    border-color: rgba(125, 207, 255, 0.4);
+}
+
+#hardware:hover,
+#group.hardware:hover,
+.hardware:hover,
+#group-hardware:hover {
+    border-color: #7dcfff;
+    box-shadow: 0 4px 14px rgba(125, 207, 255, 0.35);
+}
+
+/* Ensure drawer revealers and inner container boxes have no double border or background */
+#group-hardware revealer,
+#group-hardware revealer box,
+#group-hardware revealer > box,
+#hardware revealer,
+#hardware revealer box,
+#hardware revealer > box,
+#group-power revealer,
+#group-power revealer box,
+#group-power revealer > box,
+revealer,
+revealer > box {
     background-color: transparent;
     border: none;
     box-shadow: none;
@@ -277,55 +298,66 @@ window#waybar.hidden {
     margin: 0;
 }
 
-#hardware:hover,
-#group.hardware:hover,
-.hardware:hover,
-#group-hardware:hover {
-    background-color: transparent;
-    border: none;
-    box-shadow: none;
-}
-
-/* Hardware Activator Handle: CPU Sensor & Thermometer Pill */
+/* Hardware Activator Handle: CPU Sensor & Thermometer inside grouped pill */
 #custom-cpu {
+    background-color: transparent;
+    border: 1px solid transparent;
+    box-shadow: none;
     color: #7dcfff;
-    border-color: rgba(125, 207, 255, 0.3);
     font-weight: 600;
+    padding: 1px 6px;
+    margin: 0 1px;
+    border-radius: 6px;
+    transition: all 0.2s ease-in-out;
 }
 
 #custom-cpu:hover {
-    background-color: rgba(36, 40, 59, 0.95);
-    border-color: #7dcfff;
-    box-shadow: 0 4px 12px rgba(125, 207, 255, 0.35);
+    background-color: rgba(125, 207, 255, 0.15);
+    border-color: rgba(125, 207, 255, 0.3);
+    color: #a4e5ff;
 }
 
 #custom-cpu.warning {
     color: #e0af68;
-    border-color: rgba(224, 175, 104, 0.5);
 }
 
 #custom-cpu.critical {
     color: #f7768e;
-    border-color: #f7768e;
     animation: urgent-pulse 1s infinite alternate;
 }
 
-/* Submodule Pill: RAM (memory) */
+/* Expansion Action Submodules: Sleek tiles inside the unified grouped pill container */
+#memory,
+#disk,
+#network.io,
+#network-io,
+.hardware-submodule:not(box) {
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: none;
+    min-height: 0;
+    padding: 1px 7px;
+    margin: 0 1px;
+    border-radius: 6px;
+    font-weight: 600;
+    transition: all 0.2s ease-in-out;
+}
+
+/* Submodule: RAM (memory) */
 #memory {
     color: #bb9af7;
-    border-color: rgba(187, 154, 247, 0.3);
-    font-weight: 600;
 }
 
 #memory:hover {
-    background-color: rgba(36, 40, 59, 0.95);
+    background-color: rgba(187, 154, 247, 0.25);
     border-color: #bb9af7;
-    box-shadow: 0 4px 12px rgba(187, 154, 247, 0.35);
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(187, 154, 247, 0.4);
 }
 
 #memory.warning {
     color: #e0af68;
-    border-color: rgba(224, 175, 104, 0.5);
+    border-color: rgba(224, 175, 104, 0.4);
 }
 
 #memory.critical {
@@ -333,38 +365,36 @@ window#waybar.hidden {
     border-color: #f7768e;
 }
 
-/* Submodule Pill: Disks (disk) */
+/* Submodule: Disks (disk) */
 #disk {
     color: #9ece6a;
-    border-color: rgba(158, 206, 106, 0.3);
-    font-weight: 600;
 }
 
 #disk:hover {
-    background-color: rgba(36, 40, 59, 0.95);
+    background-color: rgba(158, 206, 106, 0.25);
     border-color: #9ece6a;
-    box-shadow: 0 4px 12px rgba(158, 206, 106, 0.35);
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(158, 206, 106, 0.4);
 }
 
-/* Submodule Pill: Network IO (network#io) */
+/* Submodule: Network IO (network#io) */
 #network.io,
 #network-io {
     color: #e0af68;
-    border-color: rgba(224, 175, 104, 0.3);
-    font-weight: 600;
 }
 
 #network.io:hover,
 #network-io:hover {
-    background-color: rgba(36, 40, 59, 0.95);
+    background-color: rgba(224, 175, 104, 0.25);
     border-color: #e0af68;
-    box-shadow: 0 4px 12px rgba(224, 175, 104, 0.35);
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(224, 175, 104, 0.4);
 }
 
 #network.io.disconnected,
 #network-io.disconnected {
     color: #565f89;
-    border-color: rgba(86, 95, 137, 0.25);
+    border-color: rgba(86, 95, 137, 0.2);
 }
 
 /* Power Group Drawer & Submodules */

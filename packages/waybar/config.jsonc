@@ -43,18 +43,18 @@
         "format": "{title}",
         "max-length": 45,
         "rewrite": {
-            "(.*) — Mozilla Firefox": "󰈹 $1",
-            "(.*) - Kitty": "󰄛 $1",
-            "(.*) - Visual Studio Code": "󰨞 $1",
-            "(.*) - settuings": "⚙ SettUings",
+            "(.*) — Mozilla Firefox": "󰈹  $1",
+            "(.*) - Kitty": "󰄛  $1",
+            "(.*) - Visual Studio Code": "󰨞  $1",
+            "(.*) - settuings": "⚙  SettUings",
             "^$": "Desktop"
         },
         "separate-outputs": true
     },
     "clock": {
         "interval": 1,
-        "format": " {:%H:%M}",
-        "format-alt": "󰃭 {:%A, %B %d, %Y (%H:%M:%S)}",
+        "format": "  {:%H:%M}",
+        "format-alt": "󰃭  {:%A, %B %d, %Y (%H:%M:%S)}",
         "tooltip-format": "<tt><small>{calendar}</small></tt>\n• Right-click: System Diagnostics",
         "calendar": {
             "mode": "year",
@@ -73,18 +73,18 @@
     },
     "network": {
         "interval": 3,
-        "format-wifi": "󰤨 {essid}",
-        "format-ethernet": "󰈀 {ipaddr}",
-        "format-linked": "󰈀 {ifname} (No IP)",
-        "format-disconnected": "󰤭 Disconnected",
+        "format-wifi": "󰤨  {essid}",
+        "format-ethernet": "󰈀  {ipaddr}",
+        "format-linked": "󰈀  {ifname} (No IP)",
+        "format-disconnected": "󰤭  Disconnected",
         "tooltip-format-wifi": "Wi-Fi: {essid} ({signalStrength}%)\nIP: {ipaddr}\nGateway: {gwaddr}\n• Click: Network Settings",
         "tooltip-format-ethernet": "Ethernet: {ifname}\nIP: {ipaddr}/{cidr}\n• Click: Network Settings",
         "tooltip-format-disconnected": "No network connection\n• Click: Network Settings",
         "on-click": "settuings-launch --view network"
     },
     "pulseaudio": {
-        "format": "{icon} {volume}%",
-        "format-muted": "󰝟 Muted",
+        "format": "{icon}  {volume}%",
+        "format-muted": "󰝟  Muted",
         "format-icons": {
             "default": [
                 "󰕿",
@@ -99,9 +99,9 @@
         "on-click-right": "settuings-launch --view audio"
     },
     "bluetooth": {
-        "format": "󰂯 {status}",
-        "format-connected": "󰂱 {device_alias}",
-        "format-connected-battery": "󰂱 {device_alias} ({device_battery_percentage}%)",
+        "format": "󰂯  {status}",
+        "format-connected": "󰂱  {device_alias}",
+        "format-connected-battery": "󰂱  {device_alias} ({device_battery_percentage}%)",
         "tooltip-format": "{controller_alias}\t{controller_address}\n• Click: Bluetooth Settings",
         "tooltip-format-connected": "{controller_alias}\t{controller_address}\n\nConnected:\n{device_enumerate}\n• Click: Bluetooth Settings",
         "on-click": "settuings-launch --view bluetooth"
@@ -111,9 +111,9 @@
             "warning": 30,
             "critical": 15
         },
-        "format": "{icon} {capacity}%",
-        "format-charging": "󰂄 {capacity}%",
-        "format-plugged": "󰚥 {capacity}%",
+        "format": "{icon}  {capacity}%",
+        "format-charging": "󰂄  {capacity}%",
+        "format-plugged": "󰚥  {capacity}%",
         "format-icons": [
             "󰂎",
             "󰁺",
@@ -160,7 +160,7 @@
     },
     "memory": {
         "interval": 3,
-        "format": "󰍛 {percentage}%",
+        "format": "󰍛  {percentage}%",
         "states": {
             "warning": 75,
             "critical": 90
@@ -171,7 +171,7 @@
     },
     "disk": {
         "interval": 30,
-        "format": "󰋊 {percentage_used}%",
+        "format": "󰋊  {percentage_used}%",
         "path": "/",
         "tooltip": true,
         "tooltip-format": "Disk Root (/): {used} / {total} ({percentage_used}% used)\nFree: {free}\n• Right-click: System Diagnostics",
@@ -179,8 +179,8 @@
     },
     "network#io": {
         "interval": 2,
-        "format": "󰛴 {bandwidthDownBytes}  󰛵 {bandwidthUpBytes}",
-        "format-disconnected": "󰲜 Offline",
+        "format": "󰛴  {bandwidthDownBytes}   󰛵  {bandwidthUpBytes}",
+        "format-disconnected": "󰲜  Offline",
         "tooltip": true,
         "tooltip-format": "Network Traffic\nInterface: {ifname}\nDownload: {bandwidthDownBytes}\nUpload: {bandwidthUpBytes}\n• Right-click: Network Settings",
         "on-click-right": "settuings-launch --view network"

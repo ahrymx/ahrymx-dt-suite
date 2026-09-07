@@ -185,9 +185,9 @@ def main() -> None:
         else:
             therm_icon = ""
             css_class = "normal"
-        text = f" {usage}%  {therm_icon} {cpu_temp}°C"
+        text = f"  {usage}%   {therm_icon}  {cpu_temp}°C"
     else:
-        text = f" {usage}%"
+        text = f"  {usage}%"
         css_class = "critical" if usage >= 85 else ("warning" if usage >= 70 else "normal")
 
     tooltip_lines = [
