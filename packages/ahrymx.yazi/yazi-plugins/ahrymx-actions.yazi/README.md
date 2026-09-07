@@ -1,10 +1,15 @@
 # ahrymx-actions.yazi
 
-Context-aware shell actions for [Yazi](https://github.com/sxyazi/yazi). You write a command
-once, say what kind of file it's for, and it shows up in a menu whenever you're on one.
+Simple, ordered custom shell actions for [Yazi](https://github.com/sxyazi/yazi).
 
-Actions live in `actions.toml` and are written from inside Yazi — there's no config file to
-hand-edit unless you want to.
+Actions live in `actions.toml` and are managed through a clean 3-part menu:
+```text
+actions = {
+    new(name, command, type, mode),
+    list(shows available file types, selection file type to show the list, then edit/delete),
+    edit actions.toml(uses default editor)
+}
+```
 
 ## Installation
 
@@ -18,7 +23,7 @@ git clone https://github.com/ahrymx/ahrymx-actions.yazi %AppData%\yazi\config\pl
 ## Configuration
 
 ```lua
--- init.lua — setup is only needed to move the file
+-- init.lua (optional custom path)
 require("ahrymx-actions"):setup {
     -- actions_path = "~/.config/yazi/actions.toml",
 }
@@ -29,7 +34,7 @@ require("ahrymx-actions"):setup {
 [[mgr.prepend_keymap]]
 on   = "<C-e>"
 run  = "plugin ahrymx-actions"
-desc = "Custom actions, by category"
+desc = "Actions menu"
 
 [[mgr.prepend_keymap]]
 on   = "<C-Enter>"
@@ -41,106 +46,61 @@ desc = "Actions for this file"
 
 | Invocation | Does |
 | --- | --- |
-| `plugin ahrymx-actions` | Browse by category → command → what to do with it |
-| `plugin ahrymx-actions -- context` | Flat list of only what fits the hovered file |
-| `plugin ahrymx-actions -- edit-config` | Open `actions.toml` in `$EDITOR` |
-| `plugin ahrymx-actions -- doctor` | Report which `ya.input` shape this Yazi build wants |
+| `plugin ahrymx-actions` | Main menu: `[n]` New, `[l]` List, `[e]` Edit actions.toml |
+| `plugin ahrymx-actions -- new` | Directly create a new action `new(name, command, type, mode)` |
+| `plugin ahrymx-actions -- list` | Directly browse available file types → actions → edit/delete/run |
+| `plugin ahrymx-actions -- edit` | Open `actions.toml` in the default editor |
+| `plugin ahrymx-actions -- context` | Show actions matching the currently hovered file |
 
-The context list always ends in a row offering to write a new action — including when
-nothing matched, which is the most likely moment to want one.
+## Actions Workflow
 
-## Writing an action
+### 1. `new(name, command, type, mode)`
+Prompts for four fields:
+1. **Name**: Descriptive label (e.g. `Convert to WebP`).
+2. **Command**: Shell command to execute (e.g. `magick $0 ${0%.*}.webp`).
+   - `$0`: The hovered file.
+   - `$@`: All selected files.
+3. **Type**: File extension or category (e.g. `py`, `media`, `png`, `dir`, or `*` for all files).
+4. **Mode**: Execution mode selected via interactive popup:
+   - `[b] block`: Hands over terminal (interactive / TUI apps like `micro`, scripts with terminal output).
+   - `[r] run`: Executes immediately in the background (non-blocking).
+   - `[o] orphan`: Detached process (keeps running after Yazi exits, great for GUI apps).
+   - `[p] prompt`: Opens Yazi's shell prompt with the command pre-filled for editing.
 
-`[n]` in either menu starts the form. It asks for a name, the command, when it applies, and
-how to run it, seeding what it can from the file you're on: hover a `.mkv` and the new
-action arrives pre-filled for `media`.
+### 2. `list(file types → actions → edit/delete)`
+1. **Available file types**: Shows all unique types configured in `actions.toml` with action counts.
+2. **Action list**: Selecting a file type displays its configured actions along with execution mode `[block]`/`[run]`.
+3. **Action menu**: Selecting an action offers:
+   - `[r] Run`: Executes the command according to its configured mode.
+   - `[e] Edit`: Edit `name`, `command`, `type`, or `mode`.
+   - `[d] Delete`: Confirm and remove the action.
 
-Commands take Yazi's shell placeholders:
-
-| | |
-| --- | --- |
-| `$0` | the hovered file |
-| `$@` | every selected file |
-| `$1`, `$2`, … | the nth selected file |
-
-Commands run in the current directory, so `.` is where you are.
-
-### Run modes
-
-The mode decides what happens to your terminal, and it's the setting people get wrong:
-
-| Mode | Behaviour | For |
-| --- | --- | --- |
-| `prompt` | Opens Yazi's shell prompt with the command filled in, editable | anything you tweak per run |
-| `run` | Runs immediately in the background | quick, quiet commands |
-| `block` | Runs immediately and hands over the terminal | anything with a TUI — editors, `htop`, `less` |
-| `orphan` | Detaches; survives Yazi exiting | GUI applications |
-
-Yazi spells "run it without asking" as `shell --confirm`, which reads like the opposite of
-what it does — hence the names here. `confirm` and `async` are accepted as aliases for
-`run`, and an empty mode means `prompt`.
-
-## When an action shows up
-
-An action appears in the context list when every filter it sets matches:
-
-| Field | Matches when |
-| --- | --- |
-| `category` | the file is `media`, `docs`, `code` or `archive` — see below |
-| `ext` | its extension is in this comma-separated list |
-| `is_dir` | `true` for directories only, `false` for files only |
-| `dir` | the current directory's path contains this string (`~` expanded) |
-
-Set none of them and the action applies everywhere. `ext` beats `category` when you need
-something narrower than "media".
-
-Categories are four deliberately wide buckets, matched by extension:
-
-- **media** — images, video, audio
-- **docs** — text, config, PDFs, office files
-- **code** — scripts, source, executables
-- **archive** — compressed files, disk images, packages, and directories
-
-Older category names (`image`, `video`, `audio`, `text`, `script`, `binary`) are mapped onto
-these on load, so an old `actions.toml` keeps working.
-
-## Menus
-
-Accelerators are assigned when the menu is drawn — first free letter of the command's name,
-then from a pool — so a command is identified by its name and never by a key you have to
-invent. They're stable between openings of the same menu. `n` is held back for "new
-action", and `,` / `.` for paging once a category outgrows one screen.
-
-The `recent` bucket is a view over the actions you run most, by count and recency, rather
-than a category of its own.
+### 3. `edit actions.toml`
+Opens `actions.toml` using your configured default editor:
+- Reads `[opener] edit` from `yazi.toml` (configured via `ahrymx-defaults`).
+- Falls back to `$EDITOR`, `$VISUAL`, or `micro`.
 
 ## `actions.toml`
 
 ```toml
-# Managed by the ahrymx-actions plugin.
-# Placeholders: $0 = hovered file, $@ = selected files, $n = nth selected.
+# actions.toml — Managed by ahrymx-actions
+# Placeholders: $0 = hovered file, $@ = selected files
 
 [convert-to-webp]
-desc = "Convert to WebP"
-cmd = "magick $0 ${0%.*}.webp"
+name = "Convert to WebP"
+command = "magick $0 ${0%.*}.webp"
+type = "media"
 mode = "run"
-category = "media"
-ext = ""
-dir = ""
-is_dir = ""
-runs = "12"
-last_run = "1786000000"
+
+[format-black]
+name = "Format with Black"
+command = "black $0"
+type = "py"
+mode = "block"
 ```
 
-The section name is the action's id. `runs` and `last_run` are bookkeeping for the `recent`
-bucket and are rewritten as you use it.
-
-Editing and deleting rewrite the whole file, which normalises formatting and drops
-comments; adding appends, so hand-written comments survive until the first edit.
-
-The file is `$YAZI_CONFIG_HOME/actions.toml`, else `$XDG_CONFIG_HOME/yazi/actions.toml`,
-else `~/.config/yazi/actions.toml` — override with `actions_path`.
+Backwards-compatible: existing entries using `desc`, `cmd`, and `category`/`ext` continue to work.
 
 ## License
 
-This plugin is MIT-licensed. For more information check the [LICENSE](LICENSE) file.
+MIT.

@@ -14,7 +14,7 @@ desc = "Groups"
 [[mgr.prepend_keymap]]
 on   = "<C-e>"
 run  = "plugin ahrymx-actions"
-desc = "Custom actions, by category"
+desc = "Actions menu"
 
 # The context list: only what fits the hovered file, and — when nothing does —
 # a single row offering to write an action for it.

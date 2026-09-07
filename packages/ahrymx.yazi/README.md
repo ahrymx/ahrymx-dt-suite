@@ -67,7 +67,7 @@ startup dialog that names it.
 | `<Enter>` | Open with… — the opener picker |
 | `<S-Enter>` / `o` | Open with the default application |
 | `<C-y>` | Copy file(s) to the Wayland clipboard |
-| `<C-e>` | Custom actions, browsed by category |
+| `<C-e>` | Custom actions menu — new, list by file type, edit actions.toml |
 | `<C-Enter>` | Custom actions that fit this file — or write one |
 | `<C-a>` | Select all |
 | `[` | Previous tab |
