@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# wf-record-fzf - Portable fzf CLI wrapper for wf-recorder on Wayland
+# wf-record-yad - Portable YAD GUI wrapper for wf-recorder on Wayland
 # ==============================================================================
 # UI/UX:
-#   - Three Primary Actions: Full Screen, Region Selection, Animated GIF
-#   - Stateful Settings: Presets, Audio, FPS, Video Format, Save Dir, Filename Mode
-#   - Self-contained & Portable: Stores state and recordings in app directory
+#   - Action Launcher: Compact GTK window with 3 Primary Actions + Stop Monitor
+#   - Settings Dialog: Dedicated YAD form for Resolution, Audio, FPS, Format, Dir
+#   - Stateful & Self-contained: Stores state in .wf-record-yad.state
+#   - Compatible with YAD 14.100 and up (modern GTK3 options, no deprecated flags)
 # ==============================================================================
 
 set -eo pipefail
@@ -23,10 +24,10 @@ done
 APP_DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
 
 # Portable state and local recordings directory
-STATE_FILE="$APP_DIR/.wf-record-fzf.state"
+STATE_FILE="$APP_DIR/.wf-record-yad.state"
 DEFAULT_APP_RECORDINGS_DIR="$APP_DIR/recordings"
-PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/wf-recorder-fzf-${UID:-0}.pid"
-INFO_FILE="${XDG_RUNTIME_DIR:-/tmp}/wf-recorder-fzf-${UID:-0}.info"
+PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/wf-recorder-yad-${UID:-0}.pid"
+INFO_FILE="${XDG_RUNTIME_DIR:-/tmp}/wf-recorder-yad-${UID:-0}.info"
 
 # Colors for terminal output
 RED='\033[0;31m'
@@ -35,6 +36,71 @@ YELLOW='\033[1;33m'
 CYAN='\033[0;36m'
 BOLD='\033[1m'
 NC='\033[0m' # No Color
+
+# ------------------------------------------------------------------------------
+# Logging & Notifications
+# ------------------------------------------------------------------------------
+log_info()    { echo -e "${CYAN}[INFO]${NC} $*"; }
+log_success() { echo -e "${GREEN}[SUCCESS]${NC} $*"; }
+log_warn()    { echo -e "${YELLOW}[WARN]${NC} $*"; }
+log_error()   { echo -e "${RED}[ERROR]${NC} $*" >&2; }
+
+notify() {
+    local title="$1"
+    local msg="$2"
+    local urgency="${3:-normal}"
+    if [[ "${STATE_NOTIFY:-1}" -eq 1 ]] && command -v notify-send >/dev/null 2>&1; then
+        notify-send -u "$urgency" -a "wf-record-yad" -i "camera-video" "$title" "$msg" || true
+    fi
+}
+
+check_dependency() {
+    command -v "$1" >/dev/null 2>&1
+}
+
+# ------------------------------------------------------------------------------
+# YAD Version & Dependency Verification (YAD 14.100 and up)
+# ------------------------------------------------------------------------------
+check_yad_version() {
+    if ! check_dependency "yad"; then
+        log_error "Missing required dependency: 'yad'. Please install yad (>= 14.1)."
+        return 1
+    fi
+
+    local raw_ver
+    raw_ver=$(yad --version 2>&1 | grep -oE '[0-9]+(\.[0-9]+)+' | head -n 1 || true)
+    if [[ -z "$raw_ver" ]]; then
+        # If version string could not be parsed, assume compatible if binary exists
+        return 0
+    fi
+
+    # Check that detected version is >= 14.1
+    # sort -V orders: 13.0 < 14.0 < 14.1 < 14.2 < 14.10 < 14.100 < 15.0
+    local lowest
+    lowest=$(printf '%s\n%s\n' "$raw_ver" "14.1" | sort -V | head -n 1)
+    if [[ "$lowest" != "14.1" && "$raw_ver" != "14.1" ]]; then
+        log_error "YAD version >= 14.1 is required (detected version: $raw_ver). Please update yad."
+        return 1
+    fi
+    return 0
+}
+
+ensure_dependencies() {
+    local missing=()
+    if ! check_dependency "wf-recorder"; then
+        missing+=("wf-recorder")
+    fi
+
+    if [[ ${#missing[@]} -gt 0 ]]; then
+        log_error "Missing required dependencies: ${missing[*]}"
+        echo "Please install them via your package manager (e.g. pacman -S ${missing[*]} / apt install ...)"
+        exit 1
+    fi
+
+    if ! check_yad_version; then
+        exit 1
+    fi
+}
 
 # ------------------------------------------------------------------------------
 # State Management (Load & Save)
@@ -55,6 +121,8 @@ load_state() {
     STATE_FILENAME_MODE="timestamp"  # timestamp (auto), prompt (ask on record)
     STATE_NOTIFY="1"                 # 1 = on, 0 = off
     STATE_CLIPBOARD="1"              # 1 = on, 0 = off
+    STATE_FLOAT="1"                  # 1 = float mode for tiling WMs, 0 = tile mode
+    STATE_ON_TOP="0"                 # 1 = keep dialog always on top, 0 = normal
 
     # Load from config file if available
     if [[ -f "$APP_DIR/config" ]]; then
@@ -77,12 +145,14 @@ load_state() {
     STATE_FILENAME_MODE="${WF_RECORDER_FILENAME_MODE:-$STATE_FILENAME_MODE}"
     STATE_NOTIFY="${WF_RECORDER_NOTIFY:-$STATE_NOTIFY}"
     STATE_CLIPBOARD="${WF_RECORDER_COPY_CLIPBOARD:-$STATE_CLIPBOARD}"
+    STATE_FLOAT="${WF_RECORDER_FLOAT:-$STATE_FLOAT}"
+    STATE_ON_TOP="${WF_RECORDER_ON_TOP:-$STATE_ON_TOP}"
 }
 
 save_state() {
     cat <<EOF > "$STATE_FILE"
-# wf-record-fzf portable state configuration
-# Automatically updated when settings are changed in the fzf menu
+# wf-record-yad portable state configuration
+# Automatically updated when settings are changed in the yad menu
 STATE_RES="$STATE_RES"
 STATE_CUSTOM_FILTER="$STATE_CUSTOM_FILTER"
 STATE_AUDIO="$STATE_AUDIO"
@@ -97,43 +167,27 @@ STATE_SAVE_DIR="$STATE_SAVE_DIR"
 STATE_FILENAME_MODE="$STATE_FILENAME_MODE"
 STATE_NOTIFY="$STATE_NOTIFY"
 STATE_CLIPBOARD="$STATE_CLIPBOARD"
+STATE_FLOAT="$STATE_FLOAT"
+STATE_ON_TOP="$STATE_ON_TOP"
 EOF
 }
 
 # ------------------------------------------------------------------------------
-# Helpers
+# YAD Floating & Window Placement Flags (Tiling Window Managers)
 # ------------------------------------------------------------------------------
-log_info()    { echo -e "${CYAN}[INFO]${NC} $*"; }
-log_success() { echo -e "${GREEN}[SUCCESS]${NC} $*"; }
-log_warn()    { echo -e "${YELLOW}[WARN]${NC} $*"; }
-log_error()   { echo -e "${RED}[ERROR]${NC} $*" >&2; }
-
-notify() {
-    local title="$1"
-    local msg="$2"
-    local urgency="${3:-normal}"
-    if [[ "$STATE_NOTIFY" -eq 1 ]] && command -v notify-send >/dev/null 2>&1; then
-        notify-send -u "$urgency" -a "wf-record-fzf" -i "camera-video" "$title" "$msg" || true
-    fi
-}
-
-check_dependency() {
-    command -v "$1" >/dev/null 2>&1
-}
-
-ensure_dependencies() {
-    local missing=()
-    if ! check_dependency "wf-recorder"; then
-        missing+=("wf-recorder")
-    fi
-    if ! check_dependency "fzf"; then
-        missing+=("fzf")
-    fi
-
-    if [[ ${#missing[@]} -gt 0 ]]; then
-        log_error "Missing required dependencies: ${missing[*]}"
-        echo "Please install them via your package manager (e.g. pacman -S ${missing[*]} / apt install ...)"
-        exit 1
+get_yad_float_flags() {
+    YAD_FLOAT_FLAGS=()
+    if [[ "${STATE_FLOAT:-1}" -eq 1 ]]; then
+        # Built-in parameters to guarantee floating in tiling window managers:
+        # 1. --window-type=dialog (sets _NET_WM_WINDOW_TYPE_DIALOG; auto-floats in Sway, i3, Hyprland)
+        # 2. --fixed (disables tiling resizing hints)
+        # 3. --center (places window squarely in center of screen)
+        YAD_FLOAT_FLAGS+=(--window-type=dialog --fixed --center)
+        if [[ "${STATE_ON_TOP:-0}" -eq 1 ]]; then
+            YAD_FLOAT_FLAGS+=(--on-top)
+        fi
+    else
+        YAD_FLOAT_FLAGS+=(--window-type=normal)
     fi
 }
 
@@ -289,262 +343,8 @@ toggle_recording() {
 }
 
 # ------------------------------------------------------------------------------
-# FZF Helper Functions
+# Quick Cycle Helpers (CLI shortcuts)
 # ------------------------------------------------------------------------------
-fzf_dialog() {
-    local prompt="$1"
-    local header="${2:-}"
-    shift 2 || shift 1 || true
-
-    local fzf_opts=(
-        --height=60%
-        --layout=reverse
-        --border=rounded
-        --prompt="$prompt "
-        --pointer="▶"
-        --marker="✓"
-        --ansi
-        --no-info
-    )
-
-    if [[ -n "$header" ]]; then
-        fzf_opts+=(--header="$header")
-    fi
-
-    printf '%s\n' "$@" | fzf "${fzf_opts[@]}"
-}
-
-# ------------------------------------------------------------------------------
-# Setting Sub-Menus
-# ------------------------------------------------------------------------------
-menu_select_resolution() {
-    local options=(
-        "🖥️  Native (Current Screen / Display Resolution)"
-        "🎬 4K UHD (3840x2160 - Scaled)"
-        "🎬 1440p QHD (2560x1440 - Scaled)"
-        "🎬 1080p FHD (1920x1080 - Scaled)"
-        "🎬 720p HD (1280x720 - Scaled)"
-        "🎬 480p SD (854x480 - Scaled)"
-        "⚙️  Custom FFmpeg Filter..."
-    )
-
-    local choice
-    choice=$(fzf_dialog "Resolution Preset >" "Current: $STATE_RES" "${options[@]}")
-    [[ -z "$choice" ]] && return 0
-
-    case "$choice" in
-        *"Native"*)
-            STATE_RES="Native"
-            STATE_CUSTOM_FILTER=""
-            ;;
-        *"4K UHD"*)
-            STATE_RES="4K UHD"
-            STATE_CUSTOM_FILTER="scale=3840:2160"
-            ;;
-        *"1440p QHD"*)
-            STATE_RES="1440p QHD"
-            STATE_CUSTOM_FILTER="scale=2560:1440"
-            ;;
-        *"1080p FHD"*)
-            STATE_RES="1080p FHD"
-            STATE_CUSTOM_FILTER="scale=1920:1080"
-            ;;
-        *"720p HD"*)
-            STATE_RES="720p HD"
-            STATE_CUSTOM_FILTER="scale=1280:720"
-            ;;
-        *"480p SD"*)
-            STATE_RES="480p SD"
-            STATE_CUSTOM_FILTER="scale=854:480"
-            ;;
-        *"Custom"*)
-            echo -ne "${BOLD}Enter custom FFmpeg filter (e.g. scale=1600:900):${NC} "
-            read -r user_filter
-            if [[ -n "$user_filter" ]]; then
-                STATE_RES="Custom"
-                STATE_CUSTOM_FILTER="$user_filter"
-            fi
-            ;;
-    esac
-    save_state
-}
-
-menu_select_audio() {
-    local def_mon
-    def_mon=$(get_default_sink_monitor)
-    local def_mic
-    def_mic=$(get_default_source)
-
-    local options=(
-        "🔇 Muted (No Audio)"
-        "🔊 Desktop / System Audio ($def_mon)"
-        "🎙️  Microphone / Voice ($def_mic)"
-        "🎛️  Select Specific Pulse/PipeWire Device..."
-    )
-
-    local choice
-    choice=$(fzf_dialog "Audio Source >" "Current: $STATE_AUDIO" "${options[@]}")
-    [[ -z "$choice" ]] && return 0
-
-    case "$choice" in
-        *"Muted"*)
-            STATE_AUDIO="Muted"
-            STATE_CUSTOM_AUDIO_DEV=""
-            ;;
-        *"Desktop"*)
-            STATE_AUDIO="Desktop"
-            STATE_CUSTOM_AUDIO_DEV=""
-            ;;
-        *"Microphone"*)
-            STATE_AUDIO="Mic"
-            STATE_CUSTOM_AUDIO_DEV=""
-            ;;
-        *"Select Specific"*)
-            local sources=()
-            mapfile -t sources < <(get_pulse_sources)
-            if [[ ${#sources[@]} -eq 0 ]]; then
-                log_warn "No audio sources found."
-            else
-                local dev
-                dev=$(fzf_dialog "Choose Audio Device >" "Detected sources:" "${sources[@]}")
-                if [[ -n "$dev" ]]; then
-                    STATE_AUDIO="Custom"
-                    STATE_CUSTOM_AUDIO_DEV="$dev"
-                fi
-            fi
-            ;;
-    esac
-    save_state
-}
-
-menu_select_fps() {
-    local options=(
-        "⚡ 60 FPS (Smooth / High Quality)"
-        "🎯 30 FPS (Standard / Balanced)"
-        "🚀 120 FPS (High Refresh Rate)"
-        "🌱 15 FPS (Lightweight / Low Bandwidth)"
-        "⚙️  Custom FPS..."
-    )
-
-    local choice
-    choice=$(fzf_dialog "Video Framerate >" "Current: $STATE_FPS FPS" "${options[@]}")
-    [[ -z "$choice" ]] && return 0
-
-    case "$choice" in
-        *"60 FPS"*) STATE_FPS="60" ;;
-        *"30 FPS"*) STATE_FPS="30" ;;
-        *"120 FPS"*) STATE_FPS="120" ;;
-        *"15 FPS"*) STATE_FPS="15" ;;
-        *"Custom"*)
-            echo -ne "${BOLD}Enter custom FPS (e.g. 24, 75, 144):${NC} "
-            read -r user_fps
-            if [[ -n "$user_fps" ]]; then
-                STATE_FPS="$user_fps"
-            fi
-            ;;
-    esac
-    save_state
-}
-
-menu_select_format() {
-    local options=(
-        "🎞️  MP4 (H.264 / AAC - Most Compatible)"
-        "🎞️  MKV (H.264 / AAC - Crash Resistant)"
-        "🎞️  WebM (VP9 / Opus - Web Optimized)"
-        "⚡ MP4 (Hardware Accelerated VAAPI - Intel/AMD)"
-    )
-
-    local choice
-    choice=$(fzf_dialog "Video Format & Codec >" "Current: $STATE_FORMAT ($STATE_CODEC)" "${options[@]}")
-    [[ -z "$choice" ]] && return 0
-
-    case "$choice" in
-        *"MP4 (H.264"*)
-            STATE_FORMAT="MP4"
-            STATE_CODEC="libx264"
-            STATE_AUDIO_CODEC="aac"
-            STATE_PIX_FMT="yuv420p"
-            ;;
-        *"MKV"*)
-            STATE_FORMAT="MKV"
-            STATE_CODEC="libx264"
-            STATE_AUDIO_CODEC="aac"
-            STATE_PIX_FMT="yuv420p"
-            ;;
-        *"WebM"*)
-            STATE_FORMAT="WebM"
-            STATE_CODEC="libvpx-vp9"
-            STATE_AUDIO_CODEC="opus"
-            STATE_PIX_FMT="yuv420p"
-            ;;
-        *"Hardware Accelerated"*)
-            STATE_FORMAT="VAAPI-MP4"
-            STATE_CODEC="h264_vaapi"
-            STATE_AUDIO_CODEC="aac"
-            STATE_PIX_FMT="vaapi"
-            ;;
-    esac
-    save_state
-}
-
-menu_select_save_dir() {
-    local resolved
-    resolved=$(resolve_save_dir "$STATE_SAVE_DIR")
-    local options=(
-        "📁 App Folder: ./recordings  ($DEFAULT_APP_RECORDINGS_DIR)"
-        "🎥 Videos:     ~/Videos/Recordings"
-        "🏠 Home:       $HOME"
-        "📂 Current:    $(pwd)"
-        "✏️  Type Custom Path..."
-    )
-
-    local choice
-    choice=$(fzf_dialog "Save Location >" "Current: $STATE_SAVE_DIR ($resolved)" "${options[@]}")
-    [[ -z "$choice" ]] && return 0
-
-    case "$choice" in
-        *"App Folder"*)
-            STATE_SAVE_DIR="./recordings"
-            ;;
-        *"Videos"*)
-            STATE_SAVE_DIR="${XDG_VIDEOS_DIR:-$HOME/Videos}/Recordings"
-            ;;
-        *"Home"*)
-            STATE_SAVE_DIR="$HOME"
-            ;;
-        *"Current"*)
-            STATE_SAVE_DIR="$(pwd)"
-            ;;
-        *"Type Custom Path"*)
-            echo -ne "${BOLD}Enter directory path:${NC} "
-            read -r user_path
-            if [[ -n "$user_path" ]]; then
-                STATE_SAVE_DIR="$user_path"
-            fi
-            ;;
-    esac
-    save_state
-}
-
-menu_toggle_filename_mode() {
-    local options=(
-        "⚡ Auto Timestamp (Instant Start without asking)"
-        "✏️  Prompt Every Time (Enter for timestamp, or type override)"
-    )
-
-    local choice
-    choice=$(fzf_dialog "Filename Mode >" "Current: $STATE_FILENAME_MODE" "${options[@]}")
-    [[ -z "$choice" ]] && return 0
-
-    if [[ "$choice" =~ "Auto Timestamp" ]]; then
-        STATE_FILENAME_MODE="timestamp"
-    else
-        STATE_FILENAME_MODE="prompt"
-    fi
-    save_state
-}
-
-# Quick Cycle Helpers (for keyboard shortcuts)
 cycle_audio() {
     case "$STATE_AUDIO" in
         "Desktop") STATE_AUDIO="Mic" ;;
@@ -588,41 +388,59 @@ prompt_filename() {
         return 0
     fi
 
-    # Interactive prompt via fzf
-    local fzf_exit=0
-    local query_result
-    query_result=$(printf "%s.%s\n" "$default_name" "$ext" | fzf \
-        --height=40% \
-        --layout=reverse \
-        --border=rounded \
-        --prompt="Filename (Enter for default) > " \
-        --header="Press [ENTER] to use default, or type a custom name:" \
-        --print-query) || fzf_exit=$?
-
-    if [[ "$fzf_exit" -ne 0 && "$fzf_exit" -ne 1 ]]; then
-        log_warn "Filename input cancelled."
-        exit 0
-    fi
-
-    local typed_query
-    typed_query=$(echo "$query_result" | head -n 1)
-    local selected_line
-    selected_line=$(echo "$query_result" | tail -n +2 | head -n 1)
-
-    local final_name=""
-    if [[ -n "$typed_query" ]]; then
-        final_name="$typed_query"
-    elif [[ -n "$selected_line" ]]; then
-        final_name="$selected_line"
+    # Interactive filename entry via YAD dialog
+    if check_dependency "yad" && [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+        get_yad_float_flags
+        local user_name
+        user_name=$(yad --entry \
+            --title="Save Recording - wf-record-yad" \
+            --window-icon="camera-video" \
+            "${YAD_FLOAT_FLAGS[@]}" \
+            --borders=15 \
+            --text="Enter filename for this recording:" \
+            --entry-text="${default_name}.${ext}" \
+            --button="gtk-ok!document-save!Save:0" \
+            --button="gtk-cancel!window-close!Cancel:1" \
+            2>/dev/null) || {
+                log_warn "Filename entry cancelled."
+                exit 0
+            }
+        normalize_filename "$user_name" "$ext"
     else
-        final_name="$default_name.$ext"
+        # Terminal fallback
+        echo -ne "${BOLD}Enter recording filename [${default_name}.${ext}]:${NC} "
+        read -r user_name
+        if [[ -z "$user_name" ]]; then
+            user_name="${default_name}.${ext}"
+        fi
+        normalize_filename "$user_name" "$ext"
+    fi
+}
+
+# ------------------------------------------------------------------------------
+# Window Geometry Discovery (slurp + compositor IPC)
+# ------------------------------------------------------------------------------
+get_window_geometry() {
+    local boxes=""
+    # 1. Hyprland
+    if check_dependency "hyprctl" && check_dependency "jq"; then
+        boxes=$(hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.hidden == false or .hidden == null) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' 2>/dev/null || true)
+    fi
+    # 2. Sway
+    if [[ -z "$boxes" ]] && check_dependency "swaymsg" && check_dependency "jq"; then
+        boxes=$(swaymsg -t get_tree 2>/dev/null | jq -r '.. | select(.pid? and .visible?) | .rect | "\(.x),\(.y) \(.width)x\(.height)"' 2>/dev/null || true)
     fi
 
-    normalize_filename "$final_name" "$ext"
+    # Run slurp with candidate window boxes on stdin if available
+    if [[ -n "$boxes" ]]; then
+        echo "$boxes" | slurp -d 2>/dev/null || true
+    else
+        slurp -d 2>/dev/null || true
+    fi
 }
 
 start_recording() {
-    local action="$1" # "full", "region", or "gif"
+    local action="$1" # "full", "window", "region", or "gif"
     local override_name="${2:-}"
 
     ensure_dependencies
@@ -645,7 +463,20 @@ start_recording() {
     local wf_args=()
 
     # 1. Target Geometry / Action
-    if [[ "$action" == "region" || "$action" == "gif" ]]; then
+    if [[ "$action" == "window" ]]; then
+        if ! check_dependency "slurp"; then
+            log_error "'slurp' is required for window selection. Please install slurp."
+            exit 1
+        fi
+        log_info "Click on the window you wish to record (slurp)..."
+        local geom
+        geom=$(get_window_geometry)
+        if [[ -z "$geom" ]]; then
+            log_warn "Window selection cancelled."
+            exit 0
+        fi
+        wf_args+=("-g" "$geom")
+    elif [[ "$action" == "region" || "$action" == "gif" ]]; then
         if ! check_dependency "slurp"; then
             log_error "'slurp' is required for region selection. Please install slurp."
             exit 1
@@ -725,13 +556,30 @@ start_recording() {
 
     # Avoid silent overwrites
     if [[ -f "$output_filepath" ]]; then
-        echo -ne "${YELLOW}Warning: File '${output_filepath}' already exists. Overwrite? [y/N]: ${NC}"
-        read -r ans
-        if [[ ! "$ans" =~ ^[Yy]$ ]]; then
-            local unique_suffix
-            unique_suffix=$(date +'%s')
-            output_filepath="${output_filepath%.*}_${unique_suffix}.${container}"
-            log_info "Using filename: $output_filepath"
+        if check_dependency "yad" && [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+            get_yad_float_flags
+            if ! yad --question \
+                --title="File Exists - wf-record-yad" \
+                --window-icon="dialog-warning" \
+                "${YAD_FLOAT_FLAGS[@]}" \
+                --borders=15 \
+                --text="File <b>$(basename "$output_filepath")</b> already exists.\n\nDo you want to overwrite it?" \
+                --button="Overwrite!document-revert!Overwrite existing file:0" \
+                --button="Auto Rename!document-new!Save with timestamp suffix:1" 2>/dev/null; then
+                local unique_suffix
+                unique_suffix=$(date +'%s')
+                output_filepath="${output_filepath%.*}_${unique_suffix}.${container}"
+                log_info "Using filename: $output_filepath"
+            fi
+        else
+            echo -ne "${YELLOW}Warning: File '${output_filepath}' already exists. Overwrite? [y/N]: ${NC}"
+            read -r ans
+            if [[ ! "$ans" =~ ^[Yy]$ ]]; then
+                local unique_suffix
+                unique_suffix=$(date +'%s')
+                output_filepath="${output_filepath%.*}_${unique_suffix}.${container}"
+                log_info "Using filename: $output_filepath"
+            fi
         fi
     fi
 
@@ -741,6 +589,7 @@ start_recording() {
     # Clean Recording Banner
     # --------------------------------------------------------------------------
     local action_title="Full Screen Video"
+    [[ "$action" == "window" ]] && action_title="Selected Window Video"
     [[ "$action" == "region" ]] && action_title="Selected Region Video"
     [[ "$action" == "gif" ]]    && action_title="Animated GIF (Region)"
 
@@ -759,7 +608,7 @@ start_recording() {
         echo -e " ${BOLD}Format / Codec:${NC}  $STATE_FORMAT ($STATE_CODEC)"
     fi
     echo -e "${CYAN}────────────────────────────────────────────────────────────────────${NC}"
-    echo -e "${YELLOW}Press [Ctrl+C] in this terminal or run '${BOLD}wf-record-fzf --stop${NC}${YELLOW}' to stop.${NC}"
+    echo -e "${YELLOW}Press [Ctrl+C] in this terminal or run '${BOLD}wf-record-yad --stop${NC}${YELLOW}' to stop.${NC}"
     echo ""
 
     echo "$output_filepath" > "$INFO_FILE"
@@ -813,175 +662,344 @@ cleanup_on_exit() {
 }
 
 # ------------------------------------------------------------------------------
-# Primary Interactive UI (FZF Main Menu)
+# YAD GUI: Settings Dialog
 # ------------------------------------------------------------------------------
-run_interactive() {
+run_settings_dialog() {
+    # Helper to build caret-prefixed combo lists
+    build_combo_list() {
+        local current="$1"
+        shift
+        local items=()
+        for item in "$@"; do
+            if [[ "$item" == "$current" ]]; then
+                items+=("^$item")
+            else
+                items+=("$item")
+            fi
+        done
+        local IFS='!'
+        echo "${items[*]}"
+    }
+
+    local res_cb
+    res_cb=$(build_combo_list "$STATE_RES" "Native" "4K UHD" "1440p QHD" "1080p FHD" "720p HD" "480p SD" "Custom")
+
+    local audio_cb
+    audio_cb=$(build_combo_list "$STATE_AUDIO" "Desktop" "Mic" "Muted" "Custom")
+
+    local fps_cb
+    fps_cb=$(build_combo_list "$STATE_FPS" "60" "30" "120" "15" "Custom")
+
+    local gif_fps_cb
+    gif_fps_cb=$(build_combo_list "${STATE_GIF_FPS:-15}" "15" "12" "20" "30")
+
+    local format_cb
+    format_cb=$(build_combo_list "$STATE_FORMAT" "MP4" "MKV" "WebM" "VAAPI-MP4")
+
+    local fn_cb
+    local current_fn_mode="Auto (Timestamp)"
+    [[ "$STATE_FILENAME_MODE" == "prompt" ]] && current_fn_mode="Prompt Every Time"
+    fn_cb=$(build_combo_list "$current_fn_mode" "Auto (Timestamp)" "Prompt Every Time")
+
+    local chk_notify="TRUE"
+    [[ "$STATE_NOTIFY" -eq 0 ]] && chk_notify="FALSE"
+
+    local chk_clipboard="TRUE"
+    [[ "$STATE_CLIPBOARD" -eq 0 ]] && chk_clipboard="FALSE"
+
+    local chk_float="TRUE"
+    [[ "${STATE_FLOAT:-1}" -eq 0 ]] && chk_float="FALSE"
+
+    local chk_on_top="FALSE"
+    [[ "${STATE_ON_TOP:-0}" -eq 1 ]] && chk_on_top="TRUE"
+
+    local custom_fps_val=""
+    if [[ "$STATE_FPS" != "60" && "$STATE_FPS" != "30" && "$STATE_FPS" != "120" && "$STATE_FPS" != "15" ]]; then
+        custom_fps_val="$STATE_FPS"
+    fi
+
+    get_yad_float_flags
+
+    local form_res
+    form_res=$(yad --form \
+        --title="Recording Settings - wf-record-yad" \
+        --window-icon="preferences-system" \
+        "${YAD_FLOAT_FLAGS[@]}" \
+        --borders=15 \
+        --columns=2 \
+        --separator="|" \
+        --field="<b>Resolution Preset</b>:CB" "$res_cb" \
+        --field="Custom FFmpeg Filter:TXT" "$STATE_CUSTOM_FILTER" \
+        --field="<b>Audio Source</b>:CB" "$audio_cb" \
+        --field="Custom Audio Device:TXT" "$STATE_CUSTOM_AUDIO_DEV" \
+        --field="<b>Framerate (FPS)</b>:CB" "$fps_cb" \
+        --field="Custom FPS:TXT" "$custom_fps_val" \
+        --field="<b>Dedicated GIF Framerate</b>:CB" "$gif_fps_cb" \
+        --field="<b>Video Format</b>:CB" "$format_cb" \
+        --field="<b>Save Directory</b>:DIR" "$(resolve_save_dir "$STATE_SAVE_DIR")" \
+        --field="<b>Filename Mode</b>:CB" "$fn_cb" \
+        --field="Desktop Notifications:CHK" "$chk_notify" \
+        --field="Copy Path to Clipboard:CHK" "$chk_clipboard" \
+        --field="Float in Tiling WMs:CHK" "$chk_float" \
+        --field="Keep Dialog Always On Top:CHK" "$chk_on_top" \
+        --button="💾 Save Settings!document-save!Save changes and return:0" \
+        --button="gtk-cancel!window-close!Cancel:1" \
+        2>/dev/null) || return 0
+
+    [[ -z "$form_res" ]] && return 0
+
+    # Parse pipe-separated output
+    IFS='|' read -r \
+        new_res \
+        new_custom_filter \
+        new_audio \
+        new_custom_audio \
+        new_fps \
+        new_custom_fps \
+        new_gif_fps \
+        new_format \
+        new_save_dir \
+        new_fn_mode \
+        new_notify \
+        new_clipboard \
+        new_float \
+        new_on_top \
+        _ <<< "$form_res"
+
+    # Resolution
+    STATE_RES="${new_res:-$STATE_RES}"
+    case "$STATE_RES" in
+        "Native")    STATE_CUSTOM_FILTER="" ;;
+        "4K UHD")    STATE_CUSTOM_FILTER="scale=3840:2160" ;;
+        "1440p QHD") STATE_CUSTOM_FILTER="scale=2560:1440" ;;
+        "1080p FHD") STATE_CUSTOM_FILTER="scale=1920:1080" ;;
+        "720p HD")   STATE_CUSTOM_FILTER="scale=1280:720" ;;
+        "480p SD")   STATE_CUSTOM_FILTER="scale=854:480" ;;
+        "Custom")    STATE_CUSTOM_FILTER="$new_custom_filter" ;;
+    esac
+
+    # Audio
+    STATE_AUDIO="${new_audio:-$STATE_AUDIO}"
+    STATE_CUSTOM_AUDIO_DEV="$new_custom_audio"
+
+    # FPS
+    if [[ "$new_fps" == "Custom" && -n "$new_custom_fps" ]]; then
+        STATE_FPS="$new_custom_fps"
+    else
+        STATE_FPS="${new_fps:-$STATE_FPS}"
+    fi
+
+    # GIF FPS
+    STATE_GIF_FPS="${new_gif_fps:-$STATE_GIF_FPS}"
+
+    # Format
+    STATE_FORMAT="${new_format:-$STATE_FORMAT}"
+    case "$STATE_FORMAT" in
+        "MP4")
+            STATE_CODEC="libx264"
+            STATE_AUDIO_CODEC="aac"
+            STATE_PIX_FMT="yuv420p"
+            ;;
+        "MKV")
+            STATE_CODEC="libx264"
+            STATE_AUDIO_CODEC="aac"
+            STATE_PIX_FMT="yuv420p"
+            ;;
+        "WebM")
+            STATE_CODEC="libvpx-vp9"
+            STATE_AUDIO_CODEC="opus"
+            STATE_PIX_FMT="yuv420p"
+            ;;
+        "VAAPI-MP4")
+            STATE_CODEC="h264_vaapi"
+            STATE_AUDIO_CODEC="aac"
+            STATE_PIX_FMT="vaapi"
+            ;;
+    esac
+
+    # Save Directory
+    [[ -n "$new_save_dir" ]] && STATE_SAVE_DIR="$new_save_dir"
+
+    # Filename Mode
+    if [[ "$new_fn_mode" == *"Auto"* ]]; then
+        STATE_FILENAME_MODE="timestamp"
+    else
+        STATE_FILENAME_MODE="prompt"
+    fi
+
+    # Notifications & Clipboard
+    if [[ "$new_notify" == "TRUE" ]]; then
+        STATE_NOTIFY="1"
+    else
+        STATE_NOTIFY="0"
+    fi
+
+    if [[ "$new_clipboard" == "TRUE" ]]; then
+        STATE_CLIPBOARD="1"
+    else
+        STATE_CLIPBOARD="0"
+    fi
+
+    # Float Mode & Always On Top
+    if [[ "$new_float" == "TRUE" ]]; then
+        STATE_FLOAT="1"
+    else
+        STATE_FLOAT="0"
+    fi
+
+    if [[ "$new_on_top" == "TRUE" ]]; then
+        STATE_ON_TOP="1"
+    else
+        STATE_ON_TOP="0"
+    fi
+
+    save_state
+    log_success "Settings saved successfully."
+}
+
+# ------------------------------------------------------------------------------
+# YAD GUI: Action Launcher Dialog
+# ------------------------------------------------------------------------------
+run_launcher_dialog() {
     ensure_dependencies
-    load_state
 
     while true; do
-        # Check active recording status
-        local active_status=""
-        local active_item=()
+        # 1. Check if recording is already in progress
         if is_recording; then
             local pid
             pid=$(get_recording_pid)
             local target_info="active"
             if [[ -f "$INFO_FILE" ]]; then
-                target_info=$(basename "$(cat "$INFO_FILE" 2>/dev/null || echo "recording")")
+                target_info=$(cat "$INFO_FILE" 2>/dev/null || echo "recording")
             fi
-            active_status="🔴 [RECORDING IN PROGRESS - PID: ${pid}]"
-            active_item=("🛑 STOP Active Recording ($target_info)")
+
+            local short_target="${target_info/#"$HOME"/~}"
+            if [[ "$short_target" =~ ^/home/[^/]+(/.*)$ ]]; then
+                short_target="~${BASH_REMATCH[1]}"
+            fi
+
+            get_yad_float_flags
+            local active_res=0
+            yad --title="Recording Active - wf-record-yad" \
+                --window-icon="media-record" \
+                "${YAD_FLOAT_FLAGS[@]}" \
+                --borders=8 \
+                --text-align=center \
+                --text="<span size='medium' weight='bold' foreground='#e05555'>● Screen Recording in Progress</span>\n<span size='small' alpha='85%'><b>PID:</b> ${pid:-active}  •  <b>Output:</b> $(basename "$target_info")  •  $short_target</span>" \
+                --button="🛑 Stop Recording!process-stop!Finalize recording and copy path:50" \
+                --button="Close!window-close!Close dialog:1" \
+                --buttons-layout=center \
+                2>/dev/null || active_res=$?
+
+            if [[ "$active_res" -eq 50 ]]; then
+                stop_recording
+            fi
+            exit 0
         fi
 
-        # Pretty display values for settings
-        local audio_badge="🔇 Muted"
+        # 2. Status details for launcher header
+        local audio_label="🔇 Muted"
         case "$STATE_AUDIO" in
-            "Desktop") audio_badge="🔊 Desktop" ;;
-            "Mic")     audio_badge="🎙️  Mic" ;;
-            "Custom")  audio_badge="🎛️  Custom (${STATE_CUSTOM_AUDIO_DEV:0:12}...)" ;;
+            "Desktop") audio_label="🔊 Desktop" ;;
+            "Mic")     audio_label="🎙️ Mic" ;;
+            "Custom")  audio_label="🎛️ Custom (${STATE_CUSTOM_AUDIO_DEV:-dev})" ;;
         esac
 
-        local fn_mode_badge="Auto (Timestamp)"
-        [[ "$STATE_FILENAME_MODE" == "prompt" ]] && fn_mode_badge="Prompt"
-
-        # Build Main Menu Items
-        local menu_items=()
-
-        if [[ ${#active_item[@]} -gt 0 ]]; then
-            menu_items+=("${active_item[@]}")
+        local raw_save_dir
+        raw_save_dir=$(resolve_save_dir "$STATE_SAVE_DIR")
+        local short_dir="${raw_save_dir/#"$HOME"/~}"
+        if [[ "$short_dir" =~ ^/home/[^/]+(/.*)$ ]]; then
+            short_dir="~${BASH_REMATCH[1]}"
         fi
 
-        # The Three Primary Actions
-        menu_items+=(
-            "▶ 🖥️   Record Full Screen"
-            "▶ ✂️   Record Selected Region (slurp)"
-            "▶ 🎞️   Record Animated GIF (slurp / ${STATE_GIF_FPS:-15} FPS)"
-            "─────────────────────────────────────────────────────────────────"
-            "⚙️  Resolution:    $STATE_RES"
-            "⚙️  Audio Source:  $audio_badge"
-            "⚙️  Framerate:     $STATE_FPS FPS"
-            "⚙️  Video Format:  $STATE_FORMAT ($STATE_CODEC)"
-            "⚙️  Save Location: $STATE_SAVE_DIR"
-            "⚙️  Filename Mode: $fn_mode_badge"
-        )
+        local fn_extra=""
+        [[ "$STATE_FILENAME_MODE" == "prompt" ]] && fn_extra="  •  📝 Prompt"
 
-        # Header with state summary and keyboard shortcut tips
-        local header
-        header=$(cat <<EOF
-Portable Wayland Screen Recorder
-State: [Res: $STATE_RES] [Audio: $audio_badge] [FPS: $STATE_FPS] [Format: $STATE_FORMAT]
-Dir:   $(resolve_save_dir "$STATE_SAVE_DIR") ${active_status}
-Shortcuts: [Ctrl+A] Audio | [Ctrl+R] Res | [Ctrl+F] FPS | [ESC] Exit
-EOF
-)
+        local header_text
+        header_text="<span size='medium' weight='bold'>wf-record-yad</span>  <span size='small' alpha='65%'>Wayland Recorder</span>\n<span size='small' alpha='85%'><b>$STATE_RES</b>  •  <b>${STATE_FPS} FPS</b>  •  <b>$STATE_FORMAT</b>  •  $audio_label  •  📁 $short_dir$fn_extra</span>"
 
-        # Run FZF Main Menu with instant shortcut keybindings
-        local choice
-        choice=$(printf '%s\n' "${menu_items[@]}" | fzf \
-            --height=75% \
-            --layout=reverse \
-            --border=rounded \
-            --prompt="wf-record > " \
-            --header="$header" \
-            --pointer="▶" \
-            --marker="✓" \
-            --ansi \
-            --no-info \
-            --bind="ctrl-a:execute-silent($0 --cycle-audio)+reload($0 --list-menu)" \
-            --bind="ctrl-r:execute-silent($0 --cycle-res)+reload($0 --list-menu)" \
-            --bind="ctrl-f:execute-silent($0 --cycle-fps)+reload($0 --list-menu)" \
-            || true)
+        get_yad_float_flags
+        local action_file
+        action_file=$(mktemp)
+        local choice_code=0
+        yad --title="wf-record-yad" \
+            --window-icon="camera-video" \
+            --form \
+            --columns=4 \
+            "${YAD_FLOAT_FLAGS[@]}" \
+            --borders=8 \
+            --text-align=center \
+            --text="$header_text" \
+            --field="Full Screen!video-display!Record entire screen using current settings":FBTN "bash -c \"printf 'full' > '$action_file'; kill -SIGUSR1 \\\$YAD_PID\"" \
+            --field="Window!window-new!Select an active window to record with slurp":FBTN "bash -c \"printf 'window' > '$action_file'; kill -SIGUSR1 \\\$YAD_PID\"" \
+            --field="Region!edit-cut!Select custom screen region with slurp":FBTN "bash -c \"printf 'region' > '$action_file'; kill -SIGUSR1 \\\$YAD_PID\"" \
+            --field="GIF!image-x-generic!Record animated GIF with slurp (${STATE_GIF_FPS:-15} FPS)":FBTN "bash -c \"printf 'gif' > '$action_file'; kill -SIGUSR1 \\\$YAD_PID\"" \
+            --button="Settings!preferences-system!Configure resolution, audio, framerate, codecs:40" \
+            --button="Close!window-close!Exit:1" \
+            --buttons-layout=center \
+            2>/dev/null || choice_code=$?
 
-        [[ -z "$choice" ]] && exit 0
+        local chosen_action=""
+        if [[ -f "$action_file" ]]; then
+            chosen_action=$(cat "$action_file" 2>/dev/null || true)
+            rm -f "$action_file"
+        fi
 
-        # Handle Menu Selection
-        case "$choice" in
-            *"STOP Active"*)
-                stop_recording
-                ;;
-            *"Record Full Screen"*)
-                start_recording "full"
-                break
-                ;;
-            *"Record Selected Region"*)
-                start_recording "region"
-                break
-                ;;
-            *"Record Animated GIF"*)
-                start_recording "gif"
-                break
-                ;;
-            *"Resolution:"*)
-                menu_select_resolution
-                ;;
-            *"Audio Source:"*)
-                menu_select_audio
-                ;;
-            *"Framerate:"*)
-                menu_select_fps
-                ;;
-            *"Video Format:"*)
-                menu_select_format
-                ;;
-            *"Save Location:"*)
-                menu_select_save_dir
-                ;;
-            *"Filename Mode:"*)
-                menu_toggle_filename_mode
+        if [[ -n "$chosen_action" ]]; then
+            start_recording "$chosen_action"
+            break
+        fi
+
+        case "$choice_code" in
+            40)
+                run_settings_dialog
+                load_state
                 ;;
             *)
-                # Selected a separator or unknown
+                # Exit (1, 252 for Esc, or closed)
+                exit 0
                 ;;
         esac
     done
 }
 
 # ------------------------------------------------------------------------------
-# Helper for FZF Reload Bindings
+# CLI / Interactive Entry
 # ------------------------------------------------------------------------------
-list_menu() {
+run_interactive() {
+    run_launcher_dialog
+}
+
+# ------------------------------------------------------------------------------
+# Action Listing Helper (for scripts, window managers, and testing)
+# ------------------------------------------------------------------------------
+list_actions() {
     load_state
-    local active_item=()
+    local items=(
+        "Record Full Screen"
+        "Record Selected Window"
+        "Record Selected Region"
+        "Record Animated GIF"
+    )
+    printf '%s\n' "${items[@]}"
+}
+
+# ------------------------------------------------------------------------------
+# Waybar Custom Module JSON Output
+# ------------------------------------------------------------------------------
+output_waybar_json() {
+    load_state
     if is_recording; then
         local pid
         pid=$(get_recording_pid)
-        local target_info="active"
+        local target_name="recording"
         if [[ -f "$INFO_FILE" ]]; then
-            target_info=$(basename "$(cat "$INFO_FILE" 2>/dev/null || echo "recording")")
+            target_name=$(basename "$(cat "$INFO_FILE" 2>/dev/null || echo "recording")")
         fi
-        active_item=("🛑 STOP Active Recording ($target_info)")
+        printf '{"text":"● REC","alt":"recording","tooltip":"wf-record-yad: Recording Active\\nFile: %s\\nPID: %s\\n• Left-click: Open Menu / Stop\\n• Right-click: Stop Recording","class":"recording"}\n' "$target_name" "${pid:-active}"
+    else
+        printf '{"text":"","alt":"idle","tooltip":"Screen Recorder (wf-record-yad)\\n• Left-click: Open Menu\\n• Right-click: Stop\\n• Middle-click: Record Window","class":"idle"}\n'
     fi
-
-    local audio_badge="🔇 Muted"
-    case "$STATE_AUDIO" in
-        "Desktop") audio_badge="🔊 Desktop" ;;
-        "Mic")     audio_badge="🎙️  Mic" ;;
-        "Custom")  audio_badge="🎛️  Custom (${STATE_CUSTOM_AUDIO_DEV:0:12}...)" ;;
-    esac
-
-    local fn_mode_badge="Auto (Timestamp)"
-    [[ "$STATE_FILENAME_MODE" == "prompt" ]] && fn_mode_badge="Prompt"
-
-    local items=()
-    if [[ ${#active_item[@]} -gt 0 ]]; then
-        items+=("${active_item[@]}")
-    fi
-
-    items+=(
-        "▶ 🖥️   Record Full Screen"
-        "▶ ✂️   Record Selected Region (slurp)"
-        "▶ 🎞️   Record Animated GIF (slurp / ${STATE_GIF_FPS:-15} FPS)"
-        "─────────────────────────────────────────────────────────────────"
-        "⚙️  Resolution:    $STATE_RES"
-        "⚙️  Audio Source:  $audio_badge"
-        "⚙️  Framerate:     $STATE_FPS FPS"
-        "⚙️  Video Format:  $STATE_FORMAT ($STATE_CODEC)"
-        "⚙️  Save Location: $STATE_SAVE_DIR"
-        "⚙️  Filename Mode: $fn_mode_badge"
-    )
-
-    printf '%s\n' "${items[@]}"
 }
 
 # ------------------------------------------------------------------------------
@@ -989,21 +1007,24 @@ list_menu() {
 # ------------------------------------------------------------------------------
 show_help() {
     cat <<EOF
-wf-record-fzf - Portable fzf CLI wrapper for wf-recorder (Wayland)
+wf-record-yad - Portable YAD GUI wrapper for wf-recorder (Wayland)
 
 USAGE:
-    wf-record-fzf [OPTIONS]
+    wf-record-yad [OPTIONS]
 
 INTERACTIVE MODE:
-    wf-record-fzf                Launch interactive menu (Full Screen / Region / GIF + Settings)
+    wf-record-yad                Launch GTK Action Launcher (Full Screen / Region / GIF + Settings)
 
 ACTIONS:
     --full                       Record full screen using current state settings
+    -w, --window                 Record selected window using slurp & current state
     --region                     Record selected region using slurp & current state
     --gif                        Record animated GIF using slurp with dedicated GIF settings
     -s, --stop                   Stop active screen recording session
     -t, --toggle                 Toggle recording (stop if active, else launch interactive)
     --status                     Check if a recording is currently running
+    --waybar                     Output JSON formatted for Waybar status bar
+    --list-actions               List primary recording actions (headless inspection)
 
 SETTINGS OVERRIDES (Non-interactive):
     --res <native|4k|1440p|1080p|720p|480p>  Set resolution preset
@@ -1012,6 +1033,11 @@ SETTINGS OVERRIDES (Non-interactive):
     -r, --fps <fps>                           Set target framerate
     -d, --dir <path>                          Set output directory
     -o, --output <filename>                   Set output filename
+
+WINDOW / TILING OPTIONS:
+    --float                                   Launch in floating mode for tiling WMs (default: on)
+    --no-float                                Launch in tile mode (disables dialog float flags)
+    --on-top                                  Keep dialog always on top over other windows
 
 PORTABILITY:
     App Directory: $APP_DIR
@@ -1031,8 +1057,12 @@ main() {
 
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --list-menu)
-                list_menu
+            --waybar)
+                output_waybar_json
+                exit 0
+                ;;
+            --list-actions|--list-menu)
+                list_actions
                 exit 0
                 ;;
             --cycle-audio)
@@ -1064,11 +1094,15 @@ main() {
                 exit 0
                 ;;
             -v|--version)
-                echo "wf-record-fzf version 2.1.0"
+                echo "wf-record-yad version 2.1.0"
                 exit 0
                 ;;
             --full)
                 cli_action="full"
+                shift
+                ;;
+            -w|--window)
+                cli_action="window"
                 shift
                 ;;
             --region)
@@ -1123,6 +1157,18 @@ main() {
                 shift
                 cli_filename="${1:-}"
                 shift || true
+                ;;
+            --float)
+                STATE_FLOAT="1"
+                shift
+                ;;
+            --no-float)
+                STATE_FLOAT="0"
+                shift
+                ;;
+            --on-top)
+                STATE_ON_TOP="1"
+                shift
                 ;;
             *)
                 log_error "Unknown option: $1"

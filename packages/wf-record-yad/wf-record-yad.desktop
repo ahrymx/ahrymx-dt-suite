@@ -1,0 +1,31 @@
+[Desktop Entry]
+Name=Screen Recorder (wf-record-yad)
+GenericName=Screen Recorder
+Comment=Fast and portable Wayland screen recorder powered by YAD and wf-recorder
+Exec=wf-record-yad
+Icon=camera-video
+Terminal=false
+Type=Application
+Categories=AudioVideo;Recorder;
+StartupNotify=false
+Actions=Full;Window;Region;Gif;Stop;
+
+[Desktop Action Full]
+Name=Record Full Screen
+Exec=wf-record-yad --full
+
+[Desktop Action Window]
+Name=Record Selected Window
+Exec=wf-record-yad --window
+
+[Desktop Action Region]
+Name=Record Selected Region
+Exec=wf-record-yad --region
+
+[Desktop Action Gif]
+Name=Record Animated GIF
+Exec=wf-record-yad --gif
+
+[Desktop Action Stop]
+Name=Stop Recording
+Exec=wf-record-yad --stop

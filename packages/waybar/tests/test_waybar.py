@@ -32,6 +32,13 @@ def test_config_jsonc_valid():
     settuings_mod = data["custom/settuings"]
     assert "settuings-launch" in settuings_mod.get("on-click", "")
 
+    # Check wf-record module
+    assert "custom/wf-record" in data["modules-right"]
+    assert "custom/wf-record" in data
+    wf_mod = data["custom/wf-record"]
+    assert wf_mod.get("exec") == "wf-record-yad --waybar"
+    assert "wf-record-yad" in wf_mod.get("on-click", "")
+
     # Check key indicators
     assert "group/hardware" in data["modules-right"]
     assert "network" in data["modules-right"]
@@ -95,6 +102,7 @@ def test_style_css_valid():
     close_braces = css.count("}")
     assert open_braces == close_braces
     assert "#custom-settuings" in css
+    assert "#custom-wf-record" in css
     assert "#workspaces" in css
 
 

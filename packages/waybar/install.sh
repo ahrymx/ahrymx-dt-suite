@@ -43,10 +43,12 @@ usage() {
 	EOF
 }
 
+REPO_ROOT="$(cd -- "$REPO/../.." && pwd)"
+
 points_into_repo() {
     [ -L "$1" ] || return 1
     case "$(readlink -- "$1")" in
-        "$REPO"/*) return 0 ;;
+        "$REPO_ROOT"/*) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -62,7 +64,7 @@ run() {
 while [ $# -gt 0 ]; do
     case "$1" in
         --copy)       mode=copy ;;
-        --link)       mode=link ;;
+        --link)       mode="link" ;;
         --uninstall)  uninstall=1 ;;
         -n|--dry-run) dry=1 ;;
         --target)     target="${2-}"; [ -n "$target" ] || die "--target needs a directory"; shift ;;
@@ -103,7 +105,7 @@ if [ "$uninstall" -eq 1 ]; then
         fi
     done
 
-    for bin_file in "settuings-launch" "waybar-cpu-sensors"; do
+    for bin_file in "settuings-launch" "waybar-cpu-sensors" "wf-record-yad"; do
         launcher="$bin_dir/$bin_file"
         if [ -e "$launcher" ] || [ -L "$launcher" ]; then
             if points_into_repo "$launcher"; then
@@ -179,6 +181,13 @@ if [ -f "$cpu_sensor_src" ]; then
     run chmod +x "$target/scripts/cpu-sensors.sh"
     install_file "$cpu_sensor_src" "$bin_dir/waybar-cpu-sensors"
     run chmod +x "$bin_dir/waybar-cpu-sensors"
+fi
+
+# Install wf-record-yad launcher if package is present in repo
+wf_record_src="$REPO/../wf-record-yad/wf-record-yad"
+if [ -f "$wf_record_src" ]; then
+    install_file "$wf_record_src" "$bin_dir/wf-record-yad"
+    run chmod +x "$bin_dir/wf-record-yad"
 fi
 
 say "Waybar taskbar installation complete!"

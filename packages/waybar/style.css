@@ -41,6 +41,7 @@ window#waybar.hidden {
    ============================================================================= */
 
 #custom-settuings,
+#custom-wf-record,
 #workspaces,
 #window,
 #clock,
@@ -69,6 +70,7 @@ window#waybar.hidden {
 
 /* Hover effects for interactive pills */
 #custom-settuings:hover,
+#custom-wf-record:hover,
 #clock:hover,
 #network:hover,
 #pulseaudio:hover,
@@ -102,6 +104,32 @@ window#waybar.hidden {
 #custom-settuings:hover {
     color: #7dcfff;
     background-color: rgba(122, 162, 247, 0.2);
+}
+
+/* Screen Recorder Pill */
+#custom-wf-record {
+    color: #e0af68;
+    font-size: 14px;
+}
+
+#custom-wf-record:hover {
+    color: #ff9e3b;
+    border-color: rgba(224, 175, 104, 0.6);
+}
+
+#custom-wf-record.recording {
+    background-color: #f7768e;
+    color: #1a1b26;
+    border-color: #f7768e;
+    font-weight: bold;
+    animation: blink-rec 1s infinite alternate;
+}
+
+@keyframes blink-rec {
+    to {
+        background-color: #db4b4b;
+        color: #ffffff;
+    }
 }
 
 /* Workspaces Container */

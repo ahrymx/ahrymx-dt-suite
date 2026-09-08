@@ -1,5 +1,5 @@
 # ==============================================================================
-# Configuration file for wf-record-fzf (Portable)
+# Configuration file for wf-record-yad (Portable)
 # ==============================================================================
 
 # Resolution preset: Native, 4K UHD, 1440p QHD, 1080p FHD, 720p HD, 480p SD, Custom
@@ -33,3 +33,9 @@ STATE_NOTIFY="1"
 
 # Copy saved file path to clipboard with wl-copy (1 = enabled, 0 = disabled)
 STATE_CLIPBOARD="1"
+
+# Launch in floating mode for tiling window managers (1 = enabled, 0 = disabled)
+STATE_FLOAT="1"
+
+# Keep dialog always on top over other windows (1 = enabled, 0 = disabled)
+STATE_ON_TOP="0"

@@ -16,6 +16,7 @@
         "clock"
     ],
     "modules-right": [
+        "custom/wf-record",
         "group/hardware",
         "network",
         "pulseaudio",
@@ -30,6 +31,16 @@
         "tooltip-format": "SettUings Control Center\n• Left-click: Open Settings\n• Right-click: Appearance & Theme",
         "on-click": "settuings-launch",
         "on-click-right": "settuings-launch --view appearance"
+    },
+    "custom/wf-record": {
+        "format": "{}",
+        "return-type": "json",
+        "exec": "wf-record-yad --waybar",
+        "interval": 2,
+        "on-click": "wf-record-yad",
+        "on-click-right": "wf-record-yad --stop",
+        "on-click-middle": "wf-record-yad --window",
+        "tooltip": true
     },
     "sway/workspaces": {
         "disable-scroll": false,
