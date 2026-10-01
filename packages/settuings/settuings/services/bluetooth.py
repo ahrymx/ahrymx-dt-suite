@@ -267,6 +267,9 @@ class BluetoothService:
                     all_devices[cm] = "Connected Device"
 
             # 5. Query details for each device and classify
+            paired_list: list[BluetoothDevice] = []
+            connected_list: list[BluetoothDevice] = []
+            discovered_list: list[BluetoothDevice] = []
             for mac, name in all_devices.items():
                 is_paired = mac in paired_macs
                 is_conn = mac in connected_macs

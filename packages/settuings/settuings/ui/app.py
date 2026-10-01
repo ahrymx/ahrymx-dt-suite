@@ -14,6 +14,7 @@ from textual.css.query import NoMatches
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, Footer, Header
 
+from settuings.core.exceptions import WMNotAvailableError
 from settuings.core.plugin import get_plugin_registry
 from settuings.services.appearance import AppearanceService
 from settuings.services.audio import AudioService

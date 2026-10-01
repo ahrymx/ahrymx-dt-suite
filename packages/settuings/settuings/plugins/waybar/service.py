@@ -17,12 +17,40 @@ _DEFAULT_USER_WAYBAR_DIR = Path("~/.config/waybar").expanduser()
 _DEFAULT_USER_CONFIG = _DEFAULT_USER_WAYBAR_DIR / "config.jsonc"
 _ALT_USER_CONFIG = _DEFAULT_USER_WAYBAR_DIR / "config"
 
-_PACKAGE_WAYBAR_DIR = Path(__file__).resolve().parents[4] / "waybar"
-_WORKSPACE_DEFAULT_CONFIG = (
-    _PACKAGE_WAYBAR_DIR / "config.jsonc"
-    if (_PACKAGE_WAYBAR_DIR / "config.jsonc").is_file()
-    else Path("/workspace/linux_configs_n_scripts/packages/waybar/config.jsonc")
-)
+def _find_waybar_package_dir() -> Path | None:
+    """Locate this repo's packages/waybar directory, if we are running from a checkout.
+
+    Used only to seed a user's Waybar config with the assets this repo ships.
+    Returns None for an installed copy, where those assets are not available --
+    callers must treat the seeding step as optional.
+
+    SETTUINGS_WAYBAR_PACKAGE_DIR overrides the search.
+    """
+    override = os.environ.get("SETTUINGS_WAYBAR_PACKAGE_DIR")
+    if override:
+        candidate = Path(override).expanduser()
+        return candidate if (candidate / "config.jsonc").is_file() else None
+
+    # Walk up looking for packages/waybar rather than counting parents: an
+    # installed copy sits at an unrelated depth inside site-packages, so a
+    # fixed parents[N] silently resolves to a path that does not exist.
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        candidate = parent / "packages" / "waybar"
+        if (candidate / "config.jsonc").is_file():
+            return candidate
+    return None
+
+
+_PACKAGE_WAYBAR_DIR = _find_waybar_package_dir()
+
+
+def _package_asset(*parts: str) -> Path | None:
+    """A file shipped in packages/waybar, or None when unavailable."""
+    if _PACKAGE_WAYBAR_DIR is None:
+        return None
+    candidate = _PACKAGE_WAYBAR_DIR.joinpath(*parts)
+    return candidate if candidate.is_file() else None
 
 
 @dataclass
@@ -63,8 +91,9 @@ class WaybarConfigService:
         if self.target_path == _DEFAULT_USER_CONFIG:
             if _ALT_USER_CONFIG.is_file():
                 return _ALT_USER_CONFIG
-            if _WORKSPACE_DEFAULT_CONFIG.is_file():
-                return _WORKSPACE_DEFAULT_CONFIG
+            packaged_config = _package_asset("config.jsonc")
+            if packaged_config is not None:
+                return packaged_config
         return None
 
     def _strip_comments(self, content: str) -> str:
@@ -488,10 +517,8 @@ class WaybarConfigService:
             # Ensure style.css exists in target directory if available in package
             style_target = target.parent / "style.css"
             if not style_target.exists():
-                package_style = _PACKAGE_WAYBAR_DIR / "style.css"
-                if not package_style.is_file():
-                    package_style = Path("/workspace/linux_configs_n_scripts/packages/waybar/style.css")
-                if package_style.is_file():
+                package_style = _package_asset("style.css")
+                if package_style is not None:
                     shutil.copy2(package_style, style_target)
                     logger.info("Initialized Waybar style from %s to %s", package_style, style_target)
 
@@ -500,10 +527,8 @@ class WaybarConfigService:
             scripts_target_dir.mkdir(parents=True, exist_ok=True)
             cpu_script_target = scripts_target_dir / "cpu-sensors.sh"
             if not cpu_script_target.exists():
-                package_script = _PACKAGE_WAYBAR_DIR / "scripts" / "cpu-sensors.sh"
-                if not package_script.is_file():
-                    package_script = Path("/workspace/linux_configs_n_scripts/packages/waybar/scripts/cpu-sensors.sh")
-                if package_script.is_file():
+                package_script = _package_asset("scripts", "cpu-sensors.sh")
+                if package_script is not None:
                     shutil.copy2(package_script, cpu_script_target)
                     try:
                         cpu_script_target.chmod(0o755)

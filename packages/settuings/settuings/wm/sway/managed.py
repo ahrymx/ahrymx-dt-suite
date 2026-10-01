@@ -98,7 +98,6 @@ def resolve_sway_config_path(ipc: Any = None) -> Path:
        - XDG_CONFIG_HOME / "sway" / "config"
        - ~/.config/sway/config
        - ~/.sway/config
-       - /workspace/my-configs/sway/config
        - /etc/sway/config
     4. Fallback to ~/.config/sway/config.
     """
@@ -124,7 +123,6 @@ def resolve_sway_config_path(ipc: Any = None) -> Path:
         Path(os.environ.get("XDG_CONFIG_HOME", "~/.config")).expanduser() / "sway" / "config",
         Path("~/.config/sway/config").expanduser(),
         Path("~/.sway/config").expanduser(),
-        Path("/workspace/my-configs/sway/config"),
         Path("/etc/sway/config"),
     ]
     for candidate in candidates:
