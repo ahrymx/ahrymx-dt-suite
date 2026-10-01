@@ -23,9 +23,40 @@ while [ -h "$SOURCE" ]; do
 done
 APP_DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
 
-# Portable state and local recordings directory
-STATE_FILE="$APP_DIR/.wf-record-yad.state"
-DEFAULT_APP_RECORDINGS_DIR="$APP_DIR/recordings"
+# State and recordings directories.
+#
+# APP_DIR is where the script itself lives, and is still the right place to
+# look for the bundled `config` file. It is NOT a place to write: this tool is
+# normally installed as a symlink into ~/.local/bin, so the loop above resolves
+# APP_DIR back to the git checkout, and anything written there dirties the repo.
+#
+# State therefore lives under $XDG_STATE_HOME and recordings under the user's
+# Videos directory. Set WF_RECORD_YAD_PORTABLE=1 to get the old behaviour, for
+# a genuinely portable copy carried on a stick alongside its own state.
+if [[ "${WF_RECORD_YAD_PORTABLE:-0}" == "1" ]]; then
+    STATE_DIR="$APP_DIR"
+    STATE_FILE="$STATE_DIR/.wf-record-yad.state"
+    DEFAULT_APP_RECORDINGS_DIR="$APP_DIR/recordings"
+else
+    STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/wf-record-yad"
+    STATE_FILE="$STATE_DIR/state"
+    if command -v xdg-user-dir >/dev/null 2>&1; then
+        DEFAULT_APP_RECORDINGS_DIR="$(xdg-user-dir VIDEOS 2>/dev/null)/Recordings"
+    fi
+    # xdg-user-dir echoes $HOME when VIDEOS is unset, which would scatter
+    # recordings into the home root.
+    if [[ -z "${DEFAULT_APP_RECORDINGS_DIR:-}" || "$DEFAULT_APP_RECORDINGS_DIR" == "$HOME/Recordings" ]]; then
+        DEFAULT_APP_RECORDINGS_DIR="$HOME/Videos/Recordings"
+    fi
+
+    # One-time migration from the old in-repo state file.
+    if [[ ! -f "$STATE_FILE" && -f "$APP_DIR/.wf-record-yad.state" ]]; then
+        mkdir -p "$STATE_DIR"
+        if cp "$APP_DIR/.wf-record-yad.state" "$STATE_FILE" 2>/dev/null; then
+            echo "wf-record-yad: migrated state to $STATE_FILE" >&2
+        fi
+    fi
+fi
 PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/wf-recorder-yad-${UID:-0}.pid"
 INFO_FILE="${XDG_RUNTIME_DIR:-/tmp}/wf-recorder-yad-${UID:-0}.info"
 
@@ -150,6 +181,7 @@ load_state() {
 }
 
 save_state() {
+    mkdir -p "$(dirname "$STATE_FILE")"
     cat <<EOF > "$STATE_FILE"
 # wf-record-yad portable state configuration
 # Automatically updated when settings are changed in the yad menu
@@ -197,10 +229,14 @@ resolve_save_dir() {
         echo "$raw_dir"
     elif [[ "$raw_dir" == ~* ]]; then
         eval echo "$raw_dir"
+    elif [[ "$raw_dir" == "./recordings" || "$raw_dir" == "recordings" ]]; then
+        # The historical default. Resolve it to the real recordings directory
+        # rather than into the script's own (possibly repo) directory.
+        echo "$DEFAULT_APP_RECORDINGS_DIR"
     else
-        # Relative to APP_DIR
+        # Any other relative path stays relative to the recordings base.
         local stripped="${raw_dir#./}"
-        echo "$APP_DIR/$stripped"
+        echo "$(dirname "$DEFAULT_APP_RECORDINGS_DIR")/$stripped"
     fi
 }
 

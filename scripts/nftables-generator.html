@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>nftables Config Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161e;
+    --surface2: #1a1e29;
+    --border: #252a38;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --code-bg: #090b10;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  header {
+    grid-column: 1 / -1;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    background: var(--surface);
+  }
+
+  header .logo {
+    font-size: 1.4rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: var(--accent);
+  }
+
+  header .logo span { color: var(--text); }
+
+  header .badge {
+    background: var(--accent2);
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .section-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+
+  label {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 6px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    padding: 8px 10px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0,229,255,0.08);
+  }
+
+  select option { background: #1a1e29; }
+
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .toggle-row:last-child { border-bottom: none; }
+
+  .toggle-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .toggle-label small {
+    display: block;
+    font-size: 0.68rem;
+    color: var(--muted);
+    font-weight: 400;
+    margin-top: 1px;
+  }
+
+  .toggle {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+
+  .toggle input { opacity: 0; width: 0; height: 0; }
+
+  .toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+
+  .toggle-slider::before {
+    content: '';
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    left: 3px;
+    top: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: 0.2s;
+  }
+
+  .toggle input:checked + .toggle-slider { background: var(--accent); }
+  .toggle input:checked + .toggle-slider::before { transform: translateX(16px); }
+
+  /* Rule builder */
+  .rule-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .rule-item {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    animation: slideIn 0.15s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .rule-proto {
+    background: var(--accent2);
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 3px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+
+  .rule-proto.udp { background: var(--yellow); color: #000; }
+  .rule-proto.icmp { background: var(--green); color: #000; }
+
+  .rule-text { flex: 1; color: var(--text); min-width: 0; }
+  .rule-action { font-size: 0.65rem; font-weight: 700; padding: 1px 6px; border-radius: 3px; flex-shrink: 0; }
+  .rule-action.accept { background: rgba(34,197,94,0.15); color: var(--green); border: 1px solid rgba(34,197,94,0.3); }
+  .rule-action.drop { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+  .rule-action.reject { background: rgba(239,68,68,0.12); color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+
+  .del-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 0.9rem;
+    line-height: 1;
+    padding: 0 2px;
+    transition: color 0.15s;
+    flex-shrink: 0;
+  }
+
+  .del-btn:hover { color: var(--red); }
+
+  .add-rule-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .add-rule-form .full { grid-column: 1 / -1; }
+
+  .btn {
+    cursor: pointer;
+    border: none;
+    border-radius: 5px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.78rem;
+    padding: 8px 14px;
+    transition: all 0.15s;
+    letter-spacing: 0.04em;
+  }
+
+  .btn-accent {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .btn-accent:hover { background: #33eaff; transform: translateY(-1px); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+
+  .btn-full { width: 100%; }
+
+  .cmd-block { display: flex; flex-direction: column; gap: 4px; }
+
+  .cmd-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .cmd-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 7px 10px;
+  }
+
+  .cmd-line code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--accent);
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cmd-copy {
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--muted);
+    font-family: 'Syne', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 2px 7px;
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+    letter-spacing: 0.05em;
+  }
+
+  .cmd-copy:hover { color: var(--text); border-color: var(--muted); }
+  .cmd-copy.ok { color: var(--green); border-color: var(--green); }
+
+  /* OUTPUT PANEL */
+  .output-panel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .output-header {
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    flex-shrink: 0;
+  }
+
+  .output-header h2 {
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+    flex: 1;
+  }
+
+  .copy-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    border-radius: 5px;
+    padding: 6px 16px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .copy-btn:hover { background: #33eaff; }
+  .copy-btn.copied { background: var(--green); color: #000; }
+
+  .download-btn {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 6px 14px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .download-btn:hover { color: var(--text); border-color: var(--muted); }
+
+  .output-code {
+    flex: 1;
+    overflow: auto;
+    padding: 24px;
+  }
+
+  pre {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: #cdd6f4;
+    white-space: pre;
+  }
+
+  /* Syntax highlighting */
+  .kw { color: #89b4fa; }
+  .kw2 { color: #cba6f7; }
+  .str { color: #a6e3a1; }
+  .num { color: #fab387; }
+  .cmt { color: #585b70; font-style: italic; }
+  .action-accept { color: #a6e3a1; font-weight: 600; }
+  .action-drop { color: #f38ba8; font-weight: 600; }
+  .action-reject { color: #fab387; font-weight: 600; }
+  .iface { color: #f9e2af; }
+  .proto { color: #89dceb; }
+
+  /* Line numbers */
+  .line { display: flex; }
+  .ln { color: #313244; user-select: none; min-width: 36px; text-align: right; padding-right: 16px; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">nft<span>gen</span></div>
+  <div class="badge">Config Generator</div>
+</header>
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+
+  <!-- Table settings -->
+  <div>
+    <div class="section-label">Table</div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+      <div>
+        <label>Table Name</label>
+        <input type="text" id="tableName" value="filter">
+      </div>
+      <div>
+        <label>Family</label>
+        <select id="tableFamily">
+          <option value="inet">inet (IPv4 + IPv6)</option>
+          <option value="ip">ip (IPv4 only)</option>
+          <option value="ip6">ip6 (IPv6 only)</option>
+          <option value="netdev">netdev</option>
+          <option value="bridge">bridge</option>
+          <option value="arp">arp</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Default Policies -->
+  <div>
+    <div class="section-label">Default Policies</div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+      <div class="row">
+        <div>
+          <label>Input</label>
+          <select id="policyInput">
+            <option value="drop">drop</option>
+            <option value="accept">accept</option>
+          </select>
+        </div>
+        <div>
+          <label>Output</label>
+          <select id="policyOutput">
+            <option value="accept" selected>accept</option>
+            <option value="drop">drop</option>
+          </select>
+        </div>
+        <div>
+          <label>Forward</label>
+          <select id="policyForward">
+            <option value="drop">drop</option>
+            <option value="accept">accept</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Built-in Options -->
+  <div>
+    <div class="section-label">Features</div>
+    <div class="card">
+      <div class="toggle-row">
+        <div class="toggle-label">
+          Established/Related
+          <small>Accept conntrack est/rel</small>
+        </div>
+        <label class="toggle"><input type="checkbox" id="optConntrack" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-label">
+          Loopback
+          <small>Accept lo interface</small>
+        </div>
+        <label class="toggle"><input type="checkbox" id="optLoopback" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-label">
+          ICMP / ICMPv6
+          <small>Allow ping</small>
+        </div>
+        <label class="toggle"><input type="checkbox" id="optICMP" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-label">
+          Invalid Drop
+          <small>Drop invalid conntrack state</small>
+        </div>
+        <label class="toggle"><input type="checkbox" id="optInvalid" checked><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-label">
+          Rate Limit SSH
+          <small>Limit SSH to 5/min per IP</small>
+        </div>
+        <label class="toggle"><input type="checkbox" id="optSSHLimit"><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-label">
+          Masquerade (NAT)
+          <small>SNAT for outgoing traffic</small>
+        </div>
+        <label class="toggle"><input type="checkbox" id="optNAT"><span class="toggle-slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <div class="toggle-label">
+          Logging (dropped)
+          <small>Log dropped packets</small>
+        </div>
+        <label class="toggle"><input type="checkbox" id="optLog"><span class="toggle-slider"></span></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAT Interface -->
+  <div id="natSection" style="display:none;">
+    <div class="section-label">NAT Settings</div>
+    <div class="card">
+      <label>Outbound Interface</label>
+      <input type="text" id="natIface" placeholder="eth0" value="eth0">
+    </div>
+  </div>
+
+  <!-- Custom Rules -->
+  <div>
+    <div class="section-label">Custom Rules</div>
+    <div class="rule-list" id="ruleList"></div>
+    <div class="add-rule-form card" style="margin-top:8px;">
+      <div>
+        <label>Chain</label>
+        <select id="ruleChain">
+          <option value="input">input</option>
+          <option value="output">output</option>
+          <option value="forward">forward</option>
+        </select>
+      </div>
+      <div>
+        <label>Protocol</label>
+        <select id="ruleProto">
+          <option value="tcp">tcp</option>
+          <option value="udp">udp</option>
+          <option value="any">any</option>
+        </select>
+      </div>
+      <div>
+        <label>Port / Expression</label>
+        <input type="text" id="rulePort" placeholder="22, 80, 443 or dport 8080">
+      </div>
+      <div>
+        <label>Source IP (opt)</label>
+        <input type="text" id="ruleSrcIP" placeholder="192.168.1.0/24">
+      </div>
+      <div>
+        <label>Action</label>
+        <select id="ruleAction">
+          <option value="accept">accept</option>
+          <option value="drop">drop</option>
+          <option value="reject">reject</option>
+        </select>
+      </div>
+      <div>
+        <label>Comment</label>
+        <input type="text" id="ruleComment" placeholder="optional">
+      </div>
+      <div class="full" style="display:flex;gap:8px;margin-top:4px;">
+        <button class="btn btn-accent" onclick="addRule()" style="flex:1">+ Add Rule</button>
+      </div>
+      <div class="full" style="margin-top:4px;">
+        <button class="btn btn-ghost btn-full" id="toggleRefreshBtn" onclick="toggleRefresh()">Toggle Refresh: OFF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Apply Instructions -->
+  <div>
+    <div class="section-label">Apply Config</div>
+    <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+
+      <div class="cmd-block">
+        <div class="cmd-label">1. Copy to system</div>
+        <div class="cmd-line">
+          <code>sudo cp nftables.conf /etc/nftables.conf</code>
+          <button class="cmd-copy" onclick="copyCmd(this, 'sudo cp nftables.conf /etc/nftables.conf')">copy</button>
+        </div>
+      </div>
+
+      <div class="cmd-block">
+        <div class="cmd-label">2. Dry run (test only)</div>
+        <div class="cmd-line">
+          <code>sudo nft -c -f /etc/nftables.conf</code>
+          <button class="cmd-copy" onclick="copyCmd(this, 'sudo nft -c -f /etc/nftables.conf')">copy</button>
+        </div>
+      </div>
+
+      <div class="cmd-block">
+        <div class="cmd-label">3. Apply immediately</div>
+        <div class="cmd-line">
+          <code>sudo nft -f /etc/nftables.conf</code>
+          <button class="cmd-copy" onclick="copyCmd(this, 'sudo nft -f /etc/nftables.conf')">copy</button>
+        </div>
+      </div>
+
+      <div class="cmd-block">
+        <div class="cmd-label">4. Enable on boot</div>
+        <div class="cmd-line">
+          <code>sudo systemctl enable nftables</code>
+          <button class="cmd-copy" onclick="copyCmd(this, 'sudo systemctl enable nftables')">copy</button>
+        </div>
+      </div>
+
+      <div class="cmd-block">
+        <div class="cmd-label">Verify active rules</div>
+        <div class="cmd-line">
+          <code>sudo nft list ruleset</code>
+          <button class="cmd-copy" onclick="copyCmd(this, 'sudo nft list ruleset')">copy</button>
+        </div>
+      </div>
+
+      <div class="cmd-block">
+        <div class="cmd-label">Flush all rules (emergency)</div>
+        <div class="cmd-line" style="border-color:rgba(239,68,68,0.3);">
+          <code style="color:#f87171;">sudo nft flush ruleset</code>
+          <button class="cmd-copy" onclick="copyCmd(this, 'sudo nft flush ruleset')">copy</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- OUTPUT PANEL -->
+<div class="output-panel">
+  <div class="output-header">
+    <h2>Generated Config</h2>
+    <button class="download-btn" onclick="downloadConfig()">↓ Download</button>
+    <button class="copy-btn" id="copyBtn" onclick="copyConfig()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+      Copy
+    </button>
+  </div>
+  <div class="output-code">
+    <pre id="outputPre"></pre>
+  </div>
+</div>
+
+<script>
+  const rules = [];
+
+  const ids = ['tableName','tableFamily','policyInput','policyOutput','policyForward',
+    'optConntrack','optLoopback','optICMP','optInvalid','optSSHLimit','optNAT','optLog','natIface'];
+
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    const evt = el.type === 'checkbox' ? 'change' : 'input';
+    el.addEventListener(evt, () => {
+      if (id === 'optNAT') document.getElementById('natSection').style.display = el.checked ? '' : 'none';
+      generate();
+    });
+  });
+
+  function esc(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function getPlain() {
+    const family = document.getElementById('tableFamily').value;
+    const name   = document.getElementById('tableName').value || 'filter';
+    const pIn    = document.getElementById('policyInput').value;
+    const pOut   = document.getElementById('policyOutput').value;
+    const pFwd   = document.getElementById('policyForward').value;
+    const conntrack = document.getElementById('optConntrack').checked;
+    const loopback  = document.getElementById('optLoopback').checked;
+    const icmp      = document.getElementById('optICMP').checked;
+    const invalid   = document.getElementById('optInvalid').checked;
+    const sshLimit  = document.getElementById('optSSHLimit').checked;
+    const nat       = document.getElementById('optNAT').checked;
+    const logging   = document.getElementById('optLog').checked;
+    const natIface  = document.getElementById('natIface').value || 'eth0';
+
+    let lines = [];
+    lines.push(`#!/usr/sbin/nft -f`);
+    lines.push(``);
+    lines.push(`# Generated by nftgen`);
+    lines.push(`# Apply: nft -f /etc/nftables.conf`);
+    lines.push(``);
+    lines.push(`flush ruleset`);
+    lines.push(``);
+    lines.push(`table ${family} ${name} {`);
+    lines.push(``);
+
+    // Input chain
+    lines.push(`    chain input {`);
+    lines.push(`        type filter hook input priority 0; policy ${pIn};`);
+    if (loopback)  lines.push(`        iifname "lo" accept`);
+    if (invalid)   lines.push(`        ct state invalid drop`);
+    if (conntrack) lines.push(`        ct state { established, related } accept`);
+    if (icmp) {
+      if (family === 'inet' || family === 'ip')  lines.push(`        ip protocol icmp accept`);
+      if (family === 'inet' || family === 'ip6') lines.push(`        ip6 nexthdr icmpv6 accept`);
+      if (family === 'ip')  lines.push(`        icmp type { echo-request, echo-reply } accept`);
+      if (family === 'ip6') lines.push(`        icmpv6 type { echo-request, echo-reply, nd-neighbor-solicit, nd-router-advert, nd-neighbor-advert } accept`);
+    }
+    if (sshLimit) {
+      lines.push(`        tcp dport 22 ct state new limit rate 5/minute accept`);
+      lines.push(`        tcp dport 22 drop`);
+    }
+    // Custom input rules
+    rules.filter(r => r.chain === 'input').forEach(r => {
+      lines.push('        ' + buildRuleLine(r, family));
+    });
+    if (logging) lines.push(`        log prefix "[nft-drop] " flags all drop`);
+    lines.push(`    }`);
+    lines.push(``);
+
+    // Forward chain
+    lines.push(`    chain forward {`);
+    lines.push(`        type filter hook forward priority 0; policy ${pFwd};`);
+    if (conntrack) lines.push(`        ct state { established, related } accept`);
+    rules.filter(r => r.chain === 'forward').forEach(r => {
+      lines.push('        ' + buildRuleLine(r, family));
+    });
+    lines.push(`    }`);
+    lines.push(``);
+
+    // Output chain
+    lines.push(`    chain output {`);
+    lines.push(`        type filter hook output priority 0; policy ${pOut};`);
+    rules.filter(r => r.chain === 'output').forEach(r => {
+      lines.push('        ' + buildRuleLine(r, family));
+    });
+    lines.push(`    }`);
+
+    if (nat) {
+      lines.push(``);
+      lines.push(`    chain postrouting {`);
+      lines.push(`        type nat hook postrouting priority srcnat;`);
+      lines.push(`        oifname "${natIface}" masquerade`);
+      lines.push(`    }`);
+    }
+
+    lines.push(``);
+    lines.push(`}`);
+    return lines.join('\n');
+  }
+
+  function buildRuleLine(r, family) {
+    let parts = [];
+    if (r.srcIP) {
+      const addrKw = (family === 'ip6') ? 'ip6 saddr' : 'ip saddr';
+      parts.push(`${addrKw} ${r.srcIP}`);
+    }
+    // dport requires an explicit protocol — fall back to tcp if user chose 'any' but has a port
+    const proto = (r.proto === 'any' && r.port) ? 'tcp' : r.proto;
+    if (proto !== 'any') parts.push(proto);
+    if (r.port) {
+      // if user typed a full expression keep as-is, else wrap as dport
+      const p = r.port.trim();
+      if (p.includes(' ')) {
+        parts.push(p);
+      } else if (p.includes(',')) {
+        parts.push(`dport { ${p} }`);
+      } else {
+        parts.push(`dport ${p}`);
+      }
+    }
+    parts.push(r.action);
+    if (r.comment) parts.push(`comment "${r.comment}"`);
+    return parts.join(' ');
+  }
+
+  function syntaxHL(plain) {
+    const keywords1 = /\b(table|chain|type|hook|priority|policy|flush|ruleset)\b/g;
+    const keywords2 = /\b(filter|nat|route|srcnat|dstnat|mangle|raw)\b/g;
+    const strings   = /"([^"]*)"/g;
+    const comments  = /(#[^\n]*)/g;
+    const numbers   = /\b(\d+)\b/g;
+    const ifaces    = /\b(lo|eth\w+|ens\w+|enp\w+|wlan\w+|docker\w+)\b/g;
+    const protos    = /\b(tcp|udp|icmp|icmpv6|ip|ip6|inet|netdev|bridge|arp)\b/g;
+    const accepts   = /\baccept\b/g;
+    const drops     = /\bdrop\b/g;
+    const rejects   = /\breject\b/g;
+
+    let html = esc(plain);
+    html = html.replace(comments, '<span class="cmt">$1</span>');
+    html = html.replace(strings, '"<span class="str">$1</span>"');
+    html = html.replace(keywords1, '<span class="kw">$1</span>');
+    html = html.replace(keywords2, '<span class="kw2">$1</span>');
+    html = html.replace(protos,  '<span class="proto">$1</span>');
+    html = html.replace(ifaces,  '<span class="iface">$1</span>');
+    html = html.replace(numbers, '<span class="num">$1</span>');
+    html = html.replace(accepts, '<span class="action-accept">accept</span>');
+    html = html.replace(drops,   '<span class="action-drop">drop</span>');
+    html = html.replace(rejects, '<span class="action-reject">reject</span>');
+    return html;
+  }
+
+  function generate() {
+    const plain = getPlain();
+    const highlighted = syntaxHL(plain);
+    const lines = highlighted.split('\n');
+    const withNums = lines.map((l, i) => {
+      const n = String(i + 1).padStart(3, ' ');
+      return `<span class="line"><span class="ln">${n}</span>${l}</span>`;
+    }).join('\n');
+    document.getElementById('outputPre').innerHTML = withNums;
+  }
+
+  function addRule() {
+    const chain   = document.getElementById('ruleChain').value;
+    const proto   = document.getElementById('ruleProto').value;
+    const port    = document.getElementById('rulePort').value.trim();
+    const srcIP   = document.getElementById('ruleSrcIP').value.trim();
+    const action  = document.getElementById('ruleAction').value;
+    const comment = document.getElementById('ruleComment').value.trim();
+
+    if (!port && !srcIP) return;
+
+    const rule = { chain, proto, port, srcIP, action, comment, id: Date.now() };
+    rules.push(rule);
+    renderRules();
+    generate();
+
+    if (!keepFields) {
+      document.getElementById('rulePort').value = '';
+      document.getElementById('ruleSrcIP').value = '';
+      document.getElementById('ruleComment').value = '';
+    }
+  }
+
+  function deleteRule(id) {
+    const idx = rules.findIndex(r => r.id === id);
+    if (idx !== -1) rules.splice(idx, 1);
+    renderRules();
+    generate();
+  }
+
+  function renderRules() {
+    const list = document.getElementById('ruleList');
+    list.innerHTML = '';
+    rules.forEach(r => {
+      const div = document.createElement('div');
+      div.className = 'rule-item';
+      let portDisplay = r.port || (r.srcIP ? `src: ${r.srcIP}` : '');
+      div.innerHTML = `
+        <span class="rule-proto ${r.proto}">${r.proto}</span>
+        <span class="rule-text">${r.chain} / ${portDisplay}${r.comment ? ' — ' + r.comment : ''}</span>
+        <span class="rule-action ${r.action}">${r.action}</span>
+        <button class="del-btn" onclick="deleteRule(${r.id})">✕</button>
+      `;
+      list.appendChild(div);
+    });
+  }
+
+  function copyConfig() {
+    navigator.clipboard.writeText(getPlain()).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.classList.add('copied');
+      btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Copied!`;
+      setTimeout(() => {
+        btn.classList.remove('copied');
+        btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Copy`;
+      }, 2000);
+    });
+  }
+
+  function downloadConfig() {
+    const blob = new Blob([getPlain()], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'nftables.conf';
+    a.click();
+  }
+
+  function copyCmd(btn, text) {
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = '✓';
+      btn.classList.add('ok');
+      setTimeout(() => { btn.textContent = 'copy'; btn.classList.remove('ok'); }, 1500);
+    });
+  }
+
+  let keepFields = false;
+
+  function toggleRefresh() {
+    keepFields = !keepFields;
+    const btn = document.getElementById('toggleRefreshBtn');
+    btn.textContent = 'Toggle Refresh: ' + (keepFields ? 'ON' : 'OFF');
+    btn.style.borderColor = keepFields ? 'var(--accent)' : '';
+    btn.style.color = keepFields ? 'var(--accent)' : '';
+  }
+
+  generate();
+</script>
+</body>
+</html>

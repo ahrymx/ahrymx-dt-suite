@@ -72,6 +72,12 @@ trap 'rm -rf "$TEST_TMP"' EXIT
 cp "$BIN" "$TEST_TMP/wf-record-yad"
 PORTABLE_BIN="$TEST_TMP/wf-record-yad"
 
+# Every test below drives a self-contained copy of the script and asserts that
+# state and recordings sit beside it, which is portable mode. The installed
+# default (state under $XDG_STATE_HOME, recordings under Videos) is covered
+# separately by Test 9b.
+export WF_RECORD_YAD_PORTABLE=1
+
 actions_out=$("$PORTABLE_BIN" --list-actions)
 assert_contains "$actions_out" "Record Full Screen" "Action 1: Full Screen present"
 assert_contains "$actions_out" "Record Selected Window" "Action 2: Selected Window present"
@@ -196,12 +202,34 @@ assert_contains "$stop_running" "Stopping wf-recorder" "Stop signal delivered"
 unset SLEEP_SEC
 wait "$BG_PID" 2>/dev/null || true
 
-# Test 9: State Persistence (.wf-record-yad.state)
-echo "Test 9: State Persistence (.wf-record-yad.state)"
+# Test 9: State Persistence, portable mode (state next to the script)
+echo "Test 9: State Persistence (portable mode)"
 "$PORTABLE_BIN" --cycle-res
 state_content=$(cat "$TEST_TMP/.wf-record-yad.state")
 assert_contains "$state_content" "STATE_RES=\"1080p FHD\"" "State file saved with updated resolution"
 assert_contains "$state_content" "STATE_FLOAT=\"1\"" "Default STATE_FLOAT is preserved in state"
+
+# Test 9b: by default state goes to $XDG_STATE_HOME, never next to the script.
+# The script is normally symlinked from a git checkout, so writing beside it
+# would dirty the repo.
+echo "Test 9b: State Persistence (default XDG location)"
+XDG_STATE_TMP="$TEST_TMP/xdg-state"
+XDG_CLEAN_DIR=$(mktemp -d)
+cp "$BIN" "$XDG_CLEAN_DIR/wf-record-yad"
+WF_RECORD_YAD_PORTABLE=0 XDG_STATE_HOME="$XDG_STATE_TMP" "$XDG_CLEAN_DIR/wf-record-yad" --cycle-res
+if [[ -f "$XDG_STATE_TMP/wf-record-yad/state" ]]; then
+    assert_eq "present" "present" "State written under \$XDG_STATE_HOME"
+else
+    assert_eq "missing" "present" "State written under \$XDG_STATE_HOME"
+fi
+xdg_state_content=$(cat "$XDG_STATE_TMP/wf-record-yad/state")
+assert_contains "$xdg_state_content" "STATE_RES=\"1080p FHD\"" "XDG state file records the new resolution"
+if [[ -e "$XDG_CLEAN_DIR/.wf-record-yad.state" ]]; then
+    assert_eq "found" "absent" "No state file written next to the script by default"
+else
+    assert_eq "absent" "absent" "No state file written next to the script by default"
+fi
+rm -rf "$XDG_CLEAN_DIR"
 
 # Test 10: Float Mode Window Parameters for Tiling Window Managers
 echo "Test 10: Float Mode parameters (default on)"

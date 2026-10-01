@@ -57,7 +57,7 @@ ${CLR_BOLD}ENVIRONMENT CONFIGURATION (devpods.conf):${CLR_RESET}
   Place a ${CLR_YELLOW}devpods.conf${CLR_RESET} file in your environment directory to enable
   per-environment settings sourced at launch time:
 
-    CONTAINER_USERNAME=\"him\"          # Container user — enables credential auto-mount
+    CONTAINER_USERNAME=\"youruser\"          # Container user — enables credential auto-mount
     AUTO_MOUNT_CREDENTIALS=\"true\"     # Mount ~/.claude & ~/.gemini from host (default: true)
     EXTRA_MOUNTS+=(\"-v\" \"/src:/dst:z\") # Append additional volume mounts
 

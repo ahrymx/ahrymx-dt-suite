@@ -1,0 +1,43 @@
+# Repo-wide ignores. Packages may add their own .gitignore for anything local
+# to them, but everything regenerable belongs here so no package has to
+# remember it.
+
+# ---- Python ------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# ---- Editors / OS ------------------------------------------------------------
+*.swp
+*~
+.DS_Store
+
+# ---- Runtime leavings --------------------------------------------------------
+# Tools installed by symlink resolve back into this repo, so anything they
+# write at runtime can land here. State belongs under $XDG_STATE_HOME; these
+# are a backstop, not a licence to write into the repo.
+*.sock
+*.tmp
+*.log
+.wf-record-yad.state
+packages/wf-record-yad/recordings/
+
+# Backups made by the installers (<name>.bak.<timestamp>).
+*.bak.*
+
+# ---- Screenshots -------------------------------------------------------------
+# Dated screenshots from dev sessions. Deliberately NOT a blanket *.png:
+# packages/ahrymx.yazi/.../assets/preview.png is a tracked doc asset.
+[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*.png
+Screenshot*.png

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=System Settings (settuings)
+GenericName=System Settings
+Comment=Terminal UI for Linux system and window manager settings
+Exec=foot --app-id=settuings -T "settuings" -e settuings
+Icon=preferences-system
+Terminal=false
+Type=Application
+Categories=Settings;System;
+StartupNotify=true
