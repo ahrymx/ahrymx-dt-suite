@@ -1,14 +1,12 @@
 """Unit tests for Waybar plugin backend service and view."""
 
-import json
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 from textual.app import App, ComposeResult
 
 from settuings.plugins.waybar import WaybarPlugin
-from settuings.plugins.waybar.service import WaybarConfigService, WaybarState
+from settuings.plugins.waybar.service import WaybarConfigService
 from settuings.plugins.waybar.view import WaybarView
 
 
@@ -153,7 +151,7 @@ async def test_waybar_view_mount(tmp_path):
             yield WaybarView(service=service)
 
     app = TestApp()
-    async with app.run_test() as pilot:
+    async with app.run_test():
         view = app.query_one(WaybarView)
         assert view is not None
         assert app.query_one("#sel-position") is not None
@@ -202,7 +200,7 @@ async def test_settuings_app_with_waybar_view():
     from settuings.ui.app import SettuiApp
 
     app = SettuiApp(preferred_wm="mock", initial_category="waybar")
-    async with app.run_test() as pilot:
+    async with app.run_test():
         view = app.query_one(WaybarView)
         assert view is not None
         assert view.id == "waybar"

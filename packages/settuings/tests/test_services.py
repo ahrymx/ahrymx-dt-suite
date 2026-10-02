@@ -39,7 +39,6 @@ def test_audio_service():
 
 
 def test_audio_service_pactl_json_parsing():
-    import json
     srv = AudioService(mock=True)
 
     # Simulate pactl json matching the user's PulseAudio / pavucontrol screenshot

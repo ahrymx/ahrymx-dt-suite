@@ -4,7 +4,6 @@ Supports Markdown, standalone interactive HTML, JSON, and plain text formats.
 """
 
 import json
-from pathlib import Path
 from typing import Dict, List, Optional
 
 from .conflicts import Conflict, ConflictDetector
@@ -42,7 +41,7 @@ def export_markdown(
 
     lines = []
     lines.append(f"# 🐱 {title}\n")
-    lines.append(f"> Auto-generated reference for Kitty terminal keybindings.\n")
+    lines.append("> Auto-generated reference for Kitty terminal keybindings.\n")
     lines.append(f"- **Total Keybindings:** {len(bindings)}")
     lines.append(f"- **Custom / Overridden:** {sum(1 for b in bindings if b.is_custom)}")
     lines.append(f"- **Default:** {sum(1 for b in bindings if b.is_default)}")
@@ -70,11 +69,11 @@ def export_markdown(
             key_md = _format_kbd_md(b.key)
             if b.mode:
                 key_md = f"**[{b.mode}]** {key_md}"
-            
+
             b_type = "⚡ Custom" if b.is_custom else "⚙ Default"
             if b.is_disabled:
                 b_type = "🚫 Disabled"
-            
+
             action_code = f"`{b.action}`"
             desc = b.description or "-"
             lines.append(f"| {key_md} | {action_code} | {b_type} | {desc} |")

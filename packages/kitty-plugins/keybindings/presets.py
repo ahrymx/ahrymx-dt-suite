@@ -6,9 +6,8 @@ Includes built-in presets (Tmux, Vim navigation, i3/Sway, macOS, Default) and cu
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional
-import shutil
 
-from .parser import find_kitty_config_dir, ConfigParser, ConfigWriter
+from .parser import ConfigParser, ConfigWriter, find_kitty_config_dir
 
 
 @dataclass
@@ -140,7 +139,7 @@ class PresetManager:
     def list_presets(self) -> List[Preset]:
         """Returns all built-in and user custom presets."""
         presets = list(PRESETS_CATALOG.values())
-        
+
         # Look for user custom .conf presets in presets_dir
         if self.presets_dir.exists():
             for conf_file in self.presets_dir.glob("*.conf"):
@@ -173,7 +172,7 @@ class PresetManager:
             return False
 
         writer = ConfigWriter(target_file)
-        
+
         if preset.id == "default":
             # For default, comment out existing custom mappings or clear extra map lines
             return True
@@ -192,11 +191,11 @@ class PresetManager:
         """Exports currently active custom keybindings into a new preset file."""
         parser = ConfigParser(source_file)
         bindings = parser.parse_file(parser.config_file) if parser.config_file else []
-        
+
         out_file = self.presets_dir / f"{preset_id}.conf"
         with open(out_file, "w", encoding="utf-8") as f:
             f.write(f"# Preset: {name}\n# Description: {description}\n\n")
             for b in bindings:
                 f.write(f"map {b.key} {b.action}\n")
-                
+
         return out_file

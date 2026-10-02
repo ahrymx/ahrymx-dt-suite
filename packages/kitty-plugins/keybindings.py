@@ -15,9 +15,6 @@ if str(PLUGIN_DIR) not in sys.path:
 
 from keybindings.cli import main as cli_main
 from keybindings.tui import KeybindingsTUI
-from keybindings.parser import ConfigParser, ConfigWriter
-from keybindings.presets import PresetManager
-from keybindings.conflicts import ConflictDetector
 
 
 def main(args: List[str]) -> Optional[str]:
@@ -27,7 +24,7 @@ def main(args: List[str]) -> Optional[str]:
     """
     # If invoked with subcommands (e.g. ['kitten', 'list']), pass to CLI
     cli_args = args[1:] if len(args) > 1 and args[0].endswith("keybindings.py") else args[1:]
-    
+
     if cli_args and cli_args[0] not in ["tui"]:
         ret = cli_main(cli_args)
         return "done" if ret == 0 else "error"
@@ -57,7 +54,7 @@ def handle_result(args: List[str], answer: Optional[str], target_window_id: int,
                 boss.load_config_file()
             elif hasattr(boss, "load_config_file_from_path"):
                 boss.load_config_file_from_path()
-        except Exception as e:
+        except Exception:
             pass
 
 

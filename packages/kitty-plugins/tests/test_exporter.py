@@ -4,6 +4,7 @@ Unit tests for cheatsheet exporters (Markdown, HTML, JSON, Text).
 
 import json
 import unittest
+
 from keybindings.exporter import export_html, export_json, export_markdown, export_text_table
 from keybindings.parser import Binding
 

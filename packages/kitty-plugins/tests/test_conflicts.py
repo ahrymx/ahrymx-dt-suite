@@ -3,6 +3,7 @@ Unit tests for keybinding conflicts and validation detector.
 """
 
 import unittest
+
 from keybindings.conflicts import ConflictDetector, ConflictSeverity, ConflictType
 from keybindings.parser import Binding
 

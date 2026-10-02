@@ -47,6 +47,7 @@ def test_cli_version(capsys):
 
 def test_cli_crash_logging(monkeypatch, tmp_path, capsys):
     from unittest.mock import MagicMock
+
     import settuings.cli
 
     # Mock SettuiApp to raise an exception during run()
@@ -72,6 +73,7 @@ def test_cli_crash_logging(monkeypatch, tmp_path, capsys):
 
 def test_cli_textual_internal_crash_logging(monkeypatch, tmp_path, capsys):
     from unittest.mock import MagicMock
+
     import settuings.cli
 
     # Mock SettuiApp where run() returns None but sets return_code=1 and _exception

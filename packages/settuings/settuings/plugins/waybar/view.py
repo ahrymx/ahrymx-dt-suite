@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
@@ -13,7 +13,7 @@ from settuings.ui.widgets.status_card import StatusCard
 from settuings.ui.widgets.value_stepper import ValueStepper
 
 if TYPE_CHECKING:
-    from settuings.ui.app import SettuiApp
+    pass
 
 
 class WaybarView(VerticalScroll):

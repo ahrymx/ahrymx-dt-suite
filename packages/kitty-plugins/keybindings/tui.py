@@ -1,15 +1,14 @@
 import curses
 import os
-import sys
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import List, Optional
 
 # Set low escape delay so standalone Escape key responds instantly (25ms instead of 1000ms)
 os.environ.setdefault("ESCDELAY", "25")
 
-from .actions import ACTION_CATALOG, ALL_CATEGORIES, get_action_info
-from .conflicts import Conflict, ConflictDetector, ConflictSeverity
-from .exporter import export_html, export_markdown, export_json
+from .actions import ALL_CATEGORIES
+from .conflicts import Conflict, ConflictDetector
+from .exporter import export_html, export_json, export_markdown
 from .parser import (
     Binding,
     ConfigParser,
@@ -18,7 +17,7 @@ from .parser import (
     matches_binding,
     normalize_key,
 )
-from .presets import PresetManager, PRESETS_CATALOG
+from .presets import PresetManager
 
 
 def prompt_text_input(
@@ -365,7 +364,7 @@ class KeybindingsTUI:
         """Draws top title bar and summary counters."""
         title = " 🐱 Kitty Keybindings Manager "
         stats = f" [Total: {len(self.all_bindings)} | Custom: {sum(1 for b in self.all_bindings if b.is_custom)} | Conflicts: {len(self.conflicts)}] "
-        
+
         header_line = title + " " * max(0, max_x - len(title) - len(stats) - 1) + stats
         self.safe_addstr(stdscr, 0, 0, header_line.ljust(max_x - 1), max_x - 1, curses.color_pair(7) | curses.A_BOLD)
 
@@ -433,7 +432,7 @@ class KeybindingsTUI:
 
             k_str = b.display_key[:key_w - 1]
             act_str = b.action[:action_w - 1]
-            
+
             b_type = "Disabled" if b.is_disabled else ("Custom" if b.is_custom else "Default")
             cat_str = b.category[:cat_w - 1]
 

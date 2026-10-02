@@ -10,6 +10,7 @@ from settuings.plugins.waybar.view import WaybarView
 
 if TYPE_CHECKING:
     from textual.widget import Widget
+
     from settuings.ui.app import SettuiApp
 
 

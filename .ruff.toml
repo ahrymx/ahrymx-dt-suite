@@ -1,0 +1,41 @@
+# Lint settings for the whole repo.
+#
+# These are packages/settuings/pyproject.toml's settings, adopted repo-wide:
+# it is the largest package by far, it already had a working config, and
+# having two different standards in one repo would mean neither is enforced.
+# settuings keeps its own copy in its pyproject.toml so that it stays
+# independently lintable; the two must agree.
+#
+# E,F,W,I only. The wide default rule set is mostly typing modernisation
+# (UP006/UP045/UP035), which is a separate project from "the bootstrap repo
+# lints clean" -- it turns 123 findings into several hundred and none of the
+# extra ones are bugs.
+#
+# settuings keeps a copy of these settings in its own pyproject.toml, because
+# it is an installable distribution and has to lint on its own. They select
+# the same rules; note that they are NOT equivalent in effect, because isort
+# resolves first-party imports relative to the config file, so each package
+# carries the per-file ignores for its own files.
+line-length = 100
+target-version = "py310"
+
+[lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]
+
+[lint.per-file-ignores]
+# The kitten entry point puts its own directory on sys.path and only then
+# imports the package, which is precisely what lets it be run directly as
+# `python3 keybindings.py` as well as loaded by kitty. The imports cannot
+# move above that, so module-level-import-not-at-top-of-file is correct here
+# and not a finding.
+"packages/kitty-plugins/keybindings.py" = ["E402"]
+
+# W291/W293 inside a string literal are not stray whitespace in the source,
+# they are part of a value, and "fixing" them changes what the program does.
+# Ruff marks both fixes unsafe for exactly this reason.
+#
+# exporter.py's findings are all inside the f-string that generates the HTML
+# export's JavaScript; the whitespace is in the generated file, not the
+# source.
+"packages/kitty-plugins/keybindings/exporter.py" = ["W291", "W293"]

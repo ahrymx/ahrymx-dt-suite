@@ -1,0 +1,13 @@
+# kitty-plugins is a kitty kitten, not an installable distribution, so this
+# file exists for one reason: the tests import `keybindings.*` with no path
+# setup, which only worked when the current directory happened to be this one
+# AND pytest was invoked as `python3 -m pytest` (the -m form prepends the cwd
+# to sys.path; plain `pytest` does not). That made the suite depend on how it
+# was called, which a root ./check cannot rely on.
+#
+# pythonpath here is relative to the rootdir, which pytest sets to this
+# directory because this file is the nearest one with a [tool.pytest] table.
+# So the suite now passes from anywhere, by either invocation.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

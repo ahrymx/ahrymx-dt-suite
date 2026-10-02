@@ -4,7 +4,6 @@ Unit tests for CLI commands.
 
 import io
 import json
-import sys
 import tempfile
 import unittest
 from pathlib import Path

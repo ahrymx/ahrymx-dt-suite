@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from textual.widget import Widget
+
     from settuings.ui.app import SettuiApp
 
 logger = logging.getLogger(__name__)

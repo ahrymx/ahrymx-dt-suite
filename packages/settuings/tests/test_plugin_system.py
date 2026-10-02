@@ -1,11 +1,10 @@
 """Unit tests for SettUings plugin architecture."""
 
-import pytest
 from textual.widget import Widget
 from textual.widgets import Label
 
 from settuings.core.plugin import PluginBase, PluginInfo, PluginRegistry
-from settuings.ui.navigation import DOMAIN_MAP, SUBCAT_MAP, SUBCAT_TO_DOMAIN, resolve_domain_and_subcat
+from settuings.ui.navigation import SUBCAT_MAP, SUBCAT_TO_DOMAIN, resolve_domain_and_subcat
 
 
 class DummyPlugin(PluginBase):

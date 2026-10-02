@@ -124,7 +124,7 @@ def main(args: list[str] | None = None) -> int:
                 pass
             return app.return_code or 1
         return 0
-    except Exception as e:
+    except Exception:
         tb = traceback.format_exc()
         sys.stderr.write(f"\n⚡ SettUings encountered an unhandled error:\n{tb}\n")
         try:

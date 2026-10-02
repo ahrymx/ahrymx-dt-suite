@@ -3,7 +3,7 @@ Database of Kitty Terminal Actions, categories, parameter descriptions, and docu
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import Dict
 
 
 @dataclass
@@ -614,9 +614,9 @@ def get_action_info(action_line: str) -> ActionDef:
     parts = action_line.strip().split()
     if not parts:
         return ActionDef(name="", category=CATEGORY_CUSTOM, description="Empty action")
-    
+
     base_name = parts[0]
-    
+
     # Check if kitten
     if base_name == "kitten" and len(parts) > 1:
         kitten_name = parts[1]
@@ -636,11 +636,11 @@ def get_action_info(action_line: str) -> ActionDef:
             signature=f"kitten {kitten_name} [args...]",
             example=action_line,
         )
-    
+
     if base_name in ACTION_CATALOG:
         catalog_def = ACTION_CATALOG[base_name]
         return catalog_def
-    
+
     return ActionDef(
         name=base_name,
         category=CATEGORY_CUSTOM,

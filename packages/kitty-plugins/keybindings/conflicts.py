@@ -8,7 +8,7 @@ from enum import Enum
 from typing import Dict, List, Optional, Set
 
 from .actions import ACTION_CATALOG
-from .parser import Binding, normalize_key
+from .parser import Binding
 
 
 class ConflictSeverity(Enum):
@@ -119,7 +119,7 @@ class ConflictDetector:
                                 severity=ConflictSeverity.WARNING,
                                 message=f"Key '{k1}' shadows chord '{k2}'. Kitty will experience delay waiting for chord.",
                                 affected_bindings=affected,
-                                suggestion=f"Consider using a different prefix key or distinct modifier for chord.",
+                                suggestion="Consider using a different prefix key or distinct modifier for chord.",
                             )
                         )
         return conflicts

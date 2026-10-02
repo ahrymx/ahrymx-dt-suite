@@ -244,6 +244,7 @@ def test_sway_appearance_persistence(tmp_path: Path):
 
 def test_sway_config_resolution(tmp_path: Path, monkeypatch):
     from unittest.mock import MagicMock
+
     from settuings.wm.sway.managed import resolve_conf_dir, resolve_sway_config_path
 
     # Case 1: IPC returns loaded_config_file_name
@@ -266,6 +267,7 @@ def test_sway_config_resolution(tmp_path: Path, monkeypatch):
 
 def test_sway_border_runtime_error_handling(tmp_path: Path):
     from unittest.mock import MagicMock
+
     from settuings.wm.sway.config import SwayWorkspaceManager
 
     conf_dir = tmp_path / "settuings"

@@ -5,7 +5,8 @@ Unit tests for Presets Manager.
 import tempfile
 import unittest
 from pathlib import Path
-from keybindings.presets import PresetManager, PRESETS_CATALOG
+
+from keybindings.presets import PresetManager
 
 
 class TestPresetManager(unittest.TestCase):

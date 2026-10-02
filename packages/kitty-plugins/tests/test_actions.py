@@ -3,7 +3,14 @@ Unit tests for Kitty actions catalog and categorization.
 """
 
 import unittest
-from keybindings.actions import ACTION_CATALOG, CATEGORY_CLIPBOARD, CATEGORY_HINTS, CATEGORY_WINDOW, get_action_info
+
+from keybindings.actions import (
+    ACTION_CATALOG,
+    CATEGORY_CLIPBOARD,
+    CATEGORY_HINTS,
+    CATEGORY_WINDOW,
+    get_action_info,
+)
 
 
 class TestActions(unittest.TestCase):

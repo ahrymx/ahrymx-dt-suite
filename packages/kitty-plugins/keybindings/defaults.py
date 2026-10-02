@@ -3,7 +3,7 @@ Complete database of Kitty default keybindings.
 Reflected from official Kitty documentation and standard defaults.
 """
 
-from typing import List, Dict
+from typing import Dict, List
 
 # List of all default key mappings in Kitty terminal emulator
 DEFAULT_KEYBINDINGS: List[Dict[str, str]] = [

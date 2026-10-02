@@ -13,7 +13,6 @@ from .exporter import export_html, export_json, export_markdown, export_text_tab
 from .parser import (
     ConfigParser,
     ConfigWriter,
-    find_kitty_config_file,
     matches_binding,
     normalize_key,
 )
@@ -83,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pres = subparsers.add_parser("presets", help="Manage keybinding preset configurations")
     p_pres_sub = p_pres.add_subparsers(dest="preset_action", help="Preset actions")
     p_pres_sub.add_parser("list", help="List all available presets")
-    
+
     p_pres_apply = p_pres_sub.add_parser("apply", help="Apply a preset to kitty configuration")
     p_pres_apply.add_argument("preset_id", type=str, help="Preset identifier (e.g. tmux, vim_nav, i3_sway, macos, default)")
 

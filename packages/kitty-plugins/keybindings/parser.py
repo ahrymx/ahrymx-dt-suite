@@ -6,13 +6,12 @@ Handles kitty.conf syntax, include directives, chords, key modes, and comments p
 import os
 import re
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
-from .actions import get_action_info, CATEGORY_CUSTOM
+from .actions import CATEGORY_CUSTOM, get_action_info
 from .defaults import DEFAULT_KEYBINDINGS
-
 
 MODIFIER_ORDER = ["ctrl", "alt", "shift", "super", "cmd", "opt"]
 
@@ -71,16 +70,16 @@ def normalize_single_chord(combo: str) -> str:
     combo = combo.strip()
     if not combo:
         return ""
-    
+
     parts = combo.split("+")
     # Clean up empty strings or whitespace
     parts = [p.strip() for p in parts if p.strip()]
     if not parts:
         return combo.lower()
-    
+
     mods = []
     key = []
-    
+
     for i, part in enumerate(parts):
         lowered = part.lower()
 
@@ -99,7 +98,7 @@ def normalize_single_chord(combo: str) -> str:
             continue
 
         canonical_mod = MODIFIER_ALIASES.get(lowered, lowered)
-        
+
         # If it's the last element and not a standard modifier, it's the key
         if i == len(parts) - 1 and canonical_mod not in ["ctrl", "alt", "shift", "super", "cmd"]:
             canonical_k = KEY_ALIASES.get(lowered, lowered)
@@ -109,13 +108,13 @@ def normalize_single_chord(combo: str) -> str:
         else:
             canonical_k = KEY_ALIASES.get(lowered, lowered)
             key.append(canonical_k)
-            
+
     # Sort modifiers according to standard order
     sorted_mods = sorted(
         set(mods),
         key=lambda m: MODIFIER_ORDER.index(m) if m in MODIFIER_ORDER else 99
     )
-    
+
     all_parts = sorted_mods + key
     return "+".join(all_parts)
 
@@ -138,13 +137,13 @@ def find_kitty_config_dir() -> Path:
         p = Path(os.environ["KITTY_CONFIG_DIRECTORY"]).expanduser().resolve()
         if p.exists():
             return p
-            
+
     xdg = os.environ.get("XDG_CONFIG_HOME")
     if xdg:
         p = Path(xdg).expanduser().resolve() / "kitty"
         if p.exists():
             return p
-            
+
     p = Path("~/.config/kitty").expanduser().resolve()
     return p
 
@@ -155,11 +154,11 @@ def find_kitty_config_file() -> Optional[Path]:
     main_conf = config_dir / "kitty.conf"
     if main_conf.exists():
         return main_conf
-        
+
     system_conf = Path("/etc/xdg/kitty/kitty.conf")
     if system_conf.exists():
         return system_conf
-        
+
     return None
 
 
@@ -180,17 +179,17 @@ class ConfigParser:
         """Recursively parses a kitty config file and resolved include directives."""
         if visited is None:
             visited = set()
-            
+
         real_path = str(file_path.resolve())
         if real_path in visited:
             return []
         visited.add(real_path)
-        
+
         if not file_path.exists():
             return []
-            
+
         bindings: List[Binding] = []
-        
+
         try:
             with open(file_path, "r", encoding="utf-8", errors="replace") as f:
                 lines = f.readlines()
@@ -199,11 +198,11 @@ class ConfigParser:
 
         for line_num, line in enumerate(lines, start=1):
             line_str = line.strip()
-            
+
             # Check for comments or empty lines
             if not line_str or line_str.startswith("#"):
                 continue
-                
+
             # Handle includes: 'include filename.conf' or 'glob:include *.conf'
             if line_str.startswith("include "):
                 include_arg = line_str[len("include "):].strip()
@@ -213,7 +212,7 @@ class ConfigParser:
                     inc_path = file_path.parent / inc_path
                 bindings.extend(self.parse_file(inc_path, visited))
                 continue
-                
+
             if line_str.startswith("glob:include "):
                 glob_arg = line_str[len("glob:include "):].strip()
                 base_dir = file_path.parent
@@ -241,10 +240,10 @@ class ConfigParser:
         tokens = line_str.split()
         if len(tokens) < 3:
             return None
-            
+
         idx = 1
         mode = None
-        
+
         # Check options like --mode <mode> or --new-mode <mode>
         while idx < len(tokens) and tokens[idx].startswith("--"):
             opt = tokens[idx]
@@ -253,18 +252,18 @@ class ConfigParser:
                 idx += 2
             else:
                 idx += 1
-                
+
         if idx >= len(tokens) - 1:
             return None
-            
+
         key_raw = tokens[idx]
         action_raw = " ".join(tokens[idx + 1:])
-        
+
         normalized = normalize_key(key_raw)
         action_info = get_action_info(action_raw)
-        
+
         is_disabled = action_raw.strip() == "no_op"
-        
+
         return Binding(
             key=normalized,
             action=action_raw,
@@ -371,11 +370,11 @@ class ConfigWriter:
                 pass
 
         new_map_line = f"map {f'--mode {mode} ' if mode else ''}{norm_key} {action}\n"
-        
+
         # Regex to match existing mapping for this key and mode
         found = False
         new_lines = []
-        
+
         for line in lines:
             stripped = line.strip()
             if stripped.startswith("map "):
@@ -404,7 +403,7 @@ class ConfigWriter:
             # Append to file
             if new_lines and not new_lines[-1].endswith("\n"):
                 new_lines.append("\n")
-            if not any("Keybindings" in l for l in new_lines):
+            if not any("Keybindings" in line for line in new_lines):
                 new_lines.append("\n# === Keybindings Managed by Kitty Keybindings Plugin ===\n")
             if description:
                 new_lines.append(f"# {description}\n")
@@ -412,7 +411,7 @@ class ConfigWriter:
 
         with open(self.target_file, "w", encoding="utf-8") as f:
             f.writelines(new_lines)
-            
+
         return True
 
     def remove_binding(
