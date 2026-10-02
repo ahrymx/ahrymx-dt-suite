@@ -143,6 +143,9 @@ PACKAGE ahrymx.yazi
     d @SCRATCH@/clean/config/yazi
     d @SCRATCH@/clean/config/yazi/plugins
 
+== STATUS ==
+  UNSUPPORTED (no payload yet)
+
 == PREEXISTING ==
   [seeded]
     f @SCRATCH@/seeded/config/yazi/init.lua (content: do not eat me)

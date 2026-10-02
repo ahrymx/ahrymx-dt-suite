@@ -62,6 +62,9 @@ PACKAGE kitty-plugins
     f @SCRATCH@/clean/config/kitty/kitty.conf
     f @SCRATCH@/clean/config/kitty/kitty.conf.bak.@STAMP@
 
+== STATUS ==
+  UNSUPPORTED (no payload yet)
+
 == PREEXISTING ==
   [seeded]
     f @SCRATCH@/seeded/config/kitty/kitty.conf (content: do not eat me)

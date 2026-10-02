@@ -59,6 +59,9 @@ PACKAGE devpods
     f @SCRATCH@/clean/home/.bashrc
     f @SCRATCH@/clean/home/.bashrc.bak.@STAMP@
 
+== STATUS ==
+  UNSUPPORTED (no payload yet)
+
 == PREEXISTING ==
   [seeded]
     f @SCRATCH@/seeded/bin/devpods (content: do not eat me)

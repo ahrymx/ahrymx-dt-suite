@@ -90,6 +90,9 @@ PACKAGE waybar
     d @SCRATCH@/clean/config/waybar/scripts
   [@SCRATCH@/clean/bin]
 
+== STATUS ==
+  UNSUPPORTED (no payload yet)
+
 == PREEXISTING ==
   [seeded]
     f @SCRATCH@/seeded/config/waybar/style.css (content: do not eat me)

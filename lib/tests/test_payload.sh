@@ -165,6 +165,17 @@ is "a block row is not written by lib_payload_install"  "absent" \
 is "a legacy row is never written" "absent" \
     "$(state "legacy|$SRC/tool|$DEST/bin/tool.old")"
 
+# A source that is not in the checkout is a broken checkout, not a reason to
+# install less: in link mode it would otherwise become a dangling symlink.
+missing_source_probe() {
+    PAYLOAD=("file|$SRC/not-in-the-checkout|$DEST/bin/ghost")
+    lib_payload_install
+}
+fails "a missing payload source is fatal" missing_source_probe
+is "and nothing is linked in its place" "1" \
+    "$( [ -e "$DEST/bin/ghost" ] || [ -L "$DEST/bin/ghost" ] && echo 0 || echo 1)"
+full_payload
+
 is "status calls a linked file installed" "installed" \
     "$(state "file|$SRC/tool|$DEST/bin/tool")"
 is "status calls a linked dir installed"  "installed" \

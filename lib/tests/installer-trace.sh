@@ -113,6 +113,10 @@ chmod +x "$STUB_BIN/uv"
 # ---------------------------------------------------------------------------
 SUPPORTS_DRYRUN=1
 SUPPORTS_UNINSTALL=1
+# --status is answered from a package's PAYLOAD, so only a package that has one
+# can be asked. The flag defaults off and each package turns it on in the commit
+# that gives it a payload, which keeps each golden moving exactly once.
+SUPPORTS_STATUS=0
 # An installer whose install side cannot run here (settuings builds a Python
 # venv: slow, needs the network) still has an uninstall side worth pinning,
 # and it is the half that deletes things. Such a package sets this to 0 and
@@ -160,6 +164,7 @@ configure() {
             SEED_FOREIGN="$base/bin/settuings-launch"
             ;;
         wf-record-yad)
+            SUPPORTS_STATUS=1
             OTHER_MODE_ARGS=(--copy)
             INSTALL_ARGS=(--bin-dir "$base/bin" --desktop-dir "$base/applications")
             UNINSTALL_ARGS=(--uninstall --bin-dir "$base/bin" --desktop-dir "$base/applications")
@@ -299,6 +304,17 @@ transcript() {
     [ "$status" -eq 0 ] || printf '    [exit %d]\n' "$status"
 }
 
+# One --status reading, labelled. The exit code is part of what is pinned here:
+# 0 installed, 1 absent, 2 partial, and transcript() prints a non-zero one.
+status_report() {
+    printf '  [%s]\n' "$1"
+    if [ "$SUPPORTS_STATUS" -eq 1 ]; then
+        transcript --status "${INSTALL_ARGS[@]}"
+    else
+        printf '    UNSUPPORTED\n'
+    fi
+}
+
 snapshot_all() {
     local d
     for d in "${TRACE_DIRS[@]}"; do
@@ -401,6 +417,48 @@ if [ "$SUPPORTS_UNINSTALL" -eq 1 ]; then
     snapshot_all
 else
     printf '  UNSUPPORTED\n'
+fi
+
+#============================================================================
+# --status: the removal ownership test, read out instead of acted on.
+#
+# On its own base directory, with its own cycle, so the readings can be read as
+# a sequence rather than interleaved into the sections above -- and so adding
+# this section moves no line of any of them.
+#
+# The last reading is the one worth having. A status that called a file of the
+# user's "installed" would be a worse lie than the drift the payload replaces:
+# they would read --status, run --uninstall, and be told nothing happened.
+#============================================================================
+printf '\n== STATUS ==\n'
+if [ "$SUPPORTS_STATUS" -eq 0 ]; then
+    printf '  UNSUPPORTED (no payload yet)\n'
+else
+    configure "$scratch/status"
+    status_report "before anything is installed"
+
+    run_installer "${INSTALL_ARGS[@]}" > /dev/null 2>&1
+    status_report "after a clean install"
+
+    run_installer "${INSTALL_ARGS[@]}" > /dev/null 2>&1
+    status_report "after installing again"
+
+    if [ "$SUPPORTS_UNINSTALL" -eq 1 ]; then
+        run_installer "${UNINSTALL_ARGS[@]}" > /dev/null 2>&1
+        status_report "after uninstalling"
+    fi
+
+    # A file of the user's sitting at one of our destinations, with nothing else
+    # installed: one row modified, the rest absent, so the verdict is partial.
+    configure "$scratch/status-modified"
+    if [ -n "$SEED_REAL" ]; then
+        mkdir -p "$(dirname -- "$SEED_REAL")"
+        printf 'the user wrote this and means to keep it\n' > "$SEED_REAL"
+        status_report "over a file of the user's at $(printf '%s' "$SEED_REAL" | normalise)"
+    fi
+
+    printf '  [and what it would place]\n'
+    transcript --payload "${INSTALL_ARGS[@]}"
 fi
 
 #============================================================================

@@ -12,6 +12,8 @@
 #   ./install.sh --uninstall      remove files/links created by this script
 #   ./install.sh --bin-dir DIR    install binary into custom directory
 #   ./install.sh --desktop-dir DIR install desktop file into custom directory
+#   ./install.sh --status         report whether each destination is installed
+#   ./install.sh --payload        list what this package would place
 # ==============================================================================
 
 set -euo pipefail
@@ -52,6 +54,8 @@ usage() {
 	  ./install.sh --uninstall      remove files/links created by this script
 	  ./install.sh --bin-dir DIR    install binary into custom directory (default: ~/.local/bin)
 	  ./install.sh --desktop-dir DIR install desktop file into custom directory
+	  ./install.sh --status         report whether each destination is installed
+	  ./install.sh --payload        list what this package would place
 
 	Existing files are backed up to <name>.bak.<timestamp> before replacement.
 	EOF
@@ -73,18 +77,26 @@ while [ $# -gt 0 ]; do
 done
 
 # ==============================================================================
+# What this package owns
+#
+# Stated once. Install, uninstall and --status are all derived from it, which is
+# what stops the two halves drifting apart -- the failure that left a copy
+# install of this very package behind, because the uninstall half had no source
+# to compare the bytes against.
+# ==============================================================================
+PAYLOAD=(
+    "file|$REPO/wf-record-yad|$bin_dir/wf-record-yad"
+    "file|$REPO/wf-record-yad.desktop|$desktop_dir/wf-record-yad.desktop"
+)
+
+lib_payload_modes wf-record-yad
+
+# ==============================================================================
 # Uninstall Mode
 # ==============================================================================
 if [ "$LIB_UNINSTALL" -eq 1 ]; then
     say "Uninstalling wf-record-yad from $bin_dir and $desktop_dir..."
-
-    # Passing the source matters: without it lib_remove_if_ours can only
-    # recognise a symlink into the checkout, so a --copy install -- or the
-    # copy older versions of waybar's installer used to drop here -- would be
-    # reported as "not installed by this repo" and left behind.
-    lib_remove_if_ours "$bin_dir/wf-record-yad"                 "$REPO/wf-record-yad"
-    lib_remove_if_ours "$desktop_dir/wf-record-yad.desktop"     "$REPO/wf-record-yad.desktop"
-
+    lib_payload_remove
     lib_report_removal
     exit 0
 fi
@@ -96,12 +108,10 @@ say "Installing wf-record-yad (mode: $LIB_MODE)..."
 run mkdir -p -- "$bin_dir"
 run mkdir -p -- "$desktop_dir"
 
-install_file "$REPO/wf-record-yad" "$bin_dir/wf-record-yad"
-run chmod +x "$bin_dir/wf-record-yad"
+lib_payload_install
 
-if [ -f "$REPO/wf-record-yad.desktop" ]; then
-    install_file "$REPO/wf-record-yad.desktop" "$desktop_dir/wf-record-yad.desktop"
-fi
+# The payload places the file; only this package needs it to be executable.
+run chmod +x "$bin_dir/wf-record-yad"
 
 # ==============================================================================
 # What the tool expects to find on the system

@@ -630,7 +630,15 @@ lib_payload_install() {
     for ((i = 0; i < $(_lib_payload_count); i++)); do
         _lib_payload_split "${PAYLOAD[i]}"
         case "$_PL_KIND" in
-            file|dir) install_file "$_PL_A" "$_PL_B" ;;
+            file|dir)
+                # A missing source would otherwise become a dangling symlink in
+                # link mode and a silent skip in the installers that used to
+                # guard each file with [ -f ... ]. It is a broken checkout, so
+                # say so once here rather than defending against it per package.
+                [ -e "$_PL_A" ] \
+                    || die "payload source is missing from the checkout: $_PL_A"
+                install_file "$_PL_A" "$_PL_B"
+                ;;
             *)        : ;;
         esac
     done
