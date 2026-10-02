@@ -30,6 +30,12 @@ settuings = ["**/*.tcss", "**/*.css", "**/*.json"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+# The tests do `from settuings...` with no path setup, so without this they
+# pass only under `python3 -m pytest` -- the -m form prepends the cwd to
+# sys.path and plain `pytest` does not. Bare `pytest -q tests` gave 19
+# collection errors. Same one-line fix as packages/kitty-plugins, and the
+# same reason: which suites pass should not depend on how they were invoked.
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
