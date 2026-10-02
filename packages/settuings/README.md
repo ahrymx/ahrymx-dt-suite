@@ -57,6 +57,12 @@ script does — including the distinction above between what the installer gener
 the running program writes, which is why `--status` does not call a missing `crash.log` a
 broken install.
 
+What the *running program* writes is not in that list and is not removed by uninstall: the
+managed Sway fragments under `~/.config/sway/settuings/` and the `include` line it adds to
+your Sway config. Those are your settings, written when you save them, and the directory is
+created by the first save rather than by the installer — `settuings --list-backends` used to
+create it merely by being asked which backends exist.
+
 This package's Waybar plugin also seeds `~/.config/waybar` the first time you save bar
 settings from the TUI. That is the one deliberate overlap between two packages in this repo;
 it is documented in the root README and asserted by

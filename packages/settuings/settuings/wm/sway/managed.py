@@ -41,7 +41,13 @@ class ManagedConf:
     """Owns a single managed conf file with atomic writes."""
 
     def __init__(self, name: str, conf_dir: Path) -> None:
-        conf_dir.mkdir(parents=True, exist_ok=True)
+        # Deliberately does NOT create conf_dir. Constructing one of these is
+        # what listing the backends does, and `settuings --list-backends`
+        # creating a directory in somebody's sway config is a query with a side
+        # effect -- it also made install.sh's launcher check leave a
+        # ~/.config/sway/settuings/ behind that nothing declared and uninstall
+        # never removed. write() creates the directory; read() and exists()
+        # already tolerate its absence.
         self._path = conf_dir / name
 
     @property
@@ -54,6 +60,7 @@ class ManagedConf:
         content = "\n".join(_HEADER + [""] + lines) + "\n"
         tmp = self._path.with_suffix(".tmp")
         try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
             tmp.write_text(content, encoding="utf-8")
             tmp.replace(self._path)
         except OSError as exc:
@@ -166,7 +173,9 @@ class ManagedConfSet:
         self.sway_config_path = sway_config_path or resolve_sway_config_path(ipc)
         self.conf_dir = conf_dir or resolve_conf_dir(self.sway_config_path)
 
-        self.conf_dir.mkdir(parents=True, exist_ok=True)
+        # Not created here either, for the reason in ManagedConf.__init__: the
+        # first save makes the directory, and until then there is nothing of
+        # ours in the user's sway config.
         self.outputs = ManagedConf("settuings-outputs.conf", self.conf_dir)
         self.inputs = ManagedConf("settuings-inputs.conf", self.conf_dir)
         self.appearance = ManagedConf("settuings-appearance.conf", self.conf_dir)

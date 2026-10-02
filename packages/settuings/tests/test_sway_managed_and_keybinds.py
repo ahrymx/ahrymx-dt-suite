@@ -6,6 +6,36 @@ from settuings.wm.sway.keybindings import Keybinding, KeybindingManager
 from settuings.wm.sway.managed import ManagedConf, ManagedConfSet
 
 
+def test_constructing_managed_conf_writes_nothing(tmp_path: Path):
+    """Building these objects must not touch the user's sway config.
+
+    `settuings --list-backends` constructs the Sway backend, which builds a
+    ManagedConfSet; install.sh runs exactly that as its launcher check. Both used
+    to leave an empty ~/.config/sway/settuings/ behind -- a directory no payload
+    declared, so --status never mentioned it and uninstall never removed it. A
+    query may not have a side effect, so the directory is made by the first
+    write instead.
+    """
+    conf_dir = tmp_path / "sway" / "settuings"
+    sway_config = tmp_path / "sway" / "config"
+    sway_config.parent.mkdir(parents=True)
+    sway_config.write_text("set $mod Mod4\n", encoding="utf-8")
+
+    m = ManagedConf("settuings-outputs.conf", conf_dir)
+    assert not conf_dir.exists()
+    assert not m.exists()
+    assert m.read() == []
+
+    mset = ManagedConfSet(conf_dir=conf_dir, sway_config_path=sway_config)
+    assert not conf_dir.exists()
+
+    # ...and the first real write makes it, rather than failing because the
+    # constructor no longer does.
+    mset.outputs.write(["output eDP-1 enable"])
+    assert conf_dir.is_dir()
+    assert mset.outputs.read() == ["output eDP-1 enable"]
+
+
 def test_managed_conf_io(tmp_path: Path):
     conf_dir = tmp_path / "settuings"
     m = ManagedConf("test.conf", conf_dir)

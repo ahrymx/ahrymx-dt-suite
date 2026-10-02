@@ -199,7 +199,7 @@ Packages:
   kitty-plugins check          ok      1s  0 error(s), 0 warning(s)
   kitty-plugins test           ok      0s  42 passed in 0.06s
   settuings check              ok      1s  0 error(s), 0 warning(s)
-  settuings test               ok      64s  123 passed in 63.50s (0:01:03)
+  settuings test               ok      65s  124 passed in 64.05s (0:01:04)
   waybar check                 ok      0s  0 error(s), 0 warning(s)
   waybar test                  ok      1s  6 passed in 0.06s
   wf-record-yad check          ok      0s  0 error(s), 2 warning(s)
