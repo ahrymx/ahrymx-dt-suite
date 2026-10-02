@@ -52,7 +52,27 @@ normalise() {
         -e 's|\.bak\.[0-9]\{8\}-[0-9]\{6\}|.bak.@STAMP@|g' \
         -e 's|[0-9]\{8\}-[0-9]\{6\}|@STAMP@|g' \
         -e '/==> Checking Dependencies:/,/^[[:space:]]*$/c\
-@HOST-DEPENDENCY-CHECK@'
+@HOST-DEPENDENCY-CHECK@' \
+    | awk '
+        # 4. An installers dependency report says which tools this machine
+        #    happens to have: jq is in /usr/bin here and absent from
+        #    debian:trixie-slim, so the number of warning lines is a property
+        #    of the host, not of the installer. A whole run of them collapses
+        #    to one marker, so a report that disappears entirely is still a
+        #    diff while its contents are not.
+        /^[[:space:]]*warning: [^ ]+ is not on \$PATH/ ||
+        /^[[:space:]]*all required dependencies present[[:space:]]*$/ {
+            if (!in_report) {
+                # The whole line, indentation included: a warning goes to
+                # stderr unindented while "all present" is a say() with two
+                # spaces, and that difference is itself host-dependent.
+                print "@HOST-DEPENDENCY-REPORT@"
+                in_report = 1
+            }
+            next
+        }
+        { in_report = 0; print }
+    '
 }
 
 # A stable picture of a directory tree: type, path, and symlink target.

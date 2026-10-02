@@ -9,7 +9,7 @@ PACKAGE kitty-plugins
       would: add a kitty-plugins block to @SCRATCH@/clean/config/kitty/kitty.conf
         | map ctrl+shift+k kitten kittens/keybindings/keybindings.py
     Dependencies:
-    warning: kitty is not on $PATH -- required to run the kitten at all
+    @HOST-DEPENDENCY-REPORT@
     
     Done.
       Press ctrl+shift+k in Kitty to open the Keybindings Manager.
@@ -23,7 +23,7 @@ PACKAGE kitty-plugins
       linking @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
       wrote the kitty-plugins block to @SCRATCH@/clean/config/kitty/kitty.conf
     Dependencies:
-    warning: kitty is not on $PATH -- required to run the kitten at all
+    @HOST-DEPENDENCY-REPORT@
     
     Done.
       Press ctrl+shift+k in Kitty to open the Keybindings Manager.
@@ -39,7 +39,7 @@ PACKAGE kitty-plugins
       linking @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
       kitty-plugins block in @SCRATCH@/clean/config/kitty/kitty.conf is already current
     Dependencies:
-    warning: kitty is not on $PATH -- required to run the kitten at all
+    @HOST-DEPENDENCY-REPORT@
     
     Done.
       Press ctrl+shift+k in Kitty to open the Keybindings Manager.
@@ -73,7 +73,7 @@ PACKAGE kitty-plugins
       backing up existing @SCRATCH@/seeded/config/kitty/kitty.conf to @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
       wrote the kitty-plugins block to @SCRATCH@/seeded/config/kitty/kitty.conf
     Dependencies:
-    warning: kitty is not on $PATH -- required to run the kitten at all
+    @HOST-DEPENDENCY-REPORT@
     
     Done.
       Press ctrl+shift+k in Kitty to open the Keybindings Manager.

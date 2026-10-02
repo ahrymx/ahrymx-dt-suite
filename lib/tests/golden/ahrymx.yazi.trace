@@ -34,8 +34,7 @@ PACKAGE ahrymx.yazi
       ahrymx-smart-tab.yazi
       would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-wl-clipboard.yazi
       ahrymx-wl-clipboard.yazi
-    warning: yazi is not on $PATH
-    warning: wl-copy is not on $PATH -- ahrymx-wl-clipboard needs wl-clipboard
+    @HOST-DEPENDENCY-REPORT@
     
     Done. 11 plugin(s), 3 config file(s).
     Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
@@ -61,8 +60,7 @@ PACKAGE ahrymx.yazi
       ahrymx-projects.yazi
       ahrymx-smart-tab.yazi
       ahrymx-wl-clipboard.yazi
-    warning: yazi is not on $PATH
-    warning: wl-copy is not on $PATH -- ahrymx-wl-clipboard needs wl-clipboard
+    @HOST-DEPENDENCY-REPORT@
     
     Done. 11 plugin(s), 3 config file(s).
     Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
@@ -102,8 +100,7 @@ PACKAGE ahrymx.yazi
       ahrymx-projects.yazi
       ahrymx-smart-tab.yazi
       ahrymx-wl-clipboard.yazi
-    warning: yazi is not on $PATH
-    warning: wl-copy is not on $PATH -- ahrymx-wl-clipboard needs wl-clipboard
+    @HOST-DEPENDENCY-REPORT@
     
     Done. 11 plugin(s), 3 config file(s).
     Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
@@ -170,8 +167,7 @@ PACKAGE ahrymx.yazi
       ahrymx-projects.yazi
       ahrymx-smart-tab.yazi
       ahrymx-wl-clipboard.yazi
-    warning: yazi is not on $PATH
-    warning: wl-copy is not on $PATH -- ahrymx-wl-clipboard needs wl-clipboard
+    @HOST-DEPENDENCY-REPORT@
     
     Done. 11 plugin(s), 3 config file(s).
     Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
