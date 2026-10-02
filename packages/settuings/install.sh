@@ -289,6 +289,18 @@ generated_is_ours() {
     grep -qF -- "$marker" "$path" 2>/dev/null
 }
 
+# The crash log is the one thing under APP_DIR that this installer did not
+# create: settuings/cli.py's crash handler writes it. So it needs no marker
+# test -- nothing else writes a file by that name there -- but it does need to
+# be looked for in two places; see the call site.
+remove_crash_log() {
+    local path="$1"
+    [ -f "$path" ] || return 0
+    run rm -f -- "$path"
+    log_success "Removed crash log: $path"
+    lib_removed
+}
+
 remove_generated() {
     local path="$1" marker="$2" what="$3"
     if [ ! -e "$path" ] && [ ! -L "$path" ]; then
@@ -343,10 +355,17 @@ if [ "${DO_UNINSTALL}" = "true" ]; then
         remove_generated "${APP_DIR}/uninstall.sh" "$HELPER_MARKER" "uninstall helper"
 
         # Written by the app itself, via settuings/cli.py's crash handler.
-        if [ -f "${APP_DIR}/crash.log" ]; then
-            run rm -f -- "${APP_DIR}/crash.log"
-            log_success "Removed crash log: ${APP_DIR}/crash.log"
-            lib_removed
+        # That handler deliberately uses $XDG_DATA_HOME/settuings and NOT
+        # --app-dir, and its docstring says why: --app-dir can be
+        # /opt/settuings for a system-wide install, which the user running the
+        # app cannot write to. So the two are the same path for a default
+        # install and different for every other one, and both have to be
+        # looked at -- checking only APP_DIR leaves the real crash log behind
+        # the moment someone passes --app-dir.
+        remove_crash_log "${APP_DIR}/crash.log"
+        XDG_CRASH_LOG="${XDG_DATA_HOME:-$HOME/.local/share}/settuings/crash.log"
+        if [ "$XDG_CRASH_LOG" != "${APP_DIR}/crash.log" ]; then
+            remove_crash_log "$XDG_CRASH_LOG"
         fi
 
         if [ "$LIB_DRY" -eq 1 ]; then
@@ -578,6 +597,12 @@ elif [ -e "${APP_DIR}/venv" ]; then
 fi
 
 [ -f "${APP_DIR}/crash.log" ] && rm -f -- "${APP_DIR}/crash.log"
+# Same two paths as the installer's uninstall block, for the same reason.
+XDG_CRASH_LOG="\${XDG_DATA_HOME:-\$HOME/.local/share}/settuings/crash.log"
+if [ "\$XDG_CRASH_LOG" != "${APP_DIR}/crash.log" ] && [ -f "\$XDG_CRASH_LOG" ]; then
+    rm -f -- "\$XDG_CRASH_LOG"
+    echo "  removed crash log: \$XDG_CRASH_LOG"
+fi
 
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true

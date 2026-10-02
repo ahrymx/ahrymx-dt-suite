@@ -114,3 +114,45 @@ PACKAGE settuings
       f @SCRATCH@/foreign/data/settuings/notes/keep.txt
     [@SCRATCH@/foreign/applications]
         (nothing)
+
+== UNINSTALL-SPLIT-CRASH-LOG ==
+  [seeded, with a crash log in each of the two locations]
+    [@SCRATCH@/split/bin]
+      f @SCRATCH@/split/bin/settuings
+    [@SCRATCH@/split/data]
+      d @SCRATCH@/split/data/settuings
+      d @SCRATCH@/split/data/settuings/venv
+      d @SCRATCH@/split/data/settuings/venv/bin
+      f @SCRATCH@/split/data/settuings/crash.log
+      f @SCRATCH@/split/data/settuings/uninstall.sh
+      f @SCRATCH@/split/data/settuings/venv/bin/python
+      f @SCRATCH@/split/data/settuings/venv/bin/settuings
+      f @SCRATCH@/split/data/settuings/venv/pyvenv.cfg
+    [@SCRATCH@/split/applications]
+      f @SCRATCH@/split/applications/settuings.desktop
+    [@SCRATCH@/split/xdg]
+      d @SCRATCH@/split/xdg/settuings
+      f @SCRATCH@/split/xdg/settuings/crash.log
+  [uninstall transcript]
+    
+      ⚡ SettUings Installer
+      Modular System Settings Control Center
+    
+    Uninstall SettUings
+    
+    
+    ✓  Removed launcher: @SCRATCH@/split/bin/settuings
+    ✓  Removed desktop entry: @SCRATCH@/split/applications/settuings.desktop
+    ✓  Removed virtual environment: @SCRATCH@/split/data/settuings/venv
+    ✓  Removed uninstall helper: @SCRATCH@/split/data/settuings/uninstall.sh
+    ✓  Removed crash log: @SCRATCH@/split/data/settuings/crash.log
+    ✓  Removed crash log: @SCRATCH@/split/xdg/settuings/crash.log
+    ✓  Removed application directory: @SCRATCH@/split/data/settuings
+    
+    Uninstall finished: 6 removed, 0 kept.
+  [filesystem -- both crash logs must be gone]
+    [@SCRATCH@/split/bin]
+    [@SCRATCH@/split/data]
+    [@SCRATCH@/split/applications]
+    [@SCRATCH@/split/xdg]
+      d @SCRATCH@/split/xdg/settuings

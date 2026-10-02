@@ -329,6 +329,34 @@ if [ "$SUPPORTS_INSTALL" -eq 0 ]; then
     transcript "${UNINSTALL_ARGS[@]}"
     printf '  [filesystem -- must be unchanged from seeded]\n'
     snapshot_all | sed 's/^/  /'
+
+    # The crash log is the one thing under the app dir that the installer did
+    # not create: settuings/cli.py's crash handler writes it, and it
+    # deliberately writes under $XDG_DATA_HOME/settuings rather than
+    # --app-dir, because --app-dir can be /opt/settuings for a system-wide
+    # install, which the user running the app cannot write to.
+    #
+    # For a default install those two are the same directory, and that is all
+    # the section above can trace, because the harness points --app-dir at
+    # $XDG_DATA_HOME/settuings. So XDG_DATA_HOME is moved here to split them,
+    # which is the configuration where looking only in --app-dir left the
+    # real crash log behind after a successful-looking uninstall.
+    printf '\n== UNINSTALL-SPLIT-CRASH-LOG ==\n'
+    configure "$scratch/split"
+    XDG_DATA="$scratch/split/xdg"
+    TRACE_DIRS+=("$XDG_DATA")
+    seed_installed "$scratch/split"
+    mkdir -p "$XDG_DATA/settuings"
+    printf 'written by the app, under XDG_DATA_HOME\n' \
+        > "$XDG_DATA/settuings/crash.log"
+    printf 'written by the app, under the app dir\n' \
+        > "$scratch/split/data/settuings/crash.log"
+    printf '  [seeded, with a crash log in each of the two locations]\n'
+    snapshot_all | sed 's/^/  /'
+    printf '  [uninstall transcript]\n'
+    transcript "${UNINSTALL_ARGS[@]}"
+    printf '  [filesystem -- both crash logs must be gone]\n'
+    snapshot_all | sed 's/^/  /'
     exit 0
 fi
 
