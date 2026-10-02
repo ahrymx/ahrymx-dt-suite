@@ -427,6 +427,16 @@ lib_block_remove() {
     fi
     mv -- "$tmp" "$file"
     say "  removed the $name block from $file"
+
+    # Counted like every other removal. Rewriting a file the user also owns is
+    # the most invasive thing in this library, so a report line that said
+    # "1 removed" while a block had also come out was the one place the tally
+    # did not account for everything it had done.
+    #
+    # A file with no block of ours is neither removed nor kept: there was
+    # nothing of ours there, and calling it "kept" would imply we found
+    # something and declined to touch it.
+    lib_removed
 }
 
 #==============================================================================

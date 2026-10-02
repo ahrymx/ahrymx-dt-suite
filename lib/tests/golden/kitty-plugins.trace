@@ -55,7 +55,7 @@ PACKAGE kitty-plugins
       backing up existing @SCRATCH@/clean/config/kitty/kitty.conf to @SCRATCH@/clean/config/kitty/kitty.conf.bak.@STAMP@
       removed the kitty-plugins block from @SCRATCH@/clean/config/kitty/kitty.conf
       removed @SCRATCH@/clean/config/kitty/kittens/keybindings
-    Uninstall finished: 1 removed, 0 kept.
+    Uninstall finished: 2 removed, 0 kept.
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/kitty
     d @SCRATCH@/clean/config/kitty/kittens
@@ -128,7 +128,7 @@ PACKAGE kitty-plugins
       backing up existing @SCRATCH@/seeded/config/kitty/kitty.conf to @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
       removed the kitty-plugins block from @SCRATCH@/seeded/config/kitty/kitty.conf
       removed @SCRATCH@/seeded/config/kitty/kittens/keybindings
-    Uninstall finished: 1 removed, 0 kept.
+    Uninstall finished: 2 removed, 0 kept.
   [filesystem]
     [@SCRATCH@/seeded/config]
       d @SCRATCH@/seeded/config/kitty
@@ -231,7 +231,7 @@ PACKAGE kitty-plugins
       backing up existing @SCRATCH@/othermode/config/kitty/kitty.conf to @SCRATCH@/othermode/config/kitty/kitty.conf.bak.@STAMP@
       removed the kitty-plugins block from @SCRATCH@/othermode/config/kitty/kitty.conf
       removed @SCRATCH@/othermode/config/kitty/kittens/keybindings
-    Uninstall finished: 1 removed, 0 kept.
+    Uninstall finished: 2 removed, 0 kept.
   [filesystem -- nothing of ours should be left]
     [@SCRATCH@/othermode/config]
       d @SCRATCH@/othermode/config/kitty

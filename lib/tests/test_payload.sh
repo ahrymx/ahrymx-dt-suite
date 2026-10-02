@@ -308,6 +308,7 @@ LIB_REMOVED=0
 LIB_KEPT=0
 lib_payload_remove > "$SCRATCH/remove.log" 2>&1
 is "a fully installed payload is fully removed" "0" "$LIB_KEPT"
+is "and every row is accounted for, the block included" "8" "$LIB_REMOVED"
 for path in bin/tool applications/tool.desktop config/tree bin/tool-launcher \
             app/venv app/crash.log bin/tool.old; do
     if [ -e "$DEST/$path" ] || [ -L "$DEST/$path" ]; then
@@ -506,11 +507,19 @@ lib_block_install testpkg "$DEST/rc" 'export PATH="$HOME/bin:$PATH"' > /dev/null
 rt "block, installed"   installed "block|testpkg|$DEST/rc"
 is "removing a block leaves the file" "0" "$( [ -f "$DEST/rc" ] && echo 0 || echo 1)"
 
+is "removing a block is counted"      "1" "$LIB_REMOVED"
+is "and is not counted as kept"       "0" "$LIB_KEPT"
+
 reset_dest
 printf 'the user rc, with no block of ours\n' > "$DEST/rc"
 rt "block, not in the file" absent "block|testpkg|$DEST/rc"
 is "and the file is still the user's" "the user rc, with no block of ours" \
     "$(cat -- "$DEST/rc")"
+
+# Nothing of ours was there, so it is neither removed nor kept: calling it
+# "kept" would imply we found something and declined to touch it.
+is "an rc with no block of ours is not counted either way" "0 0" \
+    "$LIB_REMOVED $LIB_KEPT"
 
 reset_dest
 rt "block, no file at all" absent "block|testpkg|$DEST/rc"

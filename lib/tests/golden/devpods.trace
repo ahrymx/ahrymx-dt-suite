@@ -53,7 +53,7 @@ PACKAGE devpods
       backing up existing @SCRATCH@/clean/home/.bashrc to @SCRATCH@/clean/home/.bashrc.bak.@STAMP@
       removed the devpods block from @SCRATCH@/clean/home/.bashrc
       removed @SCRATCH@/clean/bin/devpods
-    Uninstall finished: 1 removed, 0 kept.
+    Uninstall finished: 2 removed, 0 kept.
   [@SCRATCH@/clean/bin]
   [@SCRATCH@/clean/home]
     f @SCRATCH@/clean/home/.bashrc
@@ -119,7 +119,7 @@ PACKAGE devpods
       backing up existing @SCRATCH@/seeded/home/.bashrc to @SCRATCH@/seeded/home/.bashrc.bak.@STAMP@
       removed the devpods block from @SCRATCH@/seeded/home/.bashrc
       removed @SCRATCH@/seeded/bin/devpods
-    Uninstall finished: 1 removed, 0 kept.
+    Uninstall finished: 2 removed, 0 kept.
   [filesystem]
     [@SCRATCH@/seeded/bin]
       f @SCRATCH@/seeded/bin/devpods.bak.@STAMP@
@@ -161,7 +161,7 @@ PACKAGE devpods
       backing up existing @SCRATCH@/othermode/home/.bashrc to @SCRATCH@/othermode/home/.bashrc.bak.@STAMP@
       removed the devpods block from @SCRATCH@/othermode/home/.bashrc
       removed @SCRATCH@/othermode/bin/devpods
-    Uninstall finished: 1 removed, 0 kept.
+    Uninstall finished: 2 removed, 0 kept.
   [filesystem -- nothing of ours should be left]
     [@SCRATCH@/othermode/bin]
     [@SCRATCH@/othermode/home]
