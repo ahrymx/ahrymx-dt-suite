@@ -6,4 +6,5 @@ deps: wf-recorder yad
 deps-optional: slurp jq pulseaudio-utils wl-clipboard libnotify-bin
 install: install.sh
 uninstall-args: --uninstall
+check: check.sh
 test: bash tests/test_wf_record.sh

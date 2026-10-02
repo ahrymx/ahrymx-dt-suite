@@ -57,13 +57,15 @@ is() {  # is LABEL EXPECTED ACTUAL
     if [ "$2" = "$3" ]; then ok; else no "$1" "$2" "$3"; fi
 }
 
+# Herestrings, not pipes: grep -q leaving early can SIGPIPE its producer, and
+# under pipefail that failure reads as "no match". See the note in lib/check.sh.
 has() {  # has LABEL NEEDLE
-    if printf '%s\n' "$OUT" | grep -qF -- "$2"; then ok
+    if grep -qF -- "$2" <<< "$OUT"; then ok
     else no "$1" "contains: $2" "$OUT"; fi
 }
 
 hasnt() {  # hasnt LABEL NEEDLE
-    if printf '%s\n' "$OUT" | grep -qF -- "$2"; then
+    if grep -qF -- "$2" <<< "$OUT"; then
         no "$1" "no mention of: $2" "$OUT"
     else ok; fi
 }

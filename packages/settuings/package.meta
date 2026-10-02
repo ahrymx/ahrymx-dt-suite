@@ -7,4 +7,5 @@ deps-optional: pulseaudio-utils wireplumber bluez network-manager libglib2.0-bin
 install: install.sh
 install-args: -y
 uninstall-args: --uninstall -y
+check: check.sh
 test: python3 -m pytest -q tests

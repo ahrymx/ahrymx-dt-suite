@@ -232,6 +232,7 @@ if [ "$WANT_LIB" -eq 1 ]; then
     step "conformance/isolation" "$HERE" bash lib/tests/test_no_cross_package.sh
     step "conformance/conflicts" "$HERE" bash lib/tests/test_payload_conflicts.sh
     step "conformance/waybar assets" "$HERE" bash lib/tests/test_waybar_asset_paths.sh
+    step "conformance/check.sh" "$HERE" bash lib/tests/test_check_contract.sh
     step "installer traces" "$HERE" bash lib/tests/test_installers.sh
 fi
 

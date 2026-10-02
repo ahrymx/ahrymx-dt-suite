@@ -5,4 +5,5 @@ optional: no
 deps: podman fzf
 install: install.sh
 uninstall-args: --uninstall
+check: check.sh
 test: bash tests/test_devpods.sh

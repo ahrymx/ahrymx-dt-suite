@@ -105,7 +105,10 @@ is "there are packages to test" 1 "$([ "${#PACKAGES[@]}" -gt 0 ] && echo 1 || ec
 # Said once, so "accepted" and "refused" are not two spellings of the same
 # thing further down. An installer refusing a flag must SAY so; one that exits
 # non-zero in silence is as bad as one that ignores it.
-says() { printf '%s\n%s\n' "$OUT" "$ERR" | grep -qF -- "$1"; }
+# A herestring, not a pipe: grep -q leaving early can SIGPIPE its producer, and
+# under pipefail that failure reads as "no match". See the note in lib/check.sh.
+says() { grep -qF -- "$1" <<< "$OUT
+$ERR"; }
 
 #============================================================================
 # --payload: the shape every other test reads
@@ -246,7 +249,7 @@ for pkg in "${PACKAGES[@]}"; do
     else
         ok
     fi
-    if printf '%s\n' "$ERR" | grep -qF -- "--definitely-not-a-real-flag"; then ok
+    if grep -qF -- "--definitely-not-a-real-flag" <<< "$ERR"; then ok
     else no "$pkg: names the offending option on stderr" \
             "--definitely-not-a-real-flag in stderr" "$ERR"; fi
 done

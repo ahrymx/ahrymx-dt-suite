@@ -4,41 +4,46 @@
 # Verifies JSONC syntax, CSS formatting, and script executable permissions
 # ==============================================================================
 
+# Deliberately not `set -e`: every check runs and the summary is the verdict.
+# Reporting, --quiet and the summary line come from lib/check.sh.
+#
+# Proved to bite -- each of these was planted, the script went red, and the
+# file was put back:
+#   - style.css left with an unclosed block
+#
 set -uo pipefail
 
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd -- "$REPO" || exit 1
 
-errors=0
-warnings=0
-quiet=0
+# Walk up for the shared library rather than assuming a depth, so this keeps
+# working if the package moves. Runs standalone; ./check is not required.
+REPO_ROOT="$REPO"
+while [ "$REPO_ROOT" != / ] && [ ! -f "$REPO_ROOT/lib/check.sh" ]; do
+    REPO_ROOT="$(dirname -- "$REPO_ROOT")"
+done
+if [ ! -f "$REPO_ROOT/lib/check.sh" ]; then
+    printf 'error: cannot find lib/check.sh above %s\n' "$REPO" >&2
+    exit 1
+fi
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/check.sh
+. "$REPO_ROOT/lib/check.sh"
 
-[ "${1-}" = "--quiet" ] && quiet=1
-
-say()   { [ "$quiet" -eq 1 ] || printf '%s\n' "$*"; }
-head_() { [ "$quiet" -eq 1 ] || printf '\n%s\n' "$*"; }
-ok()    { [ "$quiet" -eq 1 ] || printf '  ok    %s\n' "$*"; }
-warn()  { printf '  warn  %s\n' "$*"; warnings=$((warnings + 1)); }
-bad()   { printf '  FAIL  %s\n' "$*"; errors=$((errors + 1)); }
+chk_parse_args "$@"
 
 # ------------------------------------------------------------------------------
 head_ "File Integrity"
 # ------------------------------------------------------------------------------
-for f in "config.jsonc" "style.css" "install.sh" "README.md" "scripts/settuings-launch.sh" "scripts/cpu-sensors.py"; do
-    if [ -f "$f" ]; then
-        ok "$f exists"
-    else
-        bad "Missing required file: $f"
-    fi
+for f in config.jsonc style.css install.sh README.md \
+          scripts/settuings-launch.sh scripts/cpu-sensors.py; do
+    chk_file "$f"
 done
 
-# Check script permissions
-for s in "install.sh" "scripts/settuings-launch.sh" "scripts/cpu-sensors.py"; do
-    if [ -x "$s" ]; then
-        ok "$s is executable"
-    else
-        bad "$s is not executable"
-    fi
+# The bar calls these by path, so a lost +x is a module that silently shows
+# nothing rather than an error anyone sees.
+for f in install.sh scripts/settuings-launch.sh scripts/cpu-sensors.py; do
+    chk_exec "$f"
 done
 
 # ------------------------------------------------------------------------------
@@ -46,7 +51,9 @@ head_ "JSONC Syntax Verification"
 # ------------------------------------------------------------------------------
 # The heredoc sits between the `if` and its `then`, which is legal and is
 # what lets the exit status be tested directly instead of through $?.
-if ! python3 - << 'EOF'
+if ! command -v python3 >/dev/null 2>&1; then
+    skip "config.jsonc not parsed (no python3)"
+elif ! jsonc_err="$(python3 - << 'EOF'
 import sys, re, json
 
 filepath = "config.jsonc"
@@ -110,13 +117,14 @@ try:
             print(f"FAIL: Module '{required_mod}' not defined in config.jsonc")
             sys.exit(1)
 
-    print("  ok    config.jsonc is valid JSONC and contains required modules")
 except Exception as exc:
-    print(f"  FAIL  JSONC parsing failed: {exc}")
+    print(f"JSONC parsing failed: {exc}")
     sys.exit(1)
 EOF
-then
-    errors=$((errors + 1))
+)"; then
+    bad "config.jsonc: $(printf '%s' "$jsonc_err" | tail -1)"
+else
+    ok "config.jsonc is valid JSONC and contains required modules"
 fi
 
 # ------------------------------------------------------------------------------
@@ -135,7 +143,5 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-head_ "Summary"
-# ------------------------------------------------------------------------------
-say "Validation complete: $errors error(s), $warnings warning(s)."
-[ $errors -eq 0 ]
+
+chk_summary

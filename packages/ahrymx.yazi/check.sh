@@ -11,26 +11,38 @@
 # Exits non-zero if anything failed. Warnings don't fail the run.
 
 # Deliberately not `set -e`: every check runs, and the exit status is the
-# summary rather than whichever check tripped first.
+# summary rather than whichever check tripped first. The reporting, the --quiet
+# handling and the summary line come from lib/check.sh, which all six packages
+# share.
+#
+# Proved to bite -- each of these was planted, the script went red, and the
+# file was put back:
+#   - a require() for a plugin that is not shipped
+#   - one key bound twice in keymap.toml
+#
 set -uo pipefail
 
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 cd -- "$REPO" || exit 1
 
+# Walk up for the shared library rather than assuming a depth, so this keeps
+# working if the package moves. Runs standalone; ./check is not required.
+REPO_ROOT="$REPO"
+while [ "$REPO_ROOT" != / ] && [ ! -f "$REPO_ROOT/lib/check.sh" ]; do
+    REPO_ROOT="$(dirname -- "$REPO_ROOT")"
+done
+if [ ! -f "$REPO_ROOT/lib/check.sh" ]; then
+    printf 'error: cannot find lib/check.sh above %s\n' "$REPO" >&2
+    exit 1
+fi
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/check.sh
+. "$REPO_ROOT/lib/check.sh"
+
+chk_parse_args "$@"
+
 # Plugins that ship with Yazi, so a reference to them resolves to nothing here.
 BUNDLED="zoxide fzf extract mime noop session"
-
-errors=0
-warnings=0
-quiet=0
-
-[ "${1-}" = "--quiet" ] && quiet=1
-
-say()  { [ "$quiet" -eq 1 ] || printf '%s\n' "$*"; }
-head_() { [ "$quiet" -eq 1 ] || printf '\n%s\n' "$*"; }
-ok()   { [ "$quiet" -eq 1 ] || printf '  ok    %s\n' "$*"; }
-warn() { printf '  warn  %s\n' "$*"; warnings=$((warnings + 1)); }
-bad()  { printf '  FAIL  %s\n' "$*"; errors=$((errors + 1)); }
 
 plugin_dirs() {
 	find yazi-plugins -maxdepth 1 -mindepth 1 -type d -name '*.yazi' | sort
@@ -110,7 +122,7 @@ for name in $required; do
 
 	# `require("x"):setup{}` on a plugin that returns only `entry` is a load-time
 	# error, and it's an easy mistake: two of these plugins have no setup.
-	if uncomment_lua init.lua | grep -q "require(\"$name\"):setup"; then
+	if grep -q "require(\"$name\"):setup" < <(uncomment_lua init.lua); then
 		if grep -q 'setup' "yazi-plugins/$name.yazi/main.lua"; then
 			ok "require(\"$name\"):setup"
 		else
@@ -125,7 +137,7 @@ done
 while IFS= read -r dir; do
 	name=$(basename -- "$dir" .yazi)
 	if grep -q 'setup = function(state, opts)\|function setup(state, opts)\|function setup(_, opts)' "$dir/main.lua" 2>/dev/null; then
-		printf '%s\n' "$required" | grep -qx "$name" || warn "$name takes setup options but init.lua never requires it"
+		grep -qx "$name" <<< "$required" || warn "$name takes setup options but init.lua never requires it"
 	fi
 done < <(plugin_dirs)
 
@@ -147,18 +159,9 @@ fi
 head_ "TOML"
 #==============================================================================
 
-if command -v python3 >/dev/null 2>&1; then
-	for f in keymap.toml yazi.toml; do
-		[ -f "$f" ] || continue
-		if err=$(python3 -c 'import sys,tomllib; tomllib.load(open(sys.argv[1],"rb"))' "$f" 2>&1); then
-			ok "$f parses"
-		else
-			bad "$f: $(printf '%s' "$err" | tail -1)"
-		fi
-	done
-else
-	say "  skip  no python3, TOML not parsed"
-fi
+for f in keymap.toml yazi.toml; do
+	chk_toml "$f"
+done
 
 #==============================================================================
 head_ "Lua"
@@ -225,5 +228,4 @@ fi
 
 #==============================================================================
 
-printf '\n%d error(s), %d warning(s)\n' "$errors" "$warnings"
-[ "$errors" -eq 0 ]
+chk_summary
