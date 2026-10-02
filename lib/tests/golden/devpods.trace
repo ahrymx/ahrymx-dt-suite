@@ -1,15 +1,32 @@
 PACKAGE devpods
 
 == DRYRUN ==
-  UNSUPPORTED
+    Installing devpods...
+    (dry run — nothing will be written)
+      would: chmod +x @REPO@/packages/devpods/devpods
+      would: mkdir -p -- @SCRATCH@/clean/bin
+      copying @REPO@/packages/devpods/devpods -> @SCRATCH@/clean/bin/devpods
+      would: cp -R -- @REPO@/packages/devpods/devpods @SCRATCH@/clean/bin/devpods
+      would: chmod 0755 @SCRATCH@/clean/bin/devpods
+      would: add a devpods block to @SCRATCH@/clean/home/.bashrc
+        | export PATH="@SCRATCH@/clean/bin:$PATH"
+      to activate in this terminal: source @SCRATCH@/clean/home/.bashrc
+    Dependencies:
+    warning: podman is not on $PATH -- required; see https://podman.io/docs/installation
+    devpods installation complete!
+    Try running: devpods --help
+  [filesystem after dry-run]
+    [@SCRATCH@/clean/bin]
+        (nothing)
+    [@SCRATCH@/clean/home]
 
 == INSTALL ==
-    ==> Installing devpods...
-    ✓ Installed binary to @SCRATCH@/clean/bin/devpods
-    ✓ Added @SCRATCH@/clean/bin to $PATH in @SCRATCH@/clean/home/.bashrc
-      To activate immediately in this terminal, run: source @SCRATCH@/clean/home/.bashrc
-    
-    @HOST-DEPENDENCY-CHECK@
+    Installing devpods...
+      copying @REPO@/packages/devpods/devpods -> @SCRATCH@/clean/bin/devpods
+      wrote the devpods block to @SCRATCH@/clean/home/.bashrc
+      to activate in this terminal: source @SCRATCH@/clean/home/.bashrc
+    Dependencies:
+    warning: podman is not on $PATH -- required; see https://podman.io/docs/installation
     devpods installation complete!
     Try running: devpods --help
   [@SCRATCH@/clean/bin]
@@ -18,11 +35,12 @@ PACKAGE devpods
     f @SCRATCH@/clean/home/.bashrc
 
 == REINSTALL ==
-    ==> Installing devpods...
-    ✓ Installed binary to @SCRATCH@/clean/bin/devpods
-    ! @SCRATCH@/clean/bin is already configured in @SCRATCH@/clean/home/.bashrc (open a new terminal or run: source @SCRATCH@/clean/home/.bashrc)
-    
-    @HOST-DEPENDENCY-CHECK@
+    Installing devpods...
+      copying @REPO@/packages/devpods/devpods -> @SCRATCH@/clean/bin/devpods
+      devpods block in @SCRATCH@/clean/home/.bashrc is already current
+      to activate in this terminal: source @SCRATCH@/clean/home/.bashrc
+    Dependencies:
+    warning: podman is not on $PATH -- required; see https://podman.io/docs/installation
     devpods installation complete!
     Try running: devpods --help
   [@SCRATCH@/clean/bin]
@@ -31,10 +49,60 @@ PACKAGE devpods
     f @SCRATCH@/clean/home/.bashrc
 
 == UNINSTALL ==
-    ✓ Successfully removed @SCRATCH@/clean/bin/devpods
+    Uninstalling devpods from @SCRATCH@/clean/bin...
+      removed @SCRATCH@/clean/bin/devpods
+      backing up existing @SCRATCH@/clean/home/.bashrc to @SCRATCH@/clean/home/.bashrc.bak.@STAMP@
+      removed the devpods block from @SCRATCH@/clean/home/.bashrc
+    Uninstall finished: 1 removed, 0 kept.
   [@SCRATCH@/clean/bin]
   [@SCRATCH@/clean/home]
     f @SCRATCH@/clean/home/.bashrc
+    f @SCRATCH@/clean/home/.bashrc.bak.@STAMP@
 
 == PREEXISTING ==
-  UNSUPPORTED (no backup contract yet)
+  [seeded]
+    f @SCRATCH@/seeded/bin/devpods (content: do not eat me)
+  [install transcript]
+    Installing devpods...
+      backing up existing @SCRATCH@/seeded/bin/devpods to @SCRATCH@/seeded/bin/devpods.bak.@STAMP@
+      copying @REPO@/packages/devpods/devpods -> @SCRATCH@/seeded/bin/devpods
+      wrote the devpods block to @SCRATCH@/seeded/home/.bashrc
+      to activate in this terminal: source @SCRATCH@/seeded/home/.bashrc
+    Dependencies:
+    warning: podman is not on $PATH -- required; see https://podman.io/docs/installation
+    devpods installation complete!
+    Try running: devpods --help
+  [filesystem]
+    [@SCRATCH@/seeded/bin]
+      f @SCRATCH@/seeded/bin/devpods
+      f @SCRATCH@/seeded/bin/devpods.bak.@STAMP@
+    [@SCRATCH@/seeded/home]
+      f @SCRATCH@/seeded/home/.bashrc
+  [backed-up contents]
+    @SCRATCH@/seeded/bin/devpods.bak.@STAMP@: do not eat me
+  [uninstall transcript]
+    Uninstalling devpods from @SCRATCH@/seeded/bin...
+      removed @SCRATCH@/seeded/bin/devpods
+      backing up existing @SCRATCH@/seeded/home/.bashrc to @SCRATCH@/seeded/home/.bashrc.bak.@STAMP@
+      removed the devpods block from @SCRATCH@/seeded/home/.bashrc
+    Uninstall finished: 1 removed, 0 kept.
+  [filesystem]
+    [@SCRATCH@/seeded/bin]
+      f @SCRATCH@/seeded/bin/devpods.bak.@STAMP@
+    [@SCRATCH@/seeded/home]
+      f @SCRATCH@/seeded/home/.bashrc
+      f @SCRATCH@/seeded/home/.bashrc.bak.@STAMP@
+  [foreign file still intact]
+    yes
+
+== UNINSTALL-FOREIGN ==
+  [seeded]
+    f @SCRATCH@/foreign/bin/devpods
+  [uninstall transcript]
+    Uninstalling devpods from @SCRATCH@/foreign/bin...
+      kept @SCRATCH@/foreign/bin/devpods (not installed by this repo, or locally modified)
+    Uninstall finished: 0 removed, 1 kept.
+  [filesystem -- must be unchanged from seeded]
+    [@SCRATCH@/foreign/bin]
+      f @SCRATCH@/foreign/bin/devpods
+    [@SCRATCH@/foreign/home]

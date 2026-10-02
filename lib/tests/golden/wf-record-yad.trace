@@ -116,8 +116,8 @@ PACKAGE wf-record-yad
     l @SCRATCH@/foreign/applications/wf-record-yad.desktop -> @SCRATCH@/foreign/elsewhere/other.conf
   [uninstall transcript]
     Uninstalling wf-record-yad from @SCRATCH@/foreign/bin and @SCRATCH@/foreign/applications...
-      kept @SCRATCH@/foreign/bin/wf-record-yad (not linked to this repo)
-      kept @SCRATCH@/foreign/applications/wf-record-yad.desktop (not linked to this repo)
+      kept @SCRATCH@/foreign/bin/wf-record-yad (not installed by this repo, or locally modified)
+      kept @SCRATCH@/foreign/applications/wf-record-yad.desktop (not installed by this repo, or locally modified)
     Uninstall finished: 0 removed, 2 kept.
   [filesystem -- must be unchanged from seeded]
     [@SCRATCH@/foreign/bin]

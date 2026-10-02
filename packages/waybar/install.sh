@@ -86,13 +86,26 @@ fi
 if [ "$LIB_UNINSTALL" -eq 1 ]; then
     say "Uninstalling Waybar taskbar configs linked from $REPO..."
 
-    for file in "config.jsonc" "config" "style.css" "scripts/cpu-sensors.sh"; do
-        lib_remove_if_ours "$target/$file"
-    done
+    # dest <- src, so a copy install can be recognised by content. Without
+    # the source, every copied file looks foreign and nothing is removed.
+    lib_remove_if_ours "$target/config.jsonc"            "$REPO/config.jsonc"
+    lib_remove_if_ours "$target/style.css"               "$REPO/style.css"
+    lib_remove_if_ours "$target/scripts/cpu-sensors.sh"  "$SCRIPTS_SRC/cpu-sensors.sh"
+    lib_remove_if_ours "$bin_dir/settuings-launch"       "$SCRIPTS_SRC/settuings-launch.sh"
+    lib_remove_if_ours "$bin_dir/waybar-cpu-sensors"     "$SCRIPTS_SRC/cpu-sensors.sh"
+    lib_remove_if_ours "$bin_dir/wf-record-yad"          "$REPO/../wf-record-yad/wf-record-yad"
 
-    for bin_file in "settuings-launch" "waybar-cpu-sensors" "wf-record-yad"; do
-        lib_remove_if_ours "$bin_dir/$bin_file"
-    done
+    # $target/config is the relative link we create ourselves. readlink gives
+    # "config.jsonc", which no owner-root test can recognise, so it needs its
+    # own check rather than being quietly left behind forever.
+    if [ -L "$target/config" ] && [ "$(readlink -- "$target/config")" = "config.jsonc" ]; then
+        run rm -f -- "$target/config"
+        say "  removed $target/config"
+        lib_removed
+    elif [ -e "$target/config" ] || [ -L "$target/config" ]; then
+        say "  kept $target/config (not created by this repo)"
+        lib_kept
+    fi
 
     lib_report_removal
     exit 0

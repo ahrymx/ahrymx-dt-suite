@@ -122,12 +122,14 @@ configure() {
             SEED_FOREIGN="$base/applications/wf-record-yad.desktop"
             ;;
         devpods)
-            # No --dry-run. Edits a shell rc file, so it needs a scratch HOME.
-            # Gains the backup contract in phase 3; no seeds until then.
+            # Edits a shell rc file, so it needs a scratch HOME and the HOME
+            # tree in the snapshot: the managed PATH block is as much a part of
+            # the install as the binary.
             INSTALL_ARGS=(--bin-dir "$base/bin")
             UNINSTALL_ARGS=(--uninstall --bin-dir "$base/bin")
-            SUPPORTS_DRYRUN=0
             TRACE_DIRS=("$base/bin" "$HOME_DIR")
+            # Only one destination, so there is no second path to make foreign.
+            SEED_REAL="$base/bin/devpods"
             ;;
         kitty-plugins)
             # No flags at all today: target comes from the environment, and

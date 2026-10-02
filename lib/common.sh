@@ -225,21 +225,164 @@ install_file() {
 }
 
 #==============================================================================
+# Managed blocks inside files the user also owns
+#
+# Two packages need to add lines to a file that is not theirs -- devpods to a
+# shell rc, kitty-plugins to kitty.conf -- and both previously appended with no
+# way to find their own lines again, so --uninstall could not undo them. A
+# delimited block solves both: it is findable, replaceable, and removable
+# without touching a single line the user wrote.
+#
+# The transformation is a fixed point on purpose: strip our block, drop trailing
+# blank lines, then append one blank line and the block. Re-running produces a
+# byte-identical file, so there is nothing to back up and nothing accumulates --
+# the same trap the .bak growth in backup_path was. The only thing it normalises
+# is blank lines at end of file.
+#==============================================================================
+
+lib_block_begin() { printf '# >>> %s (managed by linux_configs_n_scripts) >>>' "$1"; }
+lib_block_end()   { printf '# <<< %s (managed by linux_configs_n_scripts) <<<' "$1"; }
+
+# True when FILE already contains NAME's block.
+lib_block_present() {
+    local name="$1" file="$2"
+    [ -f "$file" ] || return 1
+    grep -qxF -- "$(lib_block_begin "$name")" "$file"
+}
+
+# stdin -> stdout, with NAME's block and trailing blank lines removed.
+_lib_block_strip() {
+    local begin end
+    begin="$(lib_block_begin "$1")"
+    end="$(lib_block_end "$1")"
+    awk -v b="$begin" -v e="$end" '
+        $0 == b { inblock = 1; next }
+        $0 == e { inblock = 0; next }
+        !inblock { print }
+    ' | awk '
+        # Hold blank lines back and only emit them if real content follows, so
+        # trailing blanks disappear but interior ones survive.
+        /^[[:space:]]*$/ { pending = pending $0 "\n"; next }
+        { printf "%s", pending; pending = ""; print }
+    '
+}
+
+# Put CONTENT inside NAME's block in FILE, adding or replacing it.
+# Does nothing at all when the file already says exactly this.
+lib_block_install() {
+    local name="$1" file="$2" content="$3"
+    local desired tmp
+
+    if [ -f "$file" ]; then
+        desired="$(_lib_block_strip "$name" < "$file")"
+        if [ -n "$desired" ]; then
+            # One blank line between the user's last line and our block.
+            desired="$desired"$'\n\n'
+        fi
+    else
+        desired=""
+    fi
+    desired="$desired$(lib_block_begin "$name")"$'\n'"$content"$'\n'"$(lib_block_end "$name")"
+
+    if [ -f "$file" ] && [ "$desired" = "$(cat -- "$file")" ]; then
+        say "  $name block in $file is already current"
+        return 0
+    fi
+
+    if [ "$LIB_DRY" -eq 1 ]; then
+        if lib_block_present "$name" "$file"; then
+            say "  would: replace the $name block in $file"
+        else
+            say "  would: add a $name block to $file"
+        fi
+        printf '%s\n' "$content" | sed 's/^/    | /'
+        return 0
+    fi
+
+    # Back up only when there is something of the user's to lose.
+    if [ -f "$file" ]; then
+        local bak="$file.bak.$LIB_STAMP"
+        say "  backing up existing $file to $bak"
+        cp -p -- "$file" "$bak"
+    fi
+
+    tmp="$file.lib-tmp.$$"
+    printf '%s\n' "$desired" > "$tmp"
+    mv -- "$tmp" "$file"
+    say "  wrote the $name block to $file"
+}
+
+# Take NAME's block back out of FILE, leaving everything else alone.
+lib_block_remove() {
+    local name="$1" file="$2" desired tmp
+
+    if [ ! -f "$file" ]; then
+        return 0
+    fi
+    if ! lib_block_present "$name" "$file"; then
+        say "  no $name block in $file"
+        return 0
+    fi
+
+    if [ "$LIB_DRY" -eq 1 ]; then
+        say "  would: remove the $name block from $file"
+        return 0
+    fi
+
+    desired="$(_lib_block_strip "$name" < "$file")"
+    local bak="$file.bak.$LIB_STAMP"
+    say "  backing up existing $file to $bak"
+    cp -p -- "$file" "$bak"
+
+    tmp="$file.lib-tmp.$$"
+    if [ -n "$desired" ]; then
+        printf '%s\n' "$desired" > "$tmp"
+    else
+        : > "$tmp"
+    fi
+    mv -- "$tmp" "$file"
+    say "  removed the $name block from $file"
+}
+
+#==============================================================================
 # Uninstalling
 #==============================================================================
 
 # Remove DEST if it is one of ours, and account for it either way.
+#
+#   lib_remove_if_ours DEST [SRC]
+#
+# DEST is ours when it is a symlink into LIB_OWNER_ROOT, or -- when SRC is
+# given -- a regular file whose bytes are identical to SRC.
+#
+# That second case is not a nicety. A package installed in copy mode leaves no
+# link to recognise, so a points_into_repo-only test calls every one of its own
+# files foreign: waybar's --uninstall after a default install reported
+# "0 removed, 7 kept" and left the machine fully configured. Byte equality is
+# the right test because it preserves the contract exactly -- a file the user
+# has edited is no longer identical, so it is kept, and a file we copied and
+# they never touched is ours to remove.
 lib_remove_if_ours() {
-    local dest="$1"
+    local dest="$1" src="${2-}"
 
     [ -e "$dest" ] || [ -L "$dest" ] || return 0
 
+    local ours=1
     if points_into_repo "$dest"; then
+        :
+    elif [ -n "$src" ] && [ ! -L "$dest" ] && [ -f "$dest" ] && [ -f "$src" ] \
+        && cmp -s -- "$src" "$dest"; then
+        :
+    else
+        ours=0
+    fi
+
+    if [ "$ours" -eq 1 ]; then
         run rm -f -- "$dest"
         say "  removed $dest"
         LIB_REMOVED=$((LIB_REMOVED + 1))
     else
-        say "  kept $dest (not linked to this repo)"
+        say "  kept $dest (not installed by this repo, or locally modified)"
         LIB_KEPT=$((LIB_KEPT + 1))
     fi
 }

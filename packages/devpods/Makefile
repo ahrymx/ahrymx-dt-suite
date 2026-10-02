@@ -1,5 +1,17 @@
 # =============================================================================
 # devpods Makefile
+#
+# install.sh is the one implementation; this file is a thin wrapper over it so
+# distro packaging can set DESTDIR and PREFIX. The two used to be separate
+# install paths with different behaviour -- only install.sh managed $PATH, only
+# this file honoured DESTDIR -- which is how a package ends up with two ways to
+# install it that disagree.
+#
+# This is NOT the bootstrap entry point: make is not installed on a bare
+# Debian. ./bootstrap and package.meta both name install.sh.
+#
+# --no-path is deliberate here. A package build must not write a PATH line into
+# whichever home directory the build happens to run as.
 # =============================================================================
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
@@ -7,27 +19,21 @@ BINDIR ?= $(PREFIX)/bin
 .PHONY: all install uninstall test lint
 
 all:
-	@echo "Run 'make install' to install devpods to $(BINDIR)/devpods"
-	@echo "Run 'make test' to execute automated test suite"
+	@echo "Run 'make install' to install devpods to $(DESTDIR)$(BINDIR)/devpods"
+	@echo "Run 'make test' to execute the automated test suite"
 
 install:
-	@mkdir -p "$(DESTDIR)$(BINDIR)"
-	install -m 0755 devpods "$(DESTDIR)$(BINDIR)/devpods"
-	@echo "devpods successfully installed to $(DESTDIR)$(BINDIR)/devpods"
-	@if ! echo "$$PATH" | grep -q "$(BINDIR)"; then \
-		echo "Note: Ensure $(BINDIR) is added to your PATH."; \
-	fi
+	./install.sh --bin-dir "$(DESTDIR)$(BINDIR)" --no-path
 
 uninstall:
-	rm -f "$(DESTDIR)$(BINDIR)/devpods"
-	@echo "devpods removed from $(DESTDIR)$(BINDIR)/devpods"
+	./install.sh --bin-dir "$(DESTDIR)$(BINDIR)" --uninstall --no-path
 
 test:
 	@bash tests/test_devpods.sh
 
 lint:
 	@if command -v shellcheck >/dev/null 2>&1; then \
-		shellcheck devpods install.sh tests/test_devpods.sh && echo "ShellCheck passed!"; \
+		shellcheck -x devpods install.sh tests/test_devpods.sh && echo "ShellCheck passed!"; \
 	else \
 		bash -n devpods && bash -n install.sh && bash -n tests/test_devpods.sh && echo "Bash syntax check passed!"; \
 	fi

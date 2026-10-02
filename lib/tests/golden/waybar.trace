@@ -79,25 +79,18 @@ PACKAGE waybar
 
 == UNINSTALL ==
     Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
-      kept @SCRATCH@/clean/config/waybar/config.jsonc (not linked to this repo)
-      kept @SCRATCH@/clean/config/waybar/config (not linked to this repo)
-      kept @SCRATCH@/clean/config/waybar/style.css (not linked to this repo)
-      kept @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh (not linked to this repo)
-      kept @SCRATCH@/clean/bin/settuings-launch (not linked to this repo)
-      kept @SCRATCH@/clean/bin/waybar-cpu-sensors (not linked to this repo)
-      kept @SCRATCH@/clean/bin/wf-record-yad (not linked to this repo)
-    Uninstall finished: 0 removed, 7 kept.
+      removed @SCRATCH@/clean/config/waybar/config.jsonc
+      removed @SCRATCH@/clean/config/waybar/style.css
+      removed @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
+      removed @SCRATCH@/clean/bin/settuings-launch
+      removed @SCRATCH@/clean/bin/waybar-cpu-sensors
+      removed @SCRATCH@/clean/bin/wf-record-yad
+      removed @SCRATCH@/clean/config/waybar/config
+    Uninstall finished: 7 removed, 0 kept.
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/waybar
     d @SCRATCH@/clean/config/waybar/scripts
-    f @SCRATCH@/clean/config/waybar/config.jsonc
-    f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
-    f @SCRATCH@/clean/config/waybar/style.css
-    l @SCRATCH@/clean/config/waybar/config -> config.jsonc
   [@SCRATCH@/clean/bin]
-    f @SCRATCH@/clean/bin/settuings-launch
-    f @SCRATCH@/clean/bin/waybar-cpu-sensors
-    f @SCRATCH@/clean/bin/wf-record-yad
 
 == PREEXISTING ==
   [seeded]
@@ -135,27 +128,20 @@ PACKAGE waybar
     @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
   [uninstall transcript]
     Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
-      kept @SCRATCH@/seeded/config/waybar/config.jsonc (not linked to this repo)
-      kept @SCRATCH@/seeded/config/waybar/config (not linked to this repo)
-      kept @SCRATCH@/seeded/config/waybar/style.css (not linked to this repo)
-      kept @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.sh (not linked to this repo)
-      kept @SCRATCH@/seeded/bin/settuings-launch (not linked to this repo)
-      kept @SCRATCH@/seeded/bin/waybar-cpu-sensors (not linked to this repo)
-      kept @SCRATCH@/seeded/bin/wf-record-yad (not linked to this repo)
-    Uninstall finished: 0 removed, 7 kept.
+      removed @SCRATCH@/seeded/config/waybar/config.jsonc
+      removed @SCRATCH@/seeded/config/waybar/style.css
+      removed @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.sh
+      removed @SCRATCH@/seeded/bin/settuings-launch
+      removed @SCRATCH@/seeded/bin/waybar-cpu-sensors
+      removed @SCRATCH@/seeded/bin/wf-record-yad
+      removed @SCRATCH@/seeded/config/waybar/config
+    Uninstall finished: 7 removed, 0 kept.
   [filesystem]
     [@SCRATCH@/seeded/config]
       d @SCRATCH@/seeded/config/waybar
       d @SCRATCH@/seeded/config/waybar/scripts
-      f @SCRATCH@/seeded/config/waybar/config.jsonc
-      f @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.sh
-      f @SCRATCH@/seeded/config/waybar/style.css
       f @SCRATCH@/seeded/config/waybar/style.css.bak.@STAMP@
-      l @SCRATCH@/seeded/config/waybar/config -> config.jsonc
     [@SCRATCH@/seeded/bin]
-      f @SCRATCH@/seeded/bin/settuings-launch
-      f @SCRATCH@/seeded/bin/waybar-cpu-sensors
-      f @SCRATCH@/seeded/bin/wf-record-yad
       l @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
   [foreign file still intact]
     yes
@@ -166,8 +152,8 @@ PACKAGE waybar
     l @SCRATCH@/foreign/bin/settuings-launch -> @SCRATCH@/foreign/elsewhere/other.conf
   [uninstall transcript]
     Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
-      kept @SCRATCH@/foreign/config/waybar/style.css (not linked to this repo)
-      kept @SCRATCH@/foreign/bin/settuings-launch (not linked to this repo)
+      kept @SCRATCH@/foreign/config/waybar/style.css (not installed by this repo, or locally modified)
+      kept @SCRATCH@/foreign/bin/settuings-launch (not installed by this repo, or locally modified)
     Uninstall finished: 0 removed, 2 kept.
   [filesystem -- must be unchanged from seeded]
     [@SCRATCH@/foreign/config]
