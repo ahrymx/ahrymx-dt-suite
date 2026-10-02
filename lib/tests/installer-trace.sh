@@ -148,6 +148,7 @@ configure() {
 
     case "$pkg" in
         ahrymx.yazi)
+            SUPPORTS_STATUS=1
             OTHER_MODE_ARGS=(--copy)
             INSTALL_ARGS=(--target "$base/config/yazi")
             UNINSTALL_ARGS=(--uninstall --target "$base/config/yazi")

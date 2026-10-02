@@ -139,9 +139,17 @@ is "the destination is field 3" "$DEST/config/tree" "$_PL_B"
 # An unset PAYLOAD must not explode under set -u, because every one of these
 # functions runs inside installers that do set -u.
 unset PAYLOAD
-is "an unset PAYLOAD counts as empty" "0" "$(_lib_payload_count)"
+is "an unset PAYLOAD counts as empty" "0" "$(lib_payload_count)"
 PAYLOAD=()
-is "an empty PAYLOAD counts as empty" "0" "$(_lib_payload_count)"
+is "an empty PAYLOAD counts as empty" "0" "$(lib_payload_count)"
+
+# The accessor a package with its own install presentation walks its rows with.
+PAYLOAD=("dir|$SRC/tree|$DEST/config/tree" "file|$SRC/tool|$DEST/bin/tool")
+lib_payload_row 1
+is "lib_payload_row reads the kind"        "file"              "$LIB_ROW_KIND"
+is "lib_payload_row reads the source"     "$SRC/tool"         "$LIB_ROW_SRC"
+is "lib_payload_row reads the destination" "$DEST/bin/tool"   "$LIB_ROW_DEST"
+is "lib_payload_count counts the rows"    "2"                 "$(lib_payload_count)"
 
 #============================================================================
 # install -> status agree

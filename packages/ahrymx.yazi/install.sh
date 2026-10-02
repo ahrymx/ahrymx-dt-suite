@@ -6,6 +6,8 @@
 #   ./install.sh --copy       copy instead, for machines you don't develop on
 #   ./install.sh --dry-run    print what would happen, touch nothing
 #   ./install.sh --uninstall  remove the links this script made
+#   ./install.sh --status     report whether each destination is installed
+#   ./install.sh --payload    list what this package would place
 #
 # Anything already in place is moved aside to <name>.bak.<timestamp> rather
 # than overwritten.
@@ -48,6 +50,8 @@ usage() {
 		  ./install.sh --dry-run    print what would happen, touch nothing
 		  ./install.sh --uninstall  remove the links this script made
 		  ./install.sh --target DIR install somewhere other than the default
+		  ./install.sh --status     report whether each destination is installed
+		  ./install.sh --payload    list what this package would place
 
 		Anything already in place is moved aside to <name>.bak.<timestamp>
 		rather than overwritten.
@@ -81,6 +85,34 @@ plugins_dir="$target/plugins"
 [ -d "$PLUGIN_SRC" ] || die "no yazi-plugins/ next to this script — is $REPO the repo root?"
 
 #==============================================================================
+# What this package owns
+#
+# Fifteen destinations, built by the same two loops that used to drive the
+# install directly: four config files and every *.yazi directory in the repo.
+# Stated once here, which is what the install loops below now walk.
+#
+# The config files are gated on existing in the repo, as the install half always
+# was. Before the payload the uninstall half was not gated, so the two halves
+# disagreed about a config file that had been removed from the repo -- harmless
+# today, because all four are present, and exactly the shape of disagreement
+# this is here to make impossible.
+#
+# The leftover sweep at the end of uninstall is not a row and cannot be: it is
+# about destinations that are NOT in the payload any more.
+#==============================================================================
+PAYLOAD=()
+for name in "${CONFIG_FILES[@]}"; do
+	[ -e "$REPO/$name" ] || continue
+	PAYLOAD+=("file|$REPO/$name|$target/$name")
+done
+for src in "$PLUGIN_SRC"/*.yazi; do
+	[ -d "$src" ] || continue
+	PAYLOAD+=("dir|$src|$plugins_dir/$(basename -- "$src")")
+done
+
+lib_payload_modes ahrymx.yazi
+
+#==============================================================================
 # Uninstall
 #
 # Removes only what this package put here: a symlink pointing back into it, or
@@ -97,14 +129,7 @@ plugins_dir="$target/plugins"
 if [ "$LIB_UNINSTALL" -eq 1 ]; then
 	say "Removing ahrymx.yazi from $target"
 
-	for name in "${CONFIG_FILES[@]}"; do
-		lib_remove_if_ours "$target/$name" "$REPO/$name"
-	done
-
-	for src in "$PLUGIN_SRC"/*.yazi; do
-		[ -d "$src" ] || continue
-		lib_remove_dir_if_ours "$plugins_dir/$(basename -- "$src")" "$src"
-	done
+	lib_payload_remove
 
 	# Whatever is left pointing into this package: a plugin since removed from
 	# the repo, or something an older version of this script placed. Only ever
@@ -143,20 +168,25 @@ fi
 
 run mkdir -p -- "$plugins_dir"
 
+# Both loops walk the payload rather than rebuilding its sources, so the
+# fifteen destinations are stated in exactly one place. The kind is what
+# separates them: a config file is a file row, a plugin is a dir row.
 say "Config:"
 found=0
-for name in "${CONFIG_FILES[@]}"; do
-	[ -e "$REPO/$name" ] || continue
-	place "$REPO/$name" "$target/$name"
+for ((i = 0; i < $(lib_payload_count); i++)); do
+	lib_payload_row "$i"
+	[ "$LIB_ROW_KIND" = file ] || continue
+	place "$LIB_ROW_SRC" "$LIB_ROW_DEST"
 	found=$((found + 1))
 done
 [ "$found" -gt 0 ] || warn "no config files found in $REPO"
 
 say "Plugins:"
 count=0
-for src in "$PLUGIN_SRC"/*.yazi; do
-	[ -d "$src" ] || continue
-	place "$src" "$plugins_dir/$(basename -- "$src")"
+for ((i = 0; i < $(lib_payload_count); i++)); do
+	lib_payload_row "$i"
+	[ "$LIB_ROW_KIND" = dir ] || continue
+	place "$LIB_ROW_SRC" "$LIB_ROW_DEST"
 	count=$((count + 1))
 done
 [ "$count" -gt 0 ] || warn "no *.yazi directories in $PLUGIN_SRC"

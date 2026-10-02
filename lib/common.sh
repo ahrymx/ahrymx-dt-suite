@@ -616,13 +616,39 @@ _lib_payload_split() {
     esac
 }
 
-# Guard against an unset or empty PAYLOAD under set -u.
-_lib_payload_count() {
+# How many rows. Public, because a package whose install presentation is its own
+# still needs to walk its payload rather than restate it.
+#
+# Guards against an unset or empty PAYLOAD under set -u, which every installer
+# sets.
+lib_payload_count() {
     if [ -n "${PAYLOAD+x}" ]; then
         printf '%s' "${#PAYLOAD[@]}"
     else
         printf '0'
     fi
+}
+
+# Read row INDEX into LIB_ROW_KIND, LIB_ROW_SRC and LIB_ROW_DEST.
+#
+#   for ((i = 0; i < $(lib_payload_count); i++)); do
+#       lib_payload_row "$i"
+#       [ "$LIB_ROW_KIND" = file ] || continue
+#       ...
+#   done
+#
+# For the package whose install side cannot be the generic one -- ahrymx.yazi
+# places fifteen things and prints bare names under headers rather than fifteen
+# full-path lines. Walking the payload is still the point: the destinations stay
+# stated once, and only the printing is its own.
+lib_payload_row() {
+    _lib_payload_split "${PAYLOAD[$1]}"
+    # shellcheck disable=SC2034  # the three outputs of this function, read by callers
+    LIB_ROW_KIND="$_PL_KIND"
+    # shellcheck disable=SC2034
+    LIB_ROW_SRC="$_PL_A"
+    # shellcheck disable=SC2034
+    LIB_ROW_DEST="$_PL_B"
 }
 
 #------------------------------------------------------------------------------
@@ -657,7 +683,7 @@ _lib_payload_install_link() {
 
 lib_payload_install() {
     local i
-    for ((i = 0; i < $(_lib_payload_count); i++)); do
+    for ((i = 0; i < $(lib_payload_count); i++)); do
         _lib_payload_split "${PAYLOAD[i]}"
         case "$_PL_KIND" in
             file|dir)
@@ -758,7 +784,7 @@ lib_remove_app_file() {
 # nothing when the rows are independent, which they usually are.
 lib_payload_remove() {
     local i
-    for ((i = $(_lib_payload_count) - 1; i >= 0; i--)); do
+    for ((i = $(lib_payload_count) - 1; i >= 0; i--)); do
         _lib_payload_split "${PAYLOAD[i]}"
         case "$_PL_KIND" in
             file|legacy) lib_remove_if_ours "$_PL_B" "$_PL_A" ;;
@@ -890,7 +916,7 @@ _lib_payload_required() {
 lib_payload_status() {
     local i n required=0 installed=0 absent=0 other=0 state verdict
 
-    n="$(_lib_payload_count)"
+    n="$(lib_payload_count)"
     for ((i = 0; i < n; i++)); do
         _lib_payload_split "${PAYLOAD[i]}"
         state="$(_lib_payload_state "$_PL_KIND" "$_PL_A" "$_PL_B")"
@@ -948,7 +974,7 @@ lib_payload_status() {
 lib_payload_print() {
     local i n
 
-    n="$(_lib_payload_count)"
+    n="$(lib_payload_count)"
     for ((i = 0; i < n; i++)); do
         _lib_payload_split "${PAYLOAD[i]}"
         case "$_PL_KIND" in
