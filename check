@@ -1,0 +1,270 @@
+#!/usr/bin/env bash
+#
+# check -- run every verification this repo has.
+#
+#   ./check                 everything
+#   ./check waybar settuings    just those packages (lint and lib still run)
+#   ./check --only-packages waybar   just those, nothing else
+#   ./check --list          what would run
+#   ./check --strict        a missing tool is a failure, not a skip (use in CI)
+#   ./check -v              stream each step's output instead of hiding it
+#
+# One line per step; a step's output is shown only when it fails, so a green
+# run is twenty lines and a red one tells you everything. Exit status is
+# non-zero if any step failed.
+#
+# Each package's commands come from its package.meta `check:` and `test:`
+# fields, so there is no second list here to drift out of step with the one
+# bootstrap already reads.
+#
+# Not `set -e`: the point is to run everything and report, the same reasoning
+# as bootstrap and as the aggregate-reporting check.sh scripts this replaces
+# the need to invoke by hand.
+#
+# `surface` is deliberately NOT honoured here. It gates `bootstrap --check`,
+# which verifies an *installed system* and cannot test a bar without a
+# compositor. ./check verifies the *repository*: waybar's suite parses files
+# and shells out to its own scripts, so it runs fine on a TTY, and skipping it
+# off Wayland would mean CI never tested a third of the repo. Measured: every
+# suite and every check.sh here passes with WAYLAND_DISPLAY unset.
+
+# Every META_* variable is assigned by meta_load's eval, which shellcheck
+# cannot follow, so each read looks unassigned to it.
+# shellcheck disable=SC2154
+
+set -uo pipefail
+
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd -- "$HERE" || exit 1
+
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=lib/common.sh
+. "$HERE/lib/common.sh"
+# shellcheck source=lib/meta.sh
+. "$HERE/lib/meta.sh"
+
+META_PACKAGES="$HERE/packages"
+
+VERBOSE=0
+QUIET=0
+STRICT=0
+LIST=0
+WANT_LINT=1
+WANT_LIB=1
+NAMES=()
+
+PASSED=0
+FAILED=0
+SKIPPED=0
+FAILED_STEPS=()
+
+usage() {
+    sed -n '3,28p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -v|--verbose)      VERBOSE=1 ;;
+        -q|--quiet)        QUIET=1 ;;
+        --strict)          STRICT=1 ;;
+        -l|--list)         LIST=1 ;;
+        --only-packages)   WANT_LINT=0; WANT_LIB=0 ;;
+        --no-lint)         WANT_LINT=0 ;;
+        --no-lib)          WANT_LIB=0 ;;
+        -h|--help)         usage; exit 0 ;;
+        -*)                printf 'unknown option: %s\n\n' "$1" >&2; usage >&2; exit 2 ;;
+        *)
+            meta_exists "$1" || die "no such package: $1 (have: $(meta_list | tr '\n' ' '))"
+            NAMES+=("$1")
+            ;;
+    esac
+    shift
+done
+
+if [ ${#NAMES[@]} -eq 0 ]; then
+    mapfile -t NAMES < <(meta_list)
+fi
+
+#=============================================================================
+# Running one step
+#=============================================================================
+
+# Selecting shell files by their shebang rather than by a *.sh extension.
+# packages/waybar/scripts/cpu-sensors.sh is 217 lines of Python with a
+# `#!/usr/bin/env python3` shebang, so the obvious `shellcheck *.sh` dies on
+# it with SC1071. Reading the first line gets that right without a
+# .shellcheckrc exclusion hiding the mislabel, and it also picks up the four
+# extensionless scripts (bootstrap, devpods, wf-record-yad, settuings-run)
+# that an extension glob misses.
+shell_files() {
+    local f
+    find . -type f \( -name '*.sh' -o -perm -u+x \) \
+        -not -path './.git/*' \
+        -not -path '*/.venv/*' \
+        -not -path '*/__pycache__/*' \
+        -not -path '*/node_modules/*' \
+        -not -path '*/.mypy_cache/*' \
+        -not -path '*/build/*' \
+        -not -path '*/.ruff_cache/*' \
+        -not -path '*/.pytest_cache/*' \
+        | sort | while read -r f; do
+            case "$(head -n1 -- "$f" 2>/dev/null)" in
+                '#!'*bash*|'#!'*/sh|'#!'*env\ sh) printf '%s\n' "$f" ;;
+            esac
+        done
+}
+
+step_skip() {
+    SKIPPED=$((SKIPPED + 1))
+    if [ "$STRICT" -eq 1 ]; then
+        FAILED=$((FAILED + 1))
+        SKIPPED=$((SKIPPED - 1))
+        FAILED_STEPS+=("$1")
+        [ "$QUIET" -eq 1 ] || printf '  %-28s FAIL    %s (--strict)\n' "$1" "$2"
+        return 1
+    fi
+    [ "$QUIET" -eq 1 ] || printf '  %-28s skip    %s\n' "$1" "$2"
+    return 0
+}
+
+# step LABEL WORKDIR CMD...
+step() {
+    local label="$1" workdir="$2"
+    shift 2
+
+    if [ "$LIST" -eq 1 ]; then
+        printf '  %-28s %s\n' "$label" "$*"
+        return 0
+    fi
+
+    local out start elapsed rc=0
+    out="$(mktemp)"
+    start=$SECONDS
+
+    if [ "$VERBOSE" -eq 1 ]; then
+        [ "$QUIET" -eq 1 ] || printf '\n== %s ==\n' "$label"
+        ( cd -- "$workdir" && "$@" ) 2>&1 | tee -- "$out"
+        rc=${PIPESTATUS[0]}
+    else
+        ( cd -- "$workdir" && "$@" ) >"$out" 2>&1
+        rc=$?
+    fi
+
+    elapsed=$((SECONDS - start))
+
+    if [ "$rc" -eq 0 ]; then
+        PASSED=$((PASSED + 1))
+        [ "$QUIET" -eq 1 ] || printf '  %-28s ok      %s\n' "$label" "$(step_note "$out" "$elapsed")"
+    else
+        FAILED=$((FAILED + 1))
+        FAILED_STEPS+=("$label")
+        printf '  %-28s FAIL    exit %s, %ss\n' "$label" "$rc" "$elapsed"
+        if [ "$VERBOSE" -eq 0 ]; then
+            sed 's/^/           | /' -- "$out"
+        fi
+    fi
+
+    rm -f -- "$out"
+    return 0
+}
+
+# The last line of a passing suite is already a summary -- "42 passed in
+# 0.06s", "40 passed, 0 failed", "all 6 match" -- so it is worth keeping on
+# the one-line report. Anything longer than that is not.
+step_note() {
+    local out="$1" elapsed="$2" last
+    last="$(grep -vE '^[[:space:]]*$' -- "$out" 2>/dev/null | tail -n1 \
+            | sed -r 's/\x1B\[[0-9;]*[mKGJ]//g' | sed 's/^[[:space:]]*//')"
+    case "$last" in
+        *passed*|*match*|*error*|*fail*|*Fail*|*FAIL*|*complete*)
+            printf '%ss  %s' "$elapsed" "${last:0:60}" ;;
+        *)  printf '%ss' "$elapsed" ;;
+    esac
+}
+
+#=============================================================================
+# Lint
+#=============================================================================
+
+if [ "$WANT_LINT" -eq 1 ]; then
+    [ "$QUIET" -eq 1 ] || say "Lint:"
+
+    if command -v shellcheck >/dev/null 2>&1; then
+        mapfile -t sh_files < <(shell_files)
+        # -x so the `# shellcheck source=` directives in every install.sh are
+        # followed into lib/common.sh. -S style because the repo is clean at
+        # that level; a laxer gate would let the next SC2181 through.
+        step "shellcheck (${#sh_files[@]} files)" "$HERE" \
+            shellcheck -x -S style -- "${sh_files[@]}"
+    else
+        step_skip "shellcheck" "not installed"
+    fi
+
+    if command -v ruff >/dev/null 2>&1; then
+        # Config is .ruff.toml at the root plus each package's own, which ruff
+        # resolves per file. Running it once from the root is correct and is
+        # NOT the same as running it per package: isort resolves first-party
+        # imports relative to the config file it found.
+        step "ruff" "$HERE" ruff check --no-cache .
+    else
+        step_skip "ruff" "not installed"
+    fi
+fi
+
+#=============================================================================
+# The library's own tests
+#
+# These come before the packages because they are fast (under a second each
+# bar the traces) and because a broken lib/common.sh explains every package
+# failure that would otherwise follow it.
+#=============================================================================
+
+if [ "$WANT_LIB" -eq 1 ]; then
+    [ "$QUIET" -eq 1 ] || say "Library:"
+    step "lib/meta"      "$HERE" bash lib/tests/test_meta.sh
+    step "lib/pkgmgr"    "$HERE" bash lib/tests/test_pkgmgr.sh
+    step "installer traces" "$HERE" bash lib/tests/test_installers.sh
+fi
+
+#=============================================================================
+# Per package, from package.meta
+#=============================================================================
+
+[ "$QUIET" -eq 1 ] || say "Packages:"
+for pkg in "${NAMES[@]}"; do
+    meta_load "$META_PACKAGES/$pkg" || { FAILED=$((FAILED + 1)); FAILED_STEPS+=("$pkg (meta)"); continue; }
+    dir="$META_PACKAGES/$pkg"
+
+    if [ -n "$META_check" ]; then
+        # Unquoted on purpose: the field is a command line, and check.sh is
+        # the common case but not the only possible value.
+        # shellcheck disable=SC2086
+        step "$pkg check" "$dir" bash -c "./$META_check"
+    fi
+
+    if [ -n "$META_test" ]; then
+        # Same, and this one really does carry arguments:
+        # "python3 -m pytest -q tests".
+        step "$pkg test" "$dir" bash -c "$META_test"
+    fi
+done
+
+#=============================================================================
+# Summary
+#=============================================================================
+
+if [ "$LIST" -eq 1 ]; then
+    exit 0
+fi
+
+say
+if [ "$FAILED" -eq 0 ]; then
+    say "$PASSED passed, $SKIPPED skipped. All checks green."
+    exit 0
+fi
+
+say "$PASSED passed, $FAILED FAILED, $SKIPPED skipped."
+for s in "${FAILED_STEPS[@]}"; do
+    say "  failed: $s"
+done
+exit 1
