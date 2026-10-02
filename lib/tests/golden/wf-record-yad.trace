@@ -1,0 +1,34 @@
+PACKAGE wf-record-yad
+
+== DRYRUN ==
+  Installing wf-record-yad (mode: link)...
+    would: mkdir -p @SCRATCH@/bin
+    would: mkdir -p @SCRATCH@/applications
+    linking @SCRATCH@/bin/wf-record-yad -> @REPO@/packages/wf-record-yad/wf-record-yad
+    would: ln -s @REPO@/packages/wf-record-yad/wf-record-yad @SCRATCH@/bin/wf-record-yad
+    would: chmod +x @SCRATCH@/bin/wf-record-yad
+    linking @SCRATCH@/applications/wf-record-yad.desktop -> @REPO@/packages/wf-record-yad/wf-record-yad.desktop
+    would: ln -s @REPO@/packages/wf-record-yad/wf-record-yad.desktop @SCRATCH@/applications/wf-record-yad.desktop
+  wf-record-yad installation complete!
+  Binary installed at: @SCRATCH@/bin/wf-record-yad
+  [filesystem after dry-run]
+    [@SCRATCH@/bin]
+        (nothing)
+    [@SCRATCH@/applications]
+        (nothing)
+
+== INSTALL ==
+  [@SCRATCH@/bin]
+    l @SCRATCH@/bin/wf-record-yad -> @REPO@/packages/wf-record-yad/wf-record-yad
+  [@SCRATCH@/applications]
+    l @SCRATCH@/applications/wf-record-yad.desktop -> @REPO@/packages/wf-record-yad/wf-record-yad.desktop
+
+== REINSTALL ==
+  [@SCRATCH@/bin]
+    l @SCRATCH@/bin/wf-record-yad -> @REPO@/packages/wf-record-yad/wf-record-yad
+  [@SCRATCH@/applications]
+    l @SCRATCH@/applications/wf-record-yad.desktop -> @REPO@/packages/wf-record-yad/wf-record-yad.desktop
+
+== UNINSTALL ==
+  [@SCRATCH@/bin]
+  [@SCRATCH@/applications]

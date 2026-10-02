@@ -1,0 +1,21 @@
+PACKAGE devpods
+
+== DRYRUN ==
+  UNSUPPORTED
+
+== INSTALL ==
+  [@SCRATCH@/bin]
+    f @SCRATCH@/bin/devpods
+  [@SCRATCH@/home]
+    f @SCRATCH@/home/.bashrc
+
+== REINSTALL ==
+  [@SCRATCH@/bin]
+    f @SCRATCH@/bin/devpods
+  [@SCRATCH@/home]
+    f @SCRATCH@/home/.bashrc
+
+== UNINSTALL ==
+  [@SCRATCH@/bin]
+  [@SCRATCH@/home]
+    f @SCRATCH@/home/.bashrc

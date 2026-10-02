@@ -1,0 +1,87 @@
+PACKAGE ahrymx.yazi
+
+== DRYRUN ==
+  Installing ahrymx.yazi (link) into @SCRATCH@/config/yazi
+  (dry run — nothing will be written)
+    would: mkdir -p -- @SCRATCH@/config/yazi/plugins
+  Config:
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/init.lua @SCRATCH@/config/yazi/init.lua
+    init.lua
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/keymap.toml @SCRATCH@/config/yazi/keymap.toml
+    keymap.toml
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi.toml @SCRATCH@/config/yazi/yazi.toml
+    yazi.toml
+  Plugins:
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi @SCRATCH@/config/yazi/plugins/ahrymx-actions.yazi
+    ahrymx-actions.yazi
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi @SCRATCH@/config/yazi/plugins/ahrymx-bookmarks.yazi
+    ahrymx-bookmarks.yazi
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi @SCRATCH@/config/yazi/plugins/ahrymx-bordered.yazi
+    ahrymx-bordered.yazi
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi @SCRATCH@/config/yazi/plugins/ahrymx-confirm-open.yazi
+    ahrymx-confirm-open.yazi
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi @SCRATCH@/config/yazi/plugins/ahrymx-confirm-quit.yazi
+    ahrymx-confirm-quit.yazi
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi @SCRATCH@/config/yazi/plugins/ahrymx-defaults.yazi
+    ahrymx-defaults.yazi
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi @SCRATCH@/config/yazi/plugins/ahrymx-groups.yazi
+    ahrymx-groups.yazi
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi @SCRATCH@/config/yazi/plugins/ahrymx-preview.yazi
+    ahrymx-preview.yazi
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi @SCRATCH@/config/yazi/plugins/ahrymx-projects.yazi
+    ahrymx-projects.yazi
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi @SCRATCH@/config/yazi/plugins/ahrymx-smart-tab.yazi
+    ahrymx-smart-tab.yazi
+    would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi @SCRATCH@/config/yazi/plugins/ahrymx-wl-clipboard.yazi
+    ahrymx-wl-clipboard.yazi
+  warning: yazi is not on $PATH
+  warning: wl-copy is not on $PATH — ahrymx-wl-clipboard needs wl-clipboard
+  
+  Done. 11 plugin(s), 3 config file(s).
+  Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
+  [filesystem after dry-run]
+    [@SCRATCH@/config]
+        (nothing)
+
+== INSTALL ==
+  [@SCRATCH@/config]
+    d @SCRATCH@/config/yazi
+    d @SCRATCH@/config/yazi/plugins
+    l @SCRATCH@/config/yazi/init.lua -> @REPO@/packages/ahrymx.yazi/init.lua
+    l @SCRATCH@/config/yazi/keymap.toml -> @REPO@/packages/ahrymx.yazi/keymap.toml
+    l @SCRATCH@/config/yazi/plugins/ahrymx-actions.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-bookmarks.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-bordered.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-confirm-open.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-confirm-quit.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-defaults.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-groups.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-preview.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-projects.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-smart-tab.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-wl-clipboard.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi
+    l @SCRATCH@/config/yazi/yazi.toml -> @REPO@/packages/ahrymx.yazi/yazi.toml
+
+== REINSTALL ==
+  [@SCRATCH@/config]
+    d @SCRATCH@/config/yazi
+    d @SCRATCH@/config/yazi/plugins
+    l @SCRATCH@/config/yazi/init.lua -> @REPO@/packages/ahrymx.yazi/init.lua
+    l @SCRATCH@/config/yazi/keymap.toml -> @REPO@/packages/ahrymx.yazi/keymap.toml
+    l @SCRATCH@/config/yazi/plugins/ahrymx-actions.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-bookmarks.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-bordered.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-confirm-open.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-confirm-quit.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-defaults.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-groups.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-preview.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-projects.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-smart-tab.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi
+    l @SCRATCH@/config/yazi/plugins/ahrymx-wl-clipboard.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi
+    l @SCRATCH@/config/yazi/yazi.toml -> @REPO@/packages/ahrymx.yazi/yazi.toml
+
+== UNINSTALL ==
+  [@SCRATCH@/config]
+    d @SCRATCH@/config/yazi
+    d @SCRATCH@/config/yazi/plugins

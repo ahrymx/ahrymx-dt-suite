@@ -1,0 +1,83 @@
+PACKAGE waybar
+
+== DRYRUN ==
+  Installing Waybar taskbar to @SCRATCH@/config/waybar (mode: copy)...
+    would: mkdir -p @SCRATCH@/config/waybar
+    would: mkdir -p @SCRATCH@/bin
+    copying @REPO@/packages/waybar/config.jsonc -> @SCRATCH@/config/waybar/config.jsonc
+    would: cp @REPO@/packages/waybar/config.jsonc @SCRATCH@/config/waybar/config.jsonc
+    copying @REPO@/packages/waybar/style.css -> @SCRATCH@/config/waybar/style.css
+    would: cp @REPO@/packages/waybar/style.css @SCRATCH@/config/waybar/style.css
+    linking @SCRATCH@/config/waybar/config -> config.jsonc
+    would: ln -s config.jsonc @SCRATCH@/config/waybar/config
+    copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/bin/settuings-launch
+    would: cp @REPO@/packages/waybar/scripts/settuings-launch.sh @SCRATCH@/bin/settuings-launch
+    would: chmod +x @SCRATCH@/bin/settuings-launch
+    would: mkdir -p @SCRATCH@/config/waybar/scripts
+    copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
+    would: cp @REPO@/packages/waybar/scripts/cpu-sensors.sh @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
+    would: chmod +x @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
+    copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/bin/waybar-cpu-sensors
+    would: cp @REPO@/packages/waybar/scripts/cpu-sensors.sh @SCRATCH@/bin/waybar-cpu-sensors
+    would: chmod +x @SCRATCH@/bin/waybar-cpu-sensors
+    copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/bin/wf-record-yad
+    would: cp @REPO@/packages/waybar/../wf-record-yad/wf-record-yad @SCRATCH@/bin/wf-record-yad
+    would: chmod +x @SCRATCH@/bin/wf-record-yad
+  Waybar taskbar installation complete!
+  To reload running Waybar: pkill -SIGUSR2 waybar
+  [filesystem after dry-run]
+    [@SCRATCH@/config]
+        (nothing)
+    [@SCRATCH@/bin]
+        (nothing)
+
+== INSTALL ==
+  [@SCRATCH@/config]
+    d @SCRATCH@/config/waybar
+    d @SCRATCH@/config/waybar/scripts
+    f @SCRATCH@/config/waybar/config.jsonc
+    f @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
+    f @SCRATCH@/config/waybar/style.css
+    l @SCRATCH@/config/waybar/config -> config.jsonc
+  [@SCRATCH@/bin]
+    f @SCRATCH@/bin/settuings-launch
+    f @SCRATCH@/bin/waybar-cpu-sensors
+    f @SCRATCH@/bin/wf-record-yad
+
+== REINSTALL ==
+  [@SCRATCH@/config]
+    d @SCRATCH@/config/waybar
+    d @SCRATCH@/config/waybar/scripts
+    f @SCRATCH@/config/waybar/config.jsonc
+    f @SCRATCH@/config/waybar/config.jsonc.bak.@STAMP@
+    f @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
+    f @SCRATCH@/config/waybar/scripts/cpu-sensors.sh.bak.@STAMP@
+    f @SCRATCH@/config/waybar/style.css
+    f @SCRATCH@/config/waybar/style.css.bak.@STAMP@
+    l @SCRATCH@/config/waybar/config -> config.jsonc
+  [@SCRATCH@/bin]
+    f @SCRATCH@/bin/settuings-launch
+    f @SCRATCH@/bin/settuings-launch.bak.@STAMP@
+    f @SCRATCH@/bin/waybar-cpu-sensors
+    f @SCRATCH@/bin/waybar-cpu-sensors.bak.@STAMP@
+    f @SCRATCH@/bin/wf-record-yad
+    f @SCRATCH@/bin/wf-record-yad.bak.@STAMP@
+
+== UNINSTALL ==
+  [@SCRATCH@/config]
+    d @SCRATCH@/config/waybar
+    d @SCRATCH@/config/waybar/scripts
+    f @SCRATCH@/config/waybar/config.jsonc
+    f @SCRATCH@/config/waybar/config.jsonc.bak.@STAMP@
+    f @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
+    f @SCRATCH@/config/waybar/scripts/cpu-sensors.sh.bak.@STAMP@
+    f @SCRATCH@/config/waybar/style.css
+    f @SCRATCH@/config/waybar/style.css.bak.@STAMP@
+    l @SCRATCH@/config/waybar/config -> config.jsonc
+  [@SCRATCH@/bin]
+    f @SCRATCH@/bin/settuings-launch
+    f @SCRATCH@/bin/settuings-launch.bak.@STAMP@
+    f @SCRATCH@/bin/waybar-cpu-sensors
+    f @SCRATCH@/bin/waybar-cpu-sensors.bak.@STAMP@
+    f @SCRATCH@/bin/wf-record-yad
+    f @SCRATCH@/bin/wf-record-yad.bak.@STAMP@

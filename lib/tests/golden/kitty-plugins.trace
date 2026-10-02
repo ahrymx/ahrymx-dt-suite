@@ -1,0 +1,21 @@
+PACKAGE kitty-plugins
+
+== DRYRUN ==
+  UNSUPPORTED
+
+== INSTALL ==
+  [@SCRATCH@/config]
+    d @SCRATCH@/config/kitty
+    d @SCRATCH@/config/kitty/kittens
+    f @SCRATCH@/config/kitty/kitty.conf
+    l @SCRATCH@/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
+
+== REINSTALL ==
+  [@SCRATCH@/config]
+    d @SCRATCH@/config/kitty
+    d @SCRATCH@/config/kitty/kittens
+    f @SCRATCH@/config/kitty/kitty.conf
+    l @SCRATCH@/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
+
+== UNINSTALL ==
+  UNSUPPORTED
