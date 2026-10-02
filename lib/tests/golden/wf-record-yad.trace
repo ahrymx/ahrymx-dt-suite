@@ -2,13 +2,13 @@ PACKAGE wf-record-yad
 
 == DRYRUN ==
     Installing wf-record-yad (mode: link)...
-      would: mkdir -p @SCRATCH@/clean/bin
-      would: mkdir -p @SCRATCH@/clean/applications
+      would: mkdir -p -- @SCRATCH@/clean/bin
+      would: mkdir -p -- @SCRATCH@/clean/applications
       linking @SCRATCH@/clean/bin/wf-record-yad -> @REPO@/packages/wf-record-yad/wf-record-yad
-      would: ln -s @REPO@/packages/wf-record-yad/wf-record-yad @SCRATCH@/clean/bin/wf-record-yad
+      would: ln -s -- @REPO@/packages/wf-record-yad/wf-record-yad @SCRATCH@/clean/bin/wf-record-yad
       would: chmod +x @SCRATCH@/clean/bin/wf-record-yad
       linking @SCRATCH@/clean/applications/wf-record-yad.desktop -> @REPO@/packages/wf-record-yad/wf-record-yad.desktop
-      would: ln -s @REPO@/packages/wf-record-yad/wf-record-yad.desktop @SCRATCH@/clean/applications/wf-record-yad.desktop
+      would: ln -s -- @REPO@/packages/wf-record-yad/wf-record-yad.desktop @SCRATCH@/clean/applications/wf-record-yad.desktop
     wf-record-yad installation complete!
     Binary installed at: @SCRATCH@/clean/bin/wf-record-yad
   [filesystem after dry-run]

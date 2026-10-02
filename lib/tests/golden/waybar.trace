@@ -2,26 +2,26 @@ PACKAGE waybar
 
 == DRYRUN ==
     Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
-      would: mkdir -p @SCRATCH@/clean/config/waybar
-      would: mkdir -p @SCRATCH@/clean/bin
+      would: mkdir -p -- @SCRATCH@/clean/config/waybar
+      would: mkdir -p -- @SCRATCH@/clean/bin
       copying @REPO@/packages/waybar/config.jsonc -> @SCRATCH@/clean/config/waybar/config.jsonc
-      would: cp @REPO@/packages/waybar/config.jsonc @SCRATCH@/clean/config/waybar/config.jsonc
+      would: cp -- @REPO@/packages/waybar/config.jsonc @SCRATCH@/clean/config/waybar/config.jsonc
       copying @REPO@/packages/waybar/style.css -> @SCRATCH@/clean/config/waybar/style.css
-      would: cp @REPO@/packages/waybar/style.css @SCRATCH@/clean/config/waybar/style.css
+      would: cp -- @REPO@/packages/waybar/style.css @SCRATCH@/clean/config/waybar/style.css
       linking @SCRATCH@/clean/config/waybar/config -> config.jsonc
-      would: ln -s config.jsonc @SCRATCH@/clean/config/waybar/config
+      would: ln -s -- config.jsonc @SCRATCH@/clean/config/waybar/config
       copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/clean/bin/settuings-launch
-      would: cp @REPO@/packages/waybar/scripts/settuings-launch.sh @SCRATCH@/clean/bin/settuings-launch
+      would: cp -- @REPO@/packages/waybar/scripts/settuings-launch.sh @SCRATCH@/clean/bin/settuings-launch
       would: chmod +x @SCRATCH@/clean/bin/settuings-launch
-      would: mkdir -p @SCRATCH@/clean/config/waybar/scripts
+      would: mkdir -p -- @SCRATCH@/clean/config/waybar/scripts
       copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
-      would: cp @REPO@/packages/waybar/scripts/cpu-sensors.sh @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
+      would: cp -- @REPO@/packages/waybar/scripts/cpu-sensors.sh @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
       would: chmod +x @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
       copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/bin/waybar-cpu-sensors
-      would: cp @REPO@/packages/waybar/scripts/cpu-sensors.sh @SCRATCH@/clean/bin/waybar-cpu-sensors
+      would: cp -- @REPO@/packages/waybar/scripts/cpu-sensors.sh @SCRATCH@/clean/bin/waybar-cpu-sensors
       would: chmod +x @SCRATCH@/clean/bin/waybar-cpu-sensors
       copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/clean/bin/wf-record-yad
-      would: cp @REPO@/packages/waybar/../wf-record-yad/wf-record-yad @SCRATCH@/clean/bin/wf-record-yad
+      would: cp -- @REPO@/packages/waybar/../wf-record-yad/wf-record-yad @SCRATCH@/clean/bin/wf-record-yad
       would: chmod +x @SCRATCH@/clean/bin/wf-record-yad
     Waybar taskbar installation complete!
     To reload running Waybar: pkill -SIGUSR2 waybar
