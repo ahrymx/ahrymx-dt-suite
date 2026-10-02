@@ -1,6 +1,6 @@
 # 📊 Waybar Main Taskbar (with SettUings Shortcuts)
 
-A modern, floating pill / capsule **Waybar taskbar** designed for Debian 13 (Trixie) and Sway, featuring integrated interactive shortcut links to the [SettUings](file:///workspace/linux_configs_n_scripts/packages/settuings) system control center.
+A modern, floating pill / capsule **Waybar taskbar** designed for Debian 13 (Trixie) and Sway, featuring integrated interactive shortcut links to the [SettUings](../settuings) system control center.
 
 ---
 

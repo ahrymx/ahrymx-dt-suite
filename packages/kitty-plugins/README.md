@@ -33,7 +33,7 @@ A powerful, full-featured keybindings manager, interactive TUI navigator, confli
 ## 📁 Directory Structure
 
 ```text
-/workspace/kitty-plugins/
+packages/kitty-plugins/
 ├── keybindings.py              # Main kitten entry point (Kitten overlay & standalone CLI)
 ├── keybindings/                # Core Python package
 │   ├── __init__.py             # Package exports & version info
@@ -75,18 +75,27 @@ A powerful, full-featured keybindings manager, interactive TUI navigator, confli
 ### Option 1: Automated Install
 Run the installer script:
 ```bash
-/workspace/kitty-plugins/install.sh
+./install.sh
 ```
 
-This will link the plugin into `~/.config/kitty/kittens/keybindings` and add the shortcut to `~/.config/kitty/kitty.conf`:
+This will link the plugin into `~/.config/kitty/kittens/keybindings` and add the shortcut to `~/.config/kitty/kitty.conf`, inside a delimited block so that `./install.sh --uninstall` can remove exactly those lines again:
+
 ```text
+# >>> kitty-plugins (managed by linux_configs_n_scripts) >>>
 map ctrl+shift+k kitten kittens/keybindings/keybindings.py
+# <<< kitty-plugins (managed by linux_configs_n_scripts) <<<
 ```
+
+`kitty.conf` is backed up to `kitty.conf.bak.<timestamp>` before it is
+touched. `--key` binds something other than `ctrl+shift+k`, which is a real
+collision risk; `--dry-run` shows the whole thing without writing.
 
 ### Option 2: Manual Mapping in `kitty.conf`
-Add the following line to your `~/.config/kitty/kitty.conf`:
+Point `kitten` straight at the checkout — the relative path above only works
+because Option 1 places the files under the kitty config directory:
+
 ```conf
-map ctrl+shift+k kitten /workspace/kitty-plugins/keybindings.py
+map ctrl+shift+k kitten /path/to/linux_configs_n_scripts/packages/kitty-plugins/keybindings.py
 ```
 
 ---
@@ -95,7 +104,7 @@ map ctrl+shift+k kitten /workspace/kitty-plugins/keybindings.py
 
 Launch the TUI inside Kitty with `Ctrl+Shift+K` or from the terminal:
 ```bash
-python3 /workspace/kitty-plugins/keybindings.py
+python3 keybindings.py
 ```
 
 ### Key Controls in TUI:
@@ -192,7 +201,7 @@ python3 keybindings.py presets save my_custom --name "My Custom Profile" --descr
 
 Run the test suite and sanity checks:
 ```bash
-/workspace/kitty-plugins/check.sh
+./check.sh
 ```
 or via unittest:
 ```bash
@@ -203,4 +212,4 @@ python3 -m unittest discover -s tests -v
 
 ## 📄 License
 
-MIT License. See [LICENSE](file:///workspace/kitty-plugins/LICENSE) for details.
+MIT License. See [LICENSE](LICENSE) for details.
