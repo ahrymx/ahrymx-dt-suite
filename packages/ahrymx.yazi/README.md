@@ -1,7 +1,9 @@
 # ahrymx.yazi
 
+## What it is
+
 My [Yazi](https://github.com/sxyazi/yazi) setup: config, keymap, and the plugins it depends
-on, in one repo.
+on, in one package.
 
 The shape of it is one idea — **direct keys for what the fingers know, menus for the long
 tail.** Around a dozen bindings do the work; everything else lives behind `'`, which opens
@@ -9,26 +11,85 @@ a list of groups, each group a menu of actions.
 
 ## Install
 
+From this package directory:
+
 ```sh
-git clone https://github.com/ahrymx/ahrymx.yazi
-cd ahrymx.yazi
 ./install.sh
 ```
 
-Symlinks `init.lua`, `keymap.toml` and every plugin into your Yazi config directory
-(`$YAZI_CONFIG_HOME`, else `$XDG_CONFIG_HOME/yazi`, else `~/.config/yazi`), so edits in the
-repo take effect without reinstalling. Anything already there is moved aside to
-`<name>.bak.<timestamp>` — nothing is overwritten.
+Symlinks `init.lua`, `keymap.toml`, `yazi.toml` and every plugin into your Yazi config
+directory (`$YAZI_CONFIG_HOME`, else `$XDG_CONFIG_HOME/yazi`, else `~/.config/yazi`), so
+edits in the repo take effect without reinstalling. Anything already there is moved aside
+to `<name>.bak.<timestamp>` — nothing is overwritten.
 
-```sh
-./install.sh --dry-run     # print what would happen, touch nothing
-./install.sh --copy        # copy instead of symlink
-./install.sh --target DIR  # somewhere other than the default
-./install.sh --uninstall   # remove the links it made
+`install.sh` needs `lib/common.sh` from the repo root, so run it where it sits; it does not
+work as a directory copied out of the checkout.
+
+## Flags
+
+```
+./install.sh              symlink everything into your Yazi config dir
+./install.sh --copy       copy instead, for machines you don't develop on
+./install.sh --dry-run    print what would happen, touch nothing
+./install.sh --uninstall  remove the links this script made
+./install.sh --target DIR install somewhere other than the default
+./install.sh --status     report whether each destination is installed
+./install.sh --payload    list what this package would place
+./install.sh -h|--help    this
 ```
 
-`--uninstall` only removes symlinks pointing back into this repo; a copied install, or a
-file you wrote yourself, is reported and left alone.
+## What it places
+
+```
+<config>/init.lua
+<config>/keymap.toml
+<config>/yazi.toml
+<config>/plugins/ahrymx-*.yazi      one directory per plugin, eleven of them
+```
+
+`./install.sh --payload` prints the list with the paths you are actually using. It is the
+same declaration that install, uninstall and `--status` all read, so it cannot drift from
+what the script does.
+
+`actions.toml` and `bookmarks.toml` are deliberately **not** in that list — see Notes.
+
+## Dependencies
+
+- Yazi 26.x
+- [wl-clipboard](https://github.com/bugaevc/wl-clipboard) for `<C-y>`
+- a Lua compiler on `$PATH` (`lua`, `luac`, or Python's `lupa`) — not needed to run, but
+  `./check.sh` cannot check syntax without one, and the reason is in Tests
+
+## Uninstall
+
+```sh
+./install.sh --uninstall
+```
+
+Only removes symlinks pointing back into this repo; a copied install whose bytes still
+match is reclaimed too, but a file you wrote yourself is reported and left alone.
+
+## Tests
+
+```sh
+./check.sh
+```
+
+There are no unit tests here — a Yazi config is checked by being parsed, which is what this
+does, and it is worth running after editing any of it. It compiles every Lua file, resolves
+every `plugin` name and `require()` against what's actually in `yazi-plugins/`, catches a
+`setup()` call on a plugin that doesn't define one, finds duplicate bindings, and parses
+the TOML — the failures Yazi otherwise reports as a dialog at startup or as a key that
+silently does nothing.
+
+The Lua compile needs a compiler on `$PATH` (`lua`, `luac`, or Python's `lupa`), and it is
+worth installing one. Yazi embeds its own Lua and compiles an on-demand plugin only when
+that plugin is first invoked, so a syntax error in one surfaces as a task that never
+finishes and an "unfinished tasks, quit anyway?" prompt — no file, no line, no error.
+`init.lua` requires every plugin for the same reason: a load failure then arrives as a
+startup dialog that names it.
+
+---
 
 ## Layout
 
@@ -40,19 +101,6 @@ install.sh
 check.sh        verify the repo before Yazi has to
 yazi-plugins/   one directory per plugin, installed into <config>/plugins/
 ```
-
-Run `./check.sh` after editing any of it. It compiles every Lua file, resolves every
-`plugin` name and `require()` against what's actually in `yazi-plugins/`, catches a
-`setup()` call on a plugin that doesn't define one, finds duplicate bindings, and parses
-the TOML — the failures Yazi otherwise reports as a dialog at startup or as a key that
-silently does nothing.
-
-The Lua compile needs a compiler on `$PATH` (`lua`, `luac`, or Python's `lupa`), and it is
-worth installing one. Yazi embeds its own Lua and compiles an on-demand plugin only when
-that plugin is first invoked, so a syntax error in one surfaces as a task that never
-finishes and an "unfinished tasks, quit anyway?" prompt — no file, no line, no error.
-`init.lua` requires every plugin for the same reason: a load failure then arrives as a
-startup dialog that names it.
 
 ## Keys
 
@@ -120,11 +168,6 @@ openings.
 | [ahrymx-confirm-open](yazi-plugins/ahrymx-confirm-open.yazi) | Confirmation before opening a pile of files. Fork of `confirm-open` |
 | [ahrymx-confirm-quit](yazi-plugins/ahrymx-confirm-quit.yazi) | Confirmation before quitting with tabs open. Fork of `confirm-quit` |
 | [ahrymx-wl-clipboard](yazi-plugins/ahrymx-wl-clipboard.yazi) | Copies files to the Wayland clipboard as `text/uri-list`. Fork of `wl-clipboard` |
-
-## Requirements
-
-- Yazi 26.x
-- [wl-clipboard](https://github.com/bugaevc/wl-clipboard) for `<C-y>`
 
 ## Openers
 

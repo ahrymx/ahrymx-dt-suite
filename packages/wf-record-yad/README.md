@@ -1,10 +1,8 @@
 # wf-record-yad 🚀
 
+## What it is
+
 A fast, interactive, and portable **native GTK GUI wrapper** for [`wf-recorder`](https://github.com/ammen99/wf-recorder) (Wayland screen recorder) powered by **`yad`** (supports YAD 14.100 and up).
-
----
-
-## 🎯 Action Launcher + Stateful Settings Form
 
 **`wf-record-yad`** launches directly into a sleek, space-efficient GTK dashboard (~450×140px) with **4x1 primary recording actions** and a dedicated row below for Settings and Close:
 
@@ -37,18 +35,60 @@ Clicking **`⚙️ Settings...`** opens a comprehensive GTK form to customize an
 - **Desktop Notifications**: Enable/disable `notify-send` alerts.
 - **Clipboard Integration**: Enable/disable automatic path copying with `wl-copy`.
 
----
+## Install
 
-## 💼 100% Portable App
+From this package directory:
+
+```bash
+./install.sh
+```
+
+Symlinks the script into `~/.local/bin` and the desktop entry into
+`~/.local/share/applications`, so edits in the checkout take effect immediately. Anything
+already in place is backed up to `<name>.bak.<timestamp>` first.
+
+The script itself has no dependency on this repo — it is one self-contained file, and copying
+it to a USB stick works. `install.sh` is the part that needs `lib/common.sh` from the repo
+root.
+
+## Flags
+
+`install.sh`:
+
+```
+./install.sh                  install (symlink) binary and desktop entry
+./install.sh --link           symlink binary and desktop entry (default)
+./install.sh --copy           copy instead of symlinking
+./install.sh --dry-run        preview actions without modifying anything
+./install.sh --uninstall      remove files/links created by this script
+./install.sh --bin-dir DIR    install binary into custom directory (default: ~/.local/bin)
+./install.sh --desktop-dir DIR install desktop file into custom directory
+./install.sh --status         report whether each destination is installed
+./install.sh --payload        list what this package would place
+./install.sh -h|--help        this
+```
+
+The recorder's own flags are under [CLI / keybinding shortcuts](#cli--keybinding-shortcuts)
+below. Every one of them that appears in an `Exec=` line of the desktop entry is checked
+against the script by `./check.sh`, so a renamed flag cannot leave a dead menu action behind.
+
+## What it places
+
+```
+~/.local/bin/wf-record-yad                        the script
+~/.local/share/applications/wf-record-yad.desktop  the launcher and its right-click actions
+```
+
+`./install.sh --payload` prints the list for the paths you are actually using. It is the same
+declaration install, uninstall and `--status` all read, so it cannot drift from what the
+script does.
 
 Everything is self-contained in the script's directory:
 - **Persistent State**: `$APP_DIR/.wf-record-yad.state`
 - **Default Recordings Folder**: `$APP_DIR/recordings/`
 - Zero config pollution: Place this folder anywhere (USB stick, git repo, `~/.local/bin/`) and it retains its settings and outputs locally.
 
----
-
-## 📦 Dependencies
+## Dependencies
 
 | Package | Purpose | Required |
 | :--- | :--- | :--- |
@@ -60,22 +100,33 @@ Everything is self-contained in the script's directory:
 | `libnotify` (`notify-send`) | Desktop notifications | Optional |
 | `wl-clipboard` (`wl-copy`) | Copy saved path to clipboard | Optional |
 
----
-
-## 🚀 Installation & Quick Start
-
 ```bash
-# Install to ~/.local/bin and install .desktop entry (default: symlink)
-./install.sh
-
-# Or copy instead of symlink
-./install.sh --copy
-
-# Launch interactive GTK launcher
-wf-record-yad
+sudo apt install wf-recorder yad slurp jq wl-clipboard libnotify-bin
 ```
 
-### CLI / Keybinding Shortcuts
+## Uninstall
+
+```bash
+./install.sh --uninstall
+```
+
+Removes the script and the desktop entry — a link into this checkout, or a copy whose bytes
+we still recognise. Your recordings and your saved settings are never touched.
+
+## Tests
+
+```bash
+./check.sh                   # verify this package's files agree with each other
+bash tests/test_wf_record.sh # the test suite
+```
+
+`./check.sh` is the one that catches drift between the two shipped files: every `Exec=` in
+the desktop entry must run `wf-record-yad` and pass only flags the script handles, and every
+name in `Actions=` must have a `[Desktop Action X]` section and vice versa.
+
+---
+
+## CLI / keybinding shortcuts
 
 ```bash
 # Instant full screen video
@@ -99,8 +150,6 @@ wf-record-yad
 # Non-interactive overrides
 ./wf-record-yad --full --res 1080p -a desktop -r 60 -o my_recording.mp4
 ```
-
----
 
 ## 🪟 Built-in Floating Mode for Tiling Window Managers
 
@@ -144,8 +193,6 @@ for_window [title="^wf-record-yad.*"] floating enable, move position center
 for_window [title="^wf-record-yad.*"] floating enable
 ```
 
----
-
 ## ⌨️ Window Manager Keybindings
 
 Because `wf-record-yad` is a native GTK GUI, **no terminal emulator is required**!
@@ -180,8 +227,6 @@ bindsym $mod+Ctrl+Print exec /path/to/wf-record-yad --window
 bindsym $mod+Shift+Print exec /path/to/wf-record-yad --region
 bindsym $mod+Alt+Print exec /path/to/wf-record-yad --gif
 ```
-
----
 
 ## 📊 Waybar Integration
 
@@ -238,13 +283,3 @@ You can toggle the screen recorder module directly inside the **SettUings** TUI 
 - Navigate to the **Waybar** tab.
 - Look under the **"Taskbar Modules & Shortcut Links"** card.
 - Toggle **Screen Recorder (wf-record-yad)** on or off. Changes are automatically saved to your Waybar `config.jsonc`.
-
----
-
-## 🧪 Tests
-
-Run the comprehensive test suite:
-
-```bash
-./tests/test_wf_record.sh
-```

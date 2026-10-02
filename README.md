@@ -44,6 +44,39 @@ after the OS finished, long before sway has ever run; if `surface: wayland`
 blocked that, `./bootstrap --all` on a fresh box would skip a third of the
 repo. It gates `--check` only, which cannot verify a bar with no compositor.
 
+## Unified and independent
+
+**Independent** means each package installs, checks and uninstalls with no
+`bootstrap`, carries its own README and tests, and never touches another
+package's files. It does **not** mean a package can be copied out of the
+checkout: `install.sh` walks up for `lib/common.sh` and stops with an error if
+it is gone. The *payloads* are standalone — `wf-record-yad` is one file you can
+put on a USB stick, `ahrymx.yazi` is Lua that Yazi reads directly — but the
+installers are not.
+
+**Unified** is the contract, not the content:
+
+- the same flags, so `--dry-run`, `--uninstall`, `--status` and `--payload`
+  mean the same thing everywhere, whichever package you are standing in
+- the same reports: a `check.sh` whose last line is `N error(s), M warning(s)`,
+  and an installer that ends by saying what it kept and what it removed
+- the same payload model: one declaration per package, from which install,
+  uninstall, `--status` and `--payload` are all derived
+- the same README shape — **what it is · install · flags · what it places ·
+  dependencies · uninstall · tests**, in that order, as the first seven
+  sections. Everything a package wants to say beyond that follows after, in its
+  own voice and under its own headings.
+
+Those are all enforced rather than asked for. `lib/tests/test_installer_flags.sh`
+asks every installer every flag, `lib/tests/test_check_contract.sh` holds the six
+check scripts to one contract, `lib/tests/test_readme_shape.sh` reads the seven
+sections and compares the Flags section against `install.sh --help` and the
+Tests section against `package.meta`, and
+`lib/tests/test_no_cross_package.sh` fails if one package's payload or code
+names another package's directory — see
+[How installing works](#how-installing-works) for the one overlap that is
+declared rather than forbidden, and why.
+
 ## How installing works
 
 Every package has its own `install.sh` and stays independently usable:
@@ -139,28 +172,40 @@ to trust and impossible to dry-run, so the privileged step is explicit.
 ## `./check`
 
 One command for every verification in the repo — shellcheck, ruff, the shared
-library's own tests, and each package's `check.sh` and test suite:
+library's own tests, the conformance tests that hold the six packages to one
+contract, and each package's `check.sh` and test suite:
 
 ```
 $ ./check
 Lint:
-  shellcheck (25 files)        ok      4s
+  shellcheck (38 files)        ok      9s
   ruff                         ok      0s  All checks passed!
 Library:
   lib/meta                     ok      0s  40 passed, 0 failed
-  lib/pkgmgr                   ok      0s  46 passed, 0 failed
-  installer traces             ok      1s  installer traces: all 6 match
+  lib/pkgmgr                   ok      1s  46 passed, 0 failed
+  lib/payload                  ok      0s  147 passed, 0 failed
+  bootstrap/status             ok      1s  41 passed, 0 failed
+  conformance/flags            ok      6s  209 passed, 0 failed
+  conformance/isolation        ok      1s  21 passed, 0 failed
+  conformance/conflicts        ok      0s  13 passed, 0 failed
+  conformance/waybar assets    ok      1s  17 passed, 0 failed, 0 skipped
+  conformance/check.sh         ok      7s  141 passed, 0 failed
+  conformance/readmes          ok      1s  153 passed, 0 failed
+  installer traces             ok      7s  installer traces: all 6 match
 Packages:
   ahrymx.yazi check            ok      0s  0 error(s), 1 warning(s)
-  devpods test                 ok      0s  All tests passed successfully!
-  kitty-plugins check          ok      1s
-  kitty-plugins test           ok      0s  42 passed in 0.10s
-  settuings test               ok      67s  123 passed in 65.58s
-  waybar check                 ok      0s  Validation complete: 0 error(s)
-  waybar test                  ok      0s  6 passed in 0.05s
-  wf-record-yad test           ok      20s  Test Results: 51 passed, 0 failed
+  devpods check                ok      0s  0 error(s), 1 warning(s)
+  devpods test                 ok      1s  All tests passed successfully!
+  kitty-plugins check          ok      1s  0 error(s), 0 warning(s)
+  kitty-plugins test           ok      0s  42 passed in 0.06s
+  settuings check              ok      1s  0 error(s), 0 warning(s)
+  settuings test               ok      64s  123 passed in 63.50s (0:01:03)
+  waybar check                 ok      0s  0 error(s), 0 warning(s)
+  waybar test                  ok      1s  6 passed in 0.06s
+  wf-record-yad check          ok      0s  0 error(s), 2 warning(s)
+  wf-record-yad test           ok      21s  Test Results: 51 passed, 0 failed
 
-13 passed, 0 skipped. All checks green.
+24 passed, 0 skipped. All checks green.
 ```
 
 A step's output is shown only when it fails. `./check <pkg>...` narrows it,
@@ -174,6 +219,14 @@ symlink, and the uninstall of each — then byte-compares. It is what makes
 changing an installer a checkable operation instead of a hope. Re-record
 deliberately with `lib/tests/test_installers.sh --update`, and read the diff:
 every line of it is a behaviour change.
+
+**The `conformance/` steps** are the ones that keep six packages feeling like
+one repo. They ask every installer every shared flag, hold the six `check.sh`
+scripts to one reporting contract, read the seven sections of every README,
+assert no package's payload or code reaches into another package's directory,
+and prove no two packages would write to the same destination — each derived
+from `package.meta` and the payload declarations, so a new package is covered
+the moment it is added rather than when somebody remembers to extend a list.
 
 ## Adding a package
 
@@ -212,10 +265,23 @@ every line of it is a behaviour change.
    ignored, the first `:` splits key from value, and an unknown key is a
    warning.
 
-3. Record its golden trace: add a profile to `lib/tests/installer-trace.sh`
+3. `packages/<name>/check.sh`, sourcing `lib/check.sh` the same way. Report with
+   `ok`/`warn`/`bad`, end with `chk_summary`, and do not `set -e` — every check
+   runs, and the summary is the verdict. Check the things nothing else will: two
+   files that have to agree with each other, a path one file names and another
+   has to provide.
+
+4. `packages/<name>/README.md` in the house shape — **what it is · install ·
+   flags · what it places · dependencies · uninstall · tests**, in that order,
+   as the first seven `##` sections, then whatever else the package wants to
+   say. `lib/tests/test_readme_shape.sh` checks the order, and also that the
+   Flags section names every flag `install.sh --help` names and the Tests
+   section gives `package.meta`'s test command verbatim.
+
+5. Record its golden trace: add a profile to `lib/tests/installer-trace.sh`
    and run `lib/tests/test_installers.sh --update`.
 
-4. `./check` picks it up from `package.meta`. Nothing else to register.
+6. `./check` picks it up from `package.meta`. Nothing else to register.
 
 ## Adding a distribution
 

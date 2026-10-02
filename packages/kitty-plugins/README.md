@@ -1,6 +1,98 @@
 # 🐱 Kitty Keybindings Manager (Linux Kitten Plugin)
 
+## What it is
+
 A powerful, full-featured keybindings manager, interactive TUI navigator, conflict detector, and cheatsheet exporter for the **Kitty Terminal Emulator** on Linux.
+
+It runs two ways: as a Kitty *kitten* on a hotkey (an overlay window inside Kitty), and as a
+standalone CLI for scripting.
+
+## Install
+
+From this package directory:
+
+```bash
+./install.sh
+```
+
+This links the plugin into `~/.config/kitty/kittens/keybindings` and adds the shortcut to
+`~/.config/kitty/kitty.conf`, inside a delimited block so that `./install.sh --uninstall`
+can remove exactly those lines again:
+
+```text
+# >>> kitty-plugins (managed by linux_configs_n_scripts) >>>
+map ctrl+shift+k kitten kittens/keybindings/keybindings.py
+# <<< kitty-plugins (managed by linux_configs_n_scripts) <<<
+```
+
+`kitty.conf` is backed up to `kitty.conf.bak.<timestamp>` before it is touched. `--key`
+binds something other than `ctrl+shift+k`, which is a real collision risk; `--dry-run` shows
+the whole thing without writing.
+
+You can also skip the installer and point `kitten` straight at the checkout — the relative
+path above only works because the installer places the files under the Kitty config
+directory:
+
+```conf
+map ctrl+shift+k kitten /path/to/linux_configs_n_scripts/packages/kitty-plugins/keybindings.py
+```
+
+## Flags
+
+```
+./install.sh              symlink the kitten into your kitty config dir
+./install.sh --copy       copy instead
+./install.sh --dry-run    print what would happen, touch nothing
+./install.sh --uninstall  remove the kitten and the kitty.conf block
+./install.sh --target DIR use a kitty config dir other than the default
+./install.sh --key KEY    bind a different key (default: ctrl+shift+k)
+./install.sh --status     report whether each destination is installed
+./install.sh --payload    list what this package would place
+./install.sh -h|--help    this
+```
+
+## What it places
+
+```
+~/.config/kitty/kittens/keybindings    this package, linked (or copied)
+~/.config/kitty/kitty.conf             one marked block holding the map line
+```
+
+`./install.sh --payload` prints the list for the paths you are actually using. It is the
+same declaration install, uninstall and `--status` all read, so it cannot drift from what
+the script does.
+
+## Dependencies
+
+- Kitty (the kitten is loaded by Kitty itself)
+- `python3` — the standard library only; `curses` comes with it
+
+```bash
+sudo apt install kitty python3
+```
+
+## Uninstall
+
+```bash
+./install.sh --uninstall
+```
+
+Removes the kitten directory and the marked block, and nothing else in `kitty.conf`. A file
+you edited is reported as kept rather than removed.
+
+## Tests
+
+```bash
+./check.sh                  # verify this package's files
+python3 -m pytest -q tests  # the test suite
+```
+
+`./check.sh` deliberately does **not** run the tests — `./check` at the repo root runs both
+as separate steps. What it checks is what Kitty cannot tell you: that every module compiles,
+that the CLI runs against the shipped sample config, that every preset file appears in
+`presets list`, and that the path in the `kitty.conf` map line is a file this package ships.
+A broken kitten shows up as a hotkey that does nothing — no traceback, no message, nothing
+in the journal — so all of it is worth catching beforehand.
 
 ---
 
@@ -27,8 +119,6 @@ A powerful, full-featured keybindings manager, interactive TUI navigator, confli
   - **JSON (`.json`)**: Machine-readable export for external tooling.
   - **Plain Text / Terminal Table**: Clean ASCII formatted table.
 - 🛡️ **Safe Configuration Editor**: Adds, edits, or disables (`no_op`) keybindings while preserving user comments and generating `.bak` backups.
-
----
 
 ## 📁 Directory Structure
 
@@ -63,42 +153,10 @@ packages/kitty-plugins/
 │   ├── test_tui.py
 │   └── test_cli.py
 ├── install.sh                  # One-line installer / symlinker for Kitty
-├── check.sh                    # Automated verification & test runner
+├── check.sh                    # Verifies this package's own files
 ├── LICENSE                     # MIT License
 └── README.md                   # Complete documentation
 ```
-
----
-
-## 🚀 Quick Start & Installation
-
-### Option 1: Automated Install
-Run the installer script:
-```bash
-./install.sh
-```
-
-This will link the plugin into `~/.config/kitty/kittens/keybindings` and add the shortcut to `~/.config/kitty/kitty.conf`, inside a delimited block so that `./install.sh --uninstall` can remove exactly those lines again:
-
-```text
-# >>> kitty-plugins (managed by linux_configs_n_scripts) >>>
-map ctrl+shift+k kitten kittens/keybindings/keybindings.py
-# <<< kitty-plugins (managed by linux_configs_n_scripts) <<<
-```
-
-`kitty.conf` is backed up to `kitty.conf.bak.<timestamp>` before it is
-touched. `--key` binds something other than `ctrl+shift+k`, which is a real
-collision risk; `--dry-run` shows the whole thing without writing.
-
-### Option 2: Manual Mapping in `kitty.conf`
-Point `kitten` straight at the checkout — the relative path above only works
-because Option 1 places the files under the kitty config directory:
-
-```conf
-map ctrl+shift+k kitten /path/to/linux_configs_n_scripts/packages/kitty-plugins/keybindings.py
-```
-
----
 
 ## 🎮 Interactive TUI Guide
 
@@ -123,8 +181,6 @@ python3 keybindings.py
 | `r` | Reload Kitty configuration |
 | `?` / `H` | Open Help guide |
 | `q` / `Esc` | Clear search filter or Exit TUI |
-
----
 
 ## 💻 CLI Commands
 
@@ -194,21 +250,6 @@ python3 keybindings.py presets apply tmux
 # Save current custom bindings as a new preset
 python3 keybindings.py presets save my_custom --name "My Custom Profile" --description "Custom setup"
 ```
-
----
-
-## 🧪 Running Tests & Verification
-
-Run the test suite and sanity checks:
-```bash
-./check.sh
-```
-or via unittest:
-```bash
-python3 -m unittest discover -s tests -v
-```
-
----
 
 ## 📄 License
 
