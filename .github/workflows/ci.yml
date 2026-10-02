@@ -1,0 +1,163 @@
+# CI for linux_configs_n_scripts.
+#
+# Everything runs in a `debian:trixie-slim` container, not on ubuntu-latest.
+# That is deliberate and was forced by a measurement, not a preference:
+# devpods' test suite asserts on podman being absent, and ubuntu-latest ships
+# /usr/bin/podman, so the assertion failed there. The test has since been
+# fixed to build its own stub PATH, but the container is still right --
+# Debian 13 is this repo's actual target, and it is the only environment where
+# the apt backend in lib/pkgmgr.sh is exercised at all.
+#
+# Two jobs that matter, and one that only advises:
+#
+#   check      -- ./check --strict: shellcheck, ruff, the library's own tests,
+#                 every package's check.sh and suite. The gate.
+#   bootstrap  -- a real `git clone` followed by `./bootstrap --dry-run --all`
+#                 on a near-bare box. This is the regression test for the
+#                 defect that started all of this: packages/settuings was
+#                 recorded as a gitlink with no .gitmodules and no reachable
+#                 commit, so a fresh clone produced an empty directory and the
+#                 largest package silently vanished. Nothing but a clone
+#                 catches that; running the suites in place never would.
+#   mypy       -- advisory. Its findings across settuings include real bugs,
+#                 but fixing them is its own project and not a precondition
+#                 for a bootstrap script, so it reports and never blocks.
+
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: debian:trixie-slim
+
+    steps:
+      # Before actions/checkout, which needs git in the container: without it
+      # it falls back to downloading a tarball through the REST API, and the
+      # result has no .git directory at all.
+      - name: System packages
+        run: |
+          set -eux
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git shellcheck python3 python3-venv
+
+      - uses: actions/checkout@v4
+
+      - name: Python tooling
+        run: |
+          set -eux
+          python3 -m venv /opt/ci
+          # ruff is pinned exactly. Its default rule set changes between
+          # releases -- the same code measured 132 findings under 0.16.6's
+          # wide defaults and 68 under this repo's E,F,W,I config -- so an
+          # unpinned ruff turns an unrelated push into a lint failure.
+          # pytest is deliberately NOT pinned: that reasoning is about a
+          # linter's defaults, and an unpinned runner is how a real
+          # incompatibility gets noticed. Verified against pytest 9.1.1.
+          /opt/ci/bin/pip install --upgrade pip
+          /opt/ci/bin/pip install \
+            'ruff==0.16.6' \
+            pytest pytest-asyncio \
+            'textual>=8.0.0' 'rich>=13.0.0' 'pydantic>=2.0.0'
+          echo /opt/ci/bin >> "$GITHUB_PATH"
+
+      - name: ./check --strict
+        run: |
+          # --strict makes a missing shellcheck or ruff a failure rather than
+          # a skip. Locally a skip is right; in CI a silently skipped linter
+          # is the entire gate gone.
+          ./check --strict
+
+  bootstrap:
+    runs-on: ubuntu-latest
+    container: debian:trixie-slim
+
+    steps:
+      # git only. The point of this job is that bootstrap works on a box that
+      # has just finished installing Debian, so it must not be handed a
+      # Python environment or anything else the real case would lack.
+      # Measured locally: `./bootstrap --dry-run --all` exits 0 on a PATH with
+      # no python3 at all, warning about each missing tool, which is its job.
+      - name: System packages
+        run: |
+          set -eux
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git
+
+      - uses: actions/checkout@v4
+
+      - name: Clone it the way a user would
+        run: |
+          set -eux
+          git config --global --add safe.directory "$PWD"
+          git clone --quiet . /tmp/fresh
+
+      - name: A clone must contain every package
+        run: |
+          set -eux
+          cd /tmp/fresh
+
+          # The gitlink regression test, stated as the thing that broke:
+          # settuings' own sources have to be in the clone.
+          test -f packages/settuings/settuings/cli.py
+          test -f packages/settuings/install.sh
+
+          # And nothing may be recorded as a gitlink (mode 160000) again.
+          if git ls-files -s | awk '$1 == "160000" { found = 1 } END { exit !found }'; then
+            echo "a gitlink is recorded in the index:" >&2
+            git ls-files -s | awk '$1 == "160000"' >&2
+            exit 1
+          fi
+
+          # Every package declared in a manifest must have its installer.
+          for meta in packages/*/package.meta; do
+            pkg="$(dirname "$meta")"
+            test -x "$pkg/install.sh" || { echo "missing installer: $pkg" >&2; exit 1; }
+          done
+
+      - name: ./bootstrap --list
+        run: cd /tmp/fresh && ./bootstrap --list
+
+      - name: ./bootstrap --dry-run --all
+        run: |
+          set -eux
+          cd /tmp/fresh
+          ./bootstrap --dry-run --all
+
+      - name: A dry run must write nothing
+        run: |
+          set -eux
+          cd /tmp/fresh
+          # The clone itself stays clean -- an installer that wrote into its
+          # own checkout would show up here. This is how the wf-record-yad
+          # state file was found writing into the repo in the first place.
+          test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
+
+  mypy:
+    runs-on: ubuntu-latest
+    container: debian:trixie-slim
+    continue-on-error: true
+
+    steps:
+      - name: System packages
+        run: |
+          set -eux
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git python3 python3-venv
+
+      - uses: actions/checkout@v4
+
+      - name: Advisory type check
+        run: |
+          set -eux
+          python3 -m venv /opt/ci
+          /opt/ci/bin/pip install --upgrade pip
+          /opt/ci/bin/pip install mypy 'textual>=8.0.0' 'rich>=13.0.0' 'pydantic>=2.0.0'
+          # Never a gate. Reported so the count is visible and can be driven
+          # down deliberately.
+          /opt/ci/bin/mypy packages/settuings/settuings || true
