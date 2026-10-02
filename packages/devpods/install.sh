@@ -154,8 +154,7 @@ remove_legacy_path_lines() {
         say "  would: remove the pre-managed-block PATH lines from $rc"
         return 0
     fi
-    say "  backing up existing $rc to $rc.bak.$LIB_STAMP"
-    cp -p -- "$rc" "$rc.bak.$LIB_STAMP"
+    lib_backup_copy "$rc"
     local tmp="$rc.devpods-tmp.$$"
     awk '
         $0 == "# Added by devpods installer" { skip = 1; next }

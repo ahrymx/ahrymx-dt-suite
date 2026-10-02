@@ -1,17 +1,33 @@
 PACKAGE kitty-plugins
 
 == DRYRUN ==
-  UNSUPPORTED
+    Installing kitty-plugins (link) into @SCRATCH@/clean/config/kitty
+    (dry run — nothing will be written)
+      would: mkdir -p -- @SCRATCH@/clean/config/kitty/kittens
+      linking @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
+      would: ln -s -- @REPO@/packages/kitty-plugins @SCRATCH@/clean/config/kitty/kittens/keybindings
+      would: add a kitty-plugins block to @SCRATCH@/clean/config/kitty/kitty.conf
+        | map ctrl+shift+k kitten kittens/keybindings/keybindings.py
+    Dependencies:
+    warning: kitty is not on $PATH -- required to run the kitten at all
+    
+    Done.
+      Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Standalone CLI: python3 @REPO@/packages/kitty-plugins/keybindings.py list
+  [filesystem after dry-run]
+    [@SCRATCH@/clean/config]
+        (nothing)
 
 == INSTALL ==
-    🐱 Installing Kitty Keybindings Manager...
-      Configuration Directory: @SCRATCH@/clean/config/kitty
-      ✓ Created @SCRATCH@/clean/config/kitty/kitty.conf with mapping
+    Installing kitty-plugins (link) into @SCRATCH@/clean/config/kitty
+      linking @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
+      wrote the kitty-plugins block to @SCRATCH@/clean/config/kitty/kitty.conf
+    Dependencies:
+    warning: kitty is not on $PATH -- required to run the kitten at all
     
-    ✨ Installation complete!
-      • Open Kitty and press Ctrl+Shift+K to launch the Keybindings Manager TUI.
-      • Or run standalone CLI: python3 @REPO@/packages/kitty-plugins/keybindings.py list
-      • Export cheatsheet: python3 @REPO@/packages/kitty-plugins/keybindings.py export -f html
+    Done.
+      Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Standalone CLI: python3 @REPO@/packages/kitty-plugins/keybindings.py list
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/kitty
     d @SCRATCH@/clean/config/kitty/kittens
@@ -19,14 +35,15 @@ PACKAGE kitty-plugins
     l @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
 
 == REINSTALL ==
-    🐱 Installing Kitty Keybindings Manager...
-      Configuration Directory: @SCRATCH@/clean/config/kitty
-      ✓ Mapping already exists in @SCRATCH@/clean/config/kitty/kitty.conf
+    Installing kitty-plugins (link) into @SCRATCH@/clean/config/kitty
+      linking @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
+      kitty-plugins block in @SCRATCH@/clean/config/kitty/kitty.conf is already current
+    Dependencies:
+    warning: kitty is not on $PATH -- required to run the kitten at all
     
-    ✨ Installation complete!
-      • Open Kitty and press Ctrl+Shift+K to launch the Keybindings Manager TUI.
-      • Or run standalone CLI: python3 @REPO@/packages/kitty-plugins/keybindings.py list
-      • Export cheatsheet: python3 @REPO@/packages/kitty-plugins/keybindings.py export -f html
+    Done.
+      Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Standalone CLI: python3 @REPO@/packages/kitty-plugins/keybindings.py list
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/kitty
     d @SCRATCH@/clean/config/kitty/kittens
@@ -34,7 +51,71 @@ PACKAGE kitty-plugins
     l @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
 
 == UNINSTALL ==
-  UNSUPPORTED
+    Removing kitty-plugins from @SCRATCH@/clean/config/kitty
+      removed @SCRATCH@/clean/config/kitty/kittens/keybindings
+      backing up existing @SCRATCH@/clean/config/kitty/kitty.conf to @SCRATCH@/clean/config/kitty/kitty.conf.bak.@STAMP@
+      removed the kitty-plugins block from @SCRATCH@/clean/config/kitty/kitty.conf
+    Uninstall finished: 1 removed, 0 kept.
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/kitty
+    d @SCRATCH@/clean/config/kitty/kittens
+    f @SCRATCH@/clean/config/kitty/kitty.conf
+    f @SCRATCH@/clean/config/kitty/kitty.conf.bak.@STAMP@
 
 == PREEXISTING ==
-  UNSUPPORTED (no backup contract yet)
+  [seeded]
+    f @SCRATCH@/seeded/config/kitty/kitty.conf (content: do not eat me)
+    l @SCRATCH@/seeded/config/kitty/kittens/keybindings -> @SCRATCH@/seeded/elsewhere/other.conf
+  [install transcript]
+    Installing kitty-plugins (link) into @SCRATCH@/seeded/config/kitty
+      backing up existing @SCRATCH@/seeded/config/kitty/kittens/keybindings to @SCRATCH@/seeded/config/kitty/kittens/keybindings.bak.@STAMP@
+      linking @SCRATCH@/seeded/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
+      backing up existing @SCRATCH@/seeded/config/kitty/kitty.conf to @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
+      wrote the kitty-plugins block to @SCRATCH@/seeded/config/kitty/kitty.conf
+    Dependencies:
+    warning: kitty is not on $PATH -- required to run the kitten at all
+    
+    Done.
+      Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Standalone CLI: python3 @REPO@/packages/kitty-plugins/keybindings.py list
+  [filesystem]
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/kitty
+      d @SCRATCH@/seeded/config/kitty/kittens
+      f @SCRATCH@/seeded/config/kitty/kitty.conf
+      f @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
+      l @SCRATCH@/seeded/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
+      l @SCRATCH@/seeded/config/kitty/kittens/keybindings.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [backed-up contents]
+    @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@: do not eat me
+    @SCRATCH@/seeded/config/kitty/kittens/keybindings.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [uninstall transcript]
+    Removing kitty-plugins from @SCRATCH@/seeded/config/kitty
+      removed @SCRATCH@/seeded/config/kitty/kittens/keybindings
+      removed the kitty-plugins block from @SCRATCH@/seeded/config/kitty/kitty.conf
+    Uninstall finished: 1 removed, 0 kept.
+  [filesystem]
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/kitty
+      d @SCRATCH@/seeded/config/kitty/kittens
+      f @SCRATCH@/seeded/config/kitty/kitty.conf
+      f @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
+      l @SCRATCH@/seeded/config/kitty/kittens/keybindings.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [foreign file still intact]
+    yes
+
+== UNINSTALL-FOREIGN ==
+  [seeded]
+    f @SCRATCH@/foreign/config/kitty/kitty.conf
+    l @SCRATCH@/foreign/config/kitty/kittens/keybindings -> @SCRATCH@/foreign/elsewhere/other.conf
+  [uninstall transcript]
+    Removing kitty-plugins from @SCRATCH@/foreign/config/kitty
+      kept @SCRATCH@/foreign/config/kitty/kittens/keybindings (not installed by this repo, or locally modified)
+      no kitty-plugins block in @SCRATCH@/foreign/config/kitty/kitty.conf
+    Uninstall finished: 0 removed, 1 kept.
+  [filesystem -- must be unchanged from seeded]
+    [@SCRATCH@/foreign/config]
+      d @SCRATCH@/foreign/config/kitty
+      d @SCRATCH@/foreign/config/kitty/kittens
+      f @SCRATCH@/foreign/config/kitty/kitty.conf
+      l @SCRATCH@/foreign/config/kitty/kittens/keybindings -> @SCRATCH@/foreign/elsewhere/other.conf

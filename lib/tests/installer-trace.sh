@@ -132,13 +132,14 @@ configure() {
             SEED_REAL="$base/bin/devpods"
             ;;
         kitty-plugins)
-            # No flags at all today: target comes from the environment, and
-            # there is no dry-run and no uninstall. Both become intended
-            # additions later, as does the backup contract.
-            INSTALL_ARGS=()
-            SUPPORTS_DRYRUN=0
-            SUPPORTS_UNINSTALL=0
+            INSTALL_ARGS=(--target "$base/config/kitty")
+            UNINSTALL_ARGS=(--uninstall --target "$base/config/kitty")
             TRACE_DIRS=("$base/config")
+            # kitty.conf is edited in place rather than replaced, so seeding it
+            # exercises the managed block; the kitten path exercises the
+            # directory install that used to be a silent ln -sfn.
+            SEED_REAL="$base/config/kitty/kitty.conf"
+            SEED_FOREIGN="$base/config/kitty/kittens/keybindings"
             ;;
         settuings)
             # Deliberately not traced: its installer builds a Python venv,

@@ -1,49 +1,156 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Kitty Keybindings Manager - Installation Script
-# Installs or symlinks keybindings kitten into Kitty configuration directory.
+# kitty-plugins — install the keybindings kitten into your Kitty config.
+#
+#   ./install.sh              symlink the kitten into your kitty config dir
+#   ./install.sh --copy       copy instead, for machines you don't develop on
+#   ./install.sh --dry-run    print what would happen, touch nothing
+#   ./install.sh --uninstall  remove the kitten and the kitty.conf block
+#   ./install.sh --target DIR use a kitty config dir other than the default
+#   ./install.sh --key KEY    bind a different key (default: ctrl+shift+k)
+#
+# kitty.conf is edited only inside a marker-delimited block, so uninstall can
+# take out exactly its own lines, and anything already in place is moved aside
+# to <name>.bak.<timestamp> rather than overwritten.
 # ==============================================================================
 
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-KITTY_CONFIG_DIR="${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}"
-KITTENS_DIR="$KITTY_CONFIG_DIR/kittens"
-TARGET_FILE="$KITTY_CONFIG_DIR/kitty.conf"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
-echo "🐱 Installing Kitty Keybindings Manager..."
-echo "  Configuration Directory: $KITTY_CONFIG_DIR"
+# Walk up for the shared library rather than assuming a depth, so this keeps
+# working if the package moves. Runs standalone; bootstrap is not required.
+REPO_ROOT="$SCRIPT_DIR"
+while [ "$REPO_ROOT" != / ] && [ ! -f "$REPO_ROOT/lib/common.sh" ]; do
+    REPO_ROOT="$(dirname -- "$REPO_ROOT")"
+done
+if [ ! -f "$REPO_ROOT/lib/common.sh" ]; then
+    printf 'error: cannot find lib/common.sh above %s\n' "$SCRIPT_DIR" >&2
+    exit 1
+fi
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/common.sh
+. "$REPO_ROOT/lib/common.sh"
 
-# Create directories
-mkdir -p "$KITTY_CONFIG_DIR"
-mkdir -p "$KITTENS_DIR"
+lib_set_owner_root "$REPO_ROOT"
+# shellcheck disable=SC2034  # read by lib/common.sh, which shellcheck cannot follow
+LIB_REPLACE_OWNED_LINKS=1
 
-# Link or copy the plugin into kittens directory
-ln -sfn "$SCRIPT_DIR" "$KITTENS_DIR/keybindings"
+BLOCK_NAME="kitty-plugins"
+DEFAULT_KEY="ctrl+shift+k"
 
-# Ensure entry point script is executable
-chmod +x "$SCRIPT_DIR/keybindings.py"
+key="$DEFAULT_KEY"
+target=""
 
-# Add shortcut to kitty.conf if not already present
-MAPPING_LINE="map ctrl+shift+k kitten kittens/keybindings/keybindings.py"
+usage() {
+    cat <<-EOF
+	kitty-plugins — install the keybindings kitten into your Kitty config.
 
-if [ -f "$TARGET_FILE" ]; then
-    if grep -q "keybindings.py" "$TARGET_FILE" || grep -q "kittens/keybindings" "$TARGET_FILE"; then
-        echo "  ✓ Mapping already exists in $TARGET_FILE"
-    else
-        echo "" >> "$TARGET_FILE"
-        echo "# === Kitty Keybindings Manager Plugin ===" >> "$TARGET_FILE"
-        echo "$MAPPING_LINE" >> "$TARGET_FILE"
-        echo "  ✓ Added mapping '$MAPPING_LINE' to $TARGET_FILE"
-    fi
-else
-    echo "# === Kitty Keybindings Manager Plugin ===" > "$TARGET_FILE"
-    echo "$MAPPING_LINE" >> "$TARGET_FILE"
-    echo "  ✓ Created $TARGET_FILE with mapping"
+	  ./install.sh              symlink the kitten into your kitty config dir
+	  ./install.sh --copy       copy instead
+	  ./install.sh --dry-run    print what would happen, touch nothing
+	  ./install.sh --uninstall  remove the kitten and the kitty.conf block
+	  ./install.sh --target DIR use a kitty config dir other than the default
+	  ./install.sh --key KEY    bind a different key (default: $DEFAULT_KEY)
+
+	kitty.conf is edited only inside a marker-delimited block, so uninstall
+	removes exactly its own lines and nothing you wrote.
+	EOF
+}
+
+lib_parse_common_args "$@"
+set -- "${LIB_ARGS_REST[@]}"
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --target)   target="${2-}"; [ -n "$target" ] || die "--target needs a directory"; shift ;;
+        --target=*) target="${1#*=}" ;;
+        --key)      key="${2-}"; [ -n "$key" ] || die "--key needs a key combination"; shift ;;
+        --key=*)    key="${1#*=}" ;;
+        -h|--help)  usage; exit 0 ;;
+        *)          printf 'unknown option: %s\n\n' "$1" >&2; usage >&2; exit 2 ;;
+    esac
+    shift
+done
+
+# Kitty's own resolution order.
+if [ -z "$target" ]; then
+    target="${KITTY_CONFIG_DIRECTORY:-${XDG_CONFIG_HOME:-$HOME/.config}/kitty}"
 fi
 
-echo ""
-echo "✨ Installation complete!"
-echo "  • Open Kitty and press Ctrl+Shift+K to launch the Keybindings Manager TUI."
-echo "  • Or run standalone CLI: python3 $SCRIPT_DIR/keybindings.py list"
-echo "  • Export cheatsheet: python3 $SCRIPT_DIR/keybindings.py export -f html"
+kittens_dir="$target/kittens"
+kitten_dest="$kittens_dir/keybindings"
+conf="$target/kitty.conf"
+
+# Earlier versions appended two bare lines with no way to find them again, so
+# there was nothing for an uninstall to remove. Clean those up wherever we see
+# them, which is how an existing install migrates to the managed block.
+LEGACY_HEADER='# === Kitty Keybindings Manager Plugin ==='
+remove_legacy_mapping() {
+    [ -f "$conf" ] || return 0
+    grep -qxF -- "$LEGACY_HEADER" "$conf" || return 0
+
+    if [ "$LIB_DRY" -eq 1 ]; then
+        say "  would: remove the pre-managed-block mapping from $conf"
+        return 0
+    fi
+    lib_backup_copy "$conf"
+    local tmp="$conf.kitty-plugins-tmp.$$"
+    awk -v hdr="$LEGACY_HEADER" '
+        $0 == hdr { skip = 1; next }
+        skip && $0 ~ /kittens\/keybindings\/keybindings\.py/ { skip = 0; next }
+        { skip = 0; print }
+    ' "$conf" > "$tmp"
+    mv -- "$tmp" "$conf"
+    say "  removed the pre-managed-block mapping from $conf"
+}
+
+# ==============================================================================
+# Uninstall
+# ==============================================================================
+if [ "$LIB_UNINSTALL" -eq 1 ]; then
+    say "Removing kitty-plugins from $target"
+
+    lib_remove_dir_if_ours "$kitten_dest" "$SCRIPT_DIR"
+    lib_block_remove "$BLOCK_NAME" "$conf"
+    remove_legacy_mapping
+
+    lib_report_removal
+    exit 0
+fi
+
+# ==============================================================================
+# Install
+# ==============================================================================
+say "Installing kitty-plugins ($LIB_MODE) into $target"
+if [ "$LIB_DRY" -eq 1 ]; then
+    say "(dry run — nothing will be written)"
+fi
+
+run mkdir -p -- "$kittens_dir"
+
+# The old installer used `ln -sfn`, which replaced whatever was at this path
+# without a word. install_file backs it up instead.
+install_file "$SCRIPT_DIR" "$kitten_dest"
+
+# Only if it is actually needed: this is a file in the repo, not in the target,
+# and an installer should not write to its own checkout for no reason.
+if [ ! -x "$SCRIPT_DIR/keybindings.py" ]; then
+    run chmod +x "$SCRIPT_DIR/keybindings.py"
+fi
+
+remove_legacy_mapping
+lib_block_install "$BLOCK_NAME" "$conf" \
+    "map $key kitten kittens/keybindings/keybindings.py"
+
+# ==============================================================================
+# What the kitten expects to find on the system
+# ==============================================================================
+say "Dependencies:"
+need_cmd python3 "required; the kitten is a Python script" || true
+need_cmd kitty   "required to run the kitten at all" || true
+
+say
+say "Done."
+say "  Press $key in Kitty to open the Keybindings Manager."
+say "  Standalone CLI: python3 $SCRIPT_DIR/keybindings.py list"

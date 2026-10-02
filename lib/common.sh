@@ -267,6 +267,30 @@ _lib_block_strip() {
     '
 }
 
+# Copy FILE aside once per run, leaving the original in place.
+#
+# Unlike backup_path, which moves a destination out of the way, this is for a
+# file we are about to edit in place and must not take away -- a shell rc, a
+# kitty.conf. The "once per run" matters: a single install can touch the same
+# file twice (install the managed block, then strip a legacy mapping), and
+# because every backup in a run shares LIB_STAMP, a second copy would overwrite
+# the first and leave a .bak holding an intermediate state rather than what the
+# user started with.
+lib_backup_copy() {
+    local file="$1" bak="$1.bak.$LIB_STAMP"
+
+    [ -f "$file" ] || return 0
+    if [ -e "$bak" ]; then
+        return 0
+    fi
+    if [ "$LIB_DRY" -eq 1 ]; then
+        say "  would: back up $file to $bak"
+        return 0
+    fi
+    say "  backing up existing $file to $bak"
+    cp -p -- "$file" "$bak"
+}
+
 # Put CONTENT inside NAME's block in FILE, adding or replacing it.
 # Does nothing at all when the file already says exactly this.
 lib_block_install() {
@@ -300,11 +324,7 @@ lib_block_install() {
     fi
 
     # Back up only when there is something of the user's to lose.
-    if [ -f "$file" ]; then
-        local bak="$file.bak.$LIB_STAMP"
-        say "  backing up existing $file to $bak"
-        cp -p -- "$file" "$bak"
-    fi
+    lib_backup_copy "$file"
 
     tmp="$file.lib-tmp.$$"
     printf '%s\n' "$desired" > "$tmp"
@@ -330,9 +350,7 @@ lib_block_remove() {
     fi
 
     desired="$(_lib_block_strip "$name" < "$file")"
-    local bak="$file.bak.$LIB_STAMP"
-    say "  backing up existing $file to $bak"
-    cp -p -- "$file" "$bak"
+    lib_backup_copy "$file"
 
     tmp="$file.lib-tmp.$$"
     if [ -n "$desired" ]; then
@@ -389,6 +407,40 @@ lib_remove_if_ours() {
 
 # For a package whose uninstall loop is its own (ahrymx.yazi globs a directory
 # rather than naming destinations), so it can still report one total.
+# The directory form of lib_remove_if_ours: a tree we copied and the user has
+# not modified is ours.
+#
+# Kept separate rather than folded into lib_remove_if_ours because recursive
+# deletion of a directory under someone's config is the most dangerous thing in
+# this library, and it should not hide inside the function people reach for by
+# habit. The guard is a full tree comparison, so a single edited byte anywhere
+# in the tree means it is kept.
+#
+# __pycache__ is excluded because running a Python kitten creates it inside the
+# installed copy; without that, a tree we did install would never compare equal
+# once it had been used.
+lib_remove_dir_if_ours() {
+    local dest="$1" src="$2"
+
+    [ -d "$dest" ] || [ -L "$dest" ] || return 0
+
+    # A symlink is handled by the file path: it is a link, not a tree.
+    if [ -L "$dest" ]; then
+        lib_remove_if_ours "$dest"
+        return 0
+    fi
+
+    if [ -d "$src" ] && diff -rq --exclude=__pycache__ --exclude='*.pyc' \
+        -- "$src" "$dest" >/dev/null 2>&1; then
+        run rm -r -f -- "$dest"
+        say "  removed $dest"
+        LIB_REMOVED=$((LIB_REMOVED + 1))
+    else
+        say "  kept $dest (not installed by this repo, or locally modified)"
+        LIB_KEPT=$((LIB_KEPT + 1))
+    fi
+}
+
 lib_removed() { LIB_REMOVED=$((LIB_REMOVED + 1)); }
 lib_kept()    { LIB_KEPT=$((LIB_KEPT + 1)); }
 
