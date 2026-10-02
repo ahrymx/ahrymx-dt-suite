@@ -110,7 +110,7 @@ def test_scripts_executable():
     launcher = PACKAGE_DIR / "scripts" / "settuings-launch.sh"
     installer = PACKAGE_DIR / "install.sh"
     checker = PACKAGE_DIR / "check.sh"
-    cpu_sensors = PACKAGE_DIR / "scripts" / "cpu-sensors.sh"
+    cpu_sensors = PACKAGE_DIR / "scripts" / "cpu-sensors.py"
 
     assert launcher.is_file() and os.access(launcher, os.X_OK)
     assert installer.is_file() and os.access(installer, os.X_OK)
@@ -119,9 +119,9 @@ def test_scripts_executable():
 
 
 def test_cpu_sensors_script_output():
-    cpu_sensors = PACKAGE_DIR / "scripts" / "cpu-sensors.sh"
+    cpu_sensors = PACKAGE_DIR / "scripts" / "cpu-sensors.py"
     res = subprocess.run([str(cpu_sensors)], capture_output=True, text=True, timeout=5)
-    assert res.returncode == 0, f"cpu-sensors.sh failed:\n{res.stderr}"
+    assert res.returncode == 0, f"cpu-sensors.py failed:\n{res.stderr}"
     data = json.loads(res.stdout)
     assert "text" in data
     assert "tooltip" in data

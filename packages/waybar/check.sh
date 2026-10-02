@@ -24,7 +24,7 @@ bad()   { printf '  FAIL  %s\n' "$*"; errors=$((errors + 1)); }
 # ------------------------------------------------------------------------------
 head_ "File Integrity"
 # ------------------------------------------------------------------------------
-for f in "config.jsonc" "style.css" "install.sh" "README.md" "scripts/settuings-launch.sh" "scripts/cpu-sensors.sh"; do
+for f in "config.jsonc" "style.css" "install.sh" "README.md" "scripts/settuings-launch.sh" "scripts/cpu-sensors.py"; do
     if [ -f "$f" ]; then
         ok "$f exists"
     else
@@ -33,7 +33,7 @@ for f in "config.jsonc" "style.css" "install.sh" "README.md" "scripts/settuings-
 done
 
 # Check script permissions
-for s in "install.sh" "scripts/settuings-launch.sh" "scripts/cpu-sensors.sh"; do
+for s in "install.sh" "scripts/settuings-launch.sh" "scripts/cpu-sensors.py"; do
     if [ -x "$s" ]; then
         ok "$s is executable"
     else

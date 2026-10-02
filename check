@@ -90,12 +90,15 @@ fi
 #=============================================================================
 
 # Selecting shell files by their shebang rather than by a *.sh extension.
-# packages/waybar/scripts/cpu-sensors.sh is 217 lines of Python with a
-# `#!/usr/bin/env python3` shebang, so the obvious `shellcheck *.sh` dies on
-# it with SC1071. Reading the first line gets that right without a
-# .shellcheckrc exclusion hiding the mislabel, and it also picks up the four
-# extensionless scripts (bootstrap, devpods, wf-record-yad, settuings-run)
-# that an extension glob misses.
+#
+# Four of the scripts here have no extension at all (bootstrap, check,
+# devpods, wf-record-yad, settuings-run), so an extension glob simply misses
+# them. And `shellcheck $(git ls-files '*.sh')` used to die with SC1071 on
+# waybar/scripts/cpu-sensors.sh, which was 217 lines of Python behind a
+# `#!/usr/bin/env python3` shebang; that file has since been renamed to .py,
+# but reading the first line is what makes the selection correct rather than
+# merely correct-for-now, and it needs no .shellcheckrc exclusion papering
+# over a mislabel.
 shell_files() {
     local f
     find . -type f \( -name '*.sh' -o -perm -u+x \) \

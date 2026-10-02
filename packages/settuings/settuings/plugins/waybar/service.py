@@ -175,7 +175,7 @@ class WaybarConfigService:
                 ],
             },
             "custom/cpu": {
-                "exec": "$HOME/.config/waybar/scripts/cpu-sensors.sh",
+                "exec": "$HOME/.config/waybar/scripts/cpu-sensors.py",
                 "return-type": "json",
                 "interval": 2,
                 "format": "{}",
@@ -393,7 +393,7 @@ class WaybarConfigService:
                 }
             if "custom/cpu" not in data:
                 data["custom/cpu"] = {
-                    "exec": "$HOME/.config/waybar/scripts/cpu-sensors.sh",
+                    "exec": "$HOME/.config/waybar/scripts/cpu-sensors.py",
                     "return-type": "json",
                     "interval": 2,
                     "format": "{}",
@@ -522,12 +522,12 @@ class WaybarConfigService:
                     shutil.copy2(package_style, style_target)
                     logger.info("Initialized Waybar style from %s to %s", package_style, style_target)
 
-            # Ensure scripts/cpu-sensors.sh exists in target directory
+            # Ensure scripts/cpu-sensors.py exists in target directory
             scripts_target_dir = target.parent / "scripts"
             scripts_target_dir.mkdir(parents=True, exist_ok=True)
-            cpu_script_target = scripts_target_dir / "cpu-sensors.sh"
+            cpu_script_target = scripts_target_dir / "cpu-sensors.py"
             if not cpu_script_target.exists():
-                package_script = _package_asset("scripts", "cpu-sensors.sh")
+                package_script = _package_asset("scripts", "cpu-sensors.py")
                 if package_script is not None:
                     shutil.copy2(package_script, cpu_script_target)
                     try:

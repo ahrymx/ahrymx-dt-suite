@@ -90,7 +90,7 @@ def test_waybar_service_save_to_new_target_path(tmp_path):
     assert str(target) in msg
     assert target.is_file()
     assert (tmp_path / "custom_config_dir" / "style.css").is_file()
-    assert (tmp_path / "custom_config_dir" / "scripts" / "cpu-sensors.sh").is_file()
+    assert (tmp_path / "custom_config_dir" / "scripts" / "cpu-sensors.py").is_file()
     assert (tmp_path / "custom_config_dir" / "config").is_symlink()
 
 

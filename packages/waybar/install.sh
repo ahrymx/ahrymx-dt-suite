@@ -90,9 +90,17 @@ if [ "$LIB_UNINSTALL" -eq 1 ]; then
     # the source, every copied file looks foreign and nothing is removed.
     lib_remove_if_ours "$target/config.jsonc"            "$REPO/config.jsonc"
     lib_remove_if_ours "$target/style.css"               "$REPO/style.css"
-    lib_remove_if_ours "$target/scripts/cpu-sensors.sh"  "$SCRIPTS_SRC/cpu-sensors.sh"
+    lib_remove_if_ours "$target/scripts/cpu-sensors.py"  "$SCRIPTS_SRC/cpu-sensors.py"
     lib_remove_if_ours "$bin_dir/settuings-launch"       "$SCRIPTS_SRC/settuings-launch.sh"
-    lib_remove_if_ours "$bin_dir/waybar-cpu-sensors"     "$SCRIPTS_SRC/cpu-sensors.sh"
+    lib_remove_if_ours "$bin_dir/waybar-cpu-sensors"     "$SCRIPTS_SRC/cpu-sensors.py"
+
+    # The name this script used to install, so an existing install is not
+    # orphaned by the rename. Both shapes are reclaimed: a copy, because the
+    # content is byte-identical to the renamed source, and a link, because
+    # readlink still reports a path under this repo even though that path no
+    # longer exists. settuings' waybar plugin also seeded this file, so it can
+    # be here without waybar's installer having put it here.
+    lib_remove_if_ours "$target/scripts/cpu-sensors.sh"  "$SCRIPTS_SRC/cpu-sensors.py"
 
     # $target/config is the relative link we create ourselves. readlink gives
     # "config.jsonc", which no owner-root test can recognise, so it needs its
@@ -141,12 +149,14 @@ if [ -f "$launcher_src" ]; then
     run chmod +x "$bin_dir/settuings-launch"
 fi
 
-# Install hardware cpu-sensors script
-cpu_sensor_src="$SCRIPTS_SRC/cpu-sensors.sh"
+# Install hardware cpu-sensors script. The installed name in $bin_dir stays
+# waybar-cpu-sensors across the .sh -> .py rename, so an existing bar that
+# calls it keeps working.
+cpu_sensor_src="$SCRIPTS_SRC/cpu-sensors.py"
 if [ -f "$cpu_sensor_src" ]; then
     run mkdir -p -- "$target/scripts"
-    install_file "$cpu_sensor_src" "$target/scripts/cpu-sensors.sh"
-    run chmod +x "$target/scripts/cpu-sensors.sh"
+    install_file "$cpu_sensor_src" "$target/scripts/cpu-sensors.py"
+    run chmod +x "$target/scripts/cpu-sensors.py"
     install_file "$cpu_sensor_src" "$bin_dir/waybar-cpu-sensors"
     run chmod +x "$bin_dir/waybar-cpu-sensors"
 fi

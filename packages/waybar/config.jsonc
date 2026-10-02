@@ -162,7 +162,7 @@
         ]
     },
     "custom/cpu": {
-        "exec": "$HOME/.config/waybar/scripts/cpu-sensors.sh",
+        "exec": "$HOME/.config/waybar/scripts/cpu-sensors.py",
         "return-type": "json",
         "interval": 2,
         "format": "{}",

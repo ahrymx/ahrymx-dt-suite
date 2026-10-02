@@ -12,7 +12,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import time
 
 STATE_FILE = "/tmp/waybar_cpu_prev"
