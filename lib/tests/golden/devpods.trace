@@ -50,9 +50,9 @@ PACKAGE devpods
 
 == UNINSTALL ==
     Uninstalling devpods from @SCRATCH@/clean/bin...
-      removed @SCRATCH@/clean/bin/devpods
       backing up existing @SCRATCH@/clean/home/.bashrc to @SCRATCH@/clean/home/.bashrc.bak.@STAMP@
       removed the devpods block from @SCRATCH@/clean/home/.bashrc
+      removed @SCRATCH@/clean/bin/devpods
     Uninstall finished: 1 removed, 0 kept.
   [@SCRATCH@/clean/bin]
   [@SCRATCH@/clean/home]
@@ -60,7 +60,38 @@ PACKAGE devpods
     f @SCRATCH@/clean/home/.bashrc.bak.@STAMP@
 
 == STATUS ==
-  UNSUPPORTED (no payload yet)
+  [before anything is installed]
+    devpods install state:
+      absent    file   @SCRATCH@/status/bin/devpods
+      absent    block  @SCRATCH@/status/home/.bashrc (block: devpods)
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [after a clean install]
+    devpods install state:
+      installed file   @SCRATCH@/status/bin/devpods
+      installed block  @SCRATCH@/status/home/.bashrc (block: devpods)
+    status: installed (2 of 2 installed)
+  [after installing again]
+    devpods install state:
+      installed file   @SCRATCH@/status/bin/devpods
+      installed block  @SCRATCH@/status/home/.bashrc (block: devpods)
+    status: installed (2 of 2 installed)
+  [after uninstalling]
+    devpods install state:
+      absent    file   @SCRATCH@/status/bin/devpods
+      absent    block  @SCRATCH@/status/home/.bashrc (block: devpods)
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [over a file of the user's at @SCRATCH@/status-modified/bin/devpods]
+    devpods install state:
+      modified  file   @SCRATCH@/status-modified/bin/devpods
+      absent    block  @SCRATCH@/status-modified/home/.bashrc (block: devpods)
+    status: partial (0 of 2 installed)
+    [exit 2]
+  [and what it would place]
+    devpods would place:
+      file   @SCRATCH@/status-modified/bin/devpods <- @REPO@/packages/devpods/devpods
+      block  @SCRATCH@/status-modified/home/.bashrc (block: devpods)
 
 == PREEXISTING ==
   [seeded]
@@ -85,9 +116,9 @@ PACKAGE devpods
     @SCRATCH@/seeded/bin/devpods.bak.@STAMP@: do not eat me
   [uninstall transcript]
     Uninstalling devpods from @SCRATCH@/seeded/bin...
-      removed @SCRATCH@/seeded/bin/devpods
       backing up existing @SCRATCH@/seeded/home/.bashrc to @SCRATCH@/seeded/home/.bashrc.bak.@STAMP@
       removed the devpods block from @SCRATCH@/seeded/home/.bashrc
+      removed @SCRATCH@/seeded/bin/devpods
     Uninstall finished: 1 removed, 0 kept.
   [filesystem]
     [@SCRATCH@/seeded/bin]
@@ -127,9 +158,9 @@ PACKAGE devpods
       f @SCRATCH@/othermode/home/.bashrc
   [uninstall transcript]
     Uninstalling devpods from @SCRATCH@/othermode/bin...
-      removed @SCRATCH@/othermode/bin/devpods
       backing up existing @SCRATCH@/othermode/home/.bashrc to @SCRATCH@/othermode/home/.bashrc.bak.@STAMP@
       removed the devpods block from @SCRATCH@/othermode/home/.bashrc
+      removed @SCRATCH@/othermode/bin/devpods
     Uninstall finished: 1 removed, 0 kept.
   [filesystem -- nothing of ours should be left]
     [@SCRATCH@/othermode/bin]

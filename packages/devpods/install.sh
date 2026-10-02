@@ -8,6 +8,8 @@
 #   ./install.sh -n|--dry-run    print what would happen, touch nothing
 #   ./install.sh -u|--uninstall  remove the binary and the PATH line
 #   ./install.sh -b|--bin-dir D  install somewhere else
+#   ./install.sh --status        report whether each destination is installed
+#   ./install.sh --payload       list what this package would place
 # =============================================================================
 set -euo pipefail
 
@@ -66,6 +68,8 @@ usage() {
 	  -n, --dry-run        Print what would happen, change nothing
 	      --no-path        Do not touch the shell rc (for distro packaging)
 	  -u, --uninstall      Remove devpods and the PATH line it added
+	      --status         Report whether each destination is installed
+	      --payload        List what this package would place
 	  -h, --help           Show this help message
 	EOF
     exit 0
@@ -166,21 +170,45 @@ remove_legacy_path_lines() {
 }
 
 # -----------------------------------------------------------------------------
+# What this package owns
+#
+# One executable, plus a managed block in whichever shell rc detect_shell_rc
+# picks. The rc row is conditional on --no-path, and correctly so: with
+# --no-path this package owns nothing in the rc, so there is nothing for
+# uninstall to take out and nothing for --status to report.
+#
+# RC_FILE is resolved here rather than in each branch, so both halves ask the
+# same question. detect_shell_rc only stats files and nothing has been written
+# yet, so hoisting it changes no answer.
+#
+# remove_legacy_path_lines is not a row, for the same reason kitty-plugins'
+# equivalent is not: it is a text fixup inside the user's file, applied on both
+# install and uninstall, and the awk is the whole of it.
+# -----------------------------------------------------------------------------
+RC_FILE=""
+PAYLOAD=("file|$SOURCE_BIN|$TARGET_BIN")
+if [ "$manage_path" -eq 1 ]; then
+    RC_FILE="$(detect_shell_rc)"
+    PAYLOAD+=("block|$BLOCK_NAME|$RC_FILE")
+fi
+
+lib_payload_modes devpods
+
+# -----------------------------------------------------------------------------
 # Uninstall Mode
 # -----------------------------------------------------------------------------
 if [ "$LIB_UNINSTALL" -eq 1 ]; then
     say "Uninstalling devpods from $NORM_INSTALL_DIR..."
 
-    if [ -e "$TARGET_BIN" ] || [ -L "$TARGET_BIN" ]; then
-        lib_remove_if_ours "$TARGET_BIN" "$SOURCE_BIN"
-    else
+    # Said before the payload is walked, because lib_payload_remove is silent
+    # about a destination that was never there, and this is worth saying.
+    if [ ! -e "$TARGET_BIN" ] && [ ! -L "$TARGET_BIN" ]; then
         warn "devpods was not found in $NORM_INSTALL_DIR"
     fi
 
     # The old installer never undid its own PATH edit.
+    lib_payload_remove
     if [ "$manage_path" -eq 1 ]; then
-        RC_FILE="$(detect_shell_rc)"
-        lib_block_remove "$BLOCK_NAME" "$RC_FILE"
         remove_legacy_path_lines "$RC_FILE"
     fi
 
@@ -201,7 +229,7 @@ fi
 run chmod +x "$SOURCE_BIN"
 run mkdir -p -- "$NORM_INSTALL_DIR"
 
-install_file "$SOURCE_BIN" "$TARGET_BIN"
+lib_payload_install
 run chmod 0755 "$TARGET_BIN"
 
 # -----------------------------------------------------------------------------
@@ -212,7 +240,6 @@ if [ "$manage_path" -eq 0 ]; then
 elif is_dir_in_path "$NORM_INSTALL_DIR"; then
     say "  $NORM_INSTALL_DIR is already on your \$PATH"
 else
-    RC_FILE="$(detect_shell_rc)"
     lib_block_install "$BLOCK_NAME" "$RC_FILE" "export PATH=\"$NORM_INSTALL_DIR:\$PATH\""
     say "  to activate in this terminal: source $RC_FILE"
 fi

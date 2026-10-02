@@ -174,6 +174,7 @@ configure() {
             SEED_FOREIGN="$base/applications/wf-record-yad.desktop"
             ;;
         devpods)
+            SUPPORTS_STATUS=1
             OTHER_MODE_ARGS=(--symlink)
             # Edits a shell rc file, so it needs a scratch HOME and the HOME
             # tree in the snapshot: the managed PATH block is as much a part of
