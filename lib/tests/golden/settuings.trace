@@ -12,11 +12,10 @@ PACKAGE settuings
       f @SCRATCH@/installed/bin/settuings
     [@SCRATCH@/installed/data]
       d @SCRATCH@/installed/data/settuings
-      d @SCRATCH@/installed/data/settuings/settuings
       d @SCRATCH@/installed/data/settuings/venv
       d @SCRATCH@/installed/data/settuings/venv/bin
-      f @SCRATCH@/installed/data/settuings/settuings/cli.py
       f @SCRATCH@/installed/data/settuings/uninstall.sh
+      f @SCRATCH@/installed/data/settuings/venv/bin/python
       f @SCRATCH@/installed/data/settuings/venv/bin/settuings
       f @SCRATCH@/installed/data/settuings/venv/pyvenv.cfg
     [@SCRATCH@/installed/applications]

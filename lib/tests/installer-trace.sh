@@ -177,19 +177,29 @@ seed_installed() {
 
     case "$pkg" in
         settuings)
+            # What a real install leaves: a venv (pyvenv.cfg is the marker
+            # python3 -m venv and uv both write), the console script pip put
+            # in it, the generated launcher, the generated uninstall helper
+            # and the desktop entry. The app payload lives inside the venv's
+            # site-packages, not beside it, so there is no settuings/ here.
             local app="$base/data/settuings"
-            mkdir -p "$app/venv/bin" "$app/settuings" "$base/bin" "$base/applications"
-            printf '#!/usr/bin/env bash\nexec "%s/venv/bin/settuings" "$@"\n' "$app" \
-                > "$base/bin/settuings"
-            chmod +x "$base/bin/settuings"
+            mkdir -p "$app/venv/bin" "$base/bin" "$base/applications"
+            printf 'home = /usr/bin\nversion = 3.13.5\n' > "$app/venv/pyvenv.cfg"
             printf '#!/usr/bin/env python3\nprint("stub")\n' > "$app/venv/bin/settuings"
             chmod +x "$app/venv/bin/settuings"
-            printf 'pyvenv stub\n' > "$app/venv/pyvenv.cfg"
-            printf '# stub app payload\n' > "$app/settuings/cli.py"
+            printf '#!/usr/bin/env python3\nstub\n' > "$app/venv/bin/python"
+            chmod +x "$app/venv/bin/python"
+            # The marker line the real launcher carries; uninstall keys on it.
+            {
+                printf '#!/usr/bin/env bash\n'
+                printf '# SettUings System Control Center Launcher\n'
+                printf '"%s/venv/bin/settuings" "$@"\n' "$app"
+            } > "$base/bin/settuings"
+            chmod +x "$base/bin/settuings"
             printf '#!/usr/bin/env bash\necho stub uninstall helper\n' > "$app/uninstall.sh"
             chmod +x "$app/uninstall.sh"
-            printf '[Desktop Entry]\nName=SettUings\nExec=%s/bin/settuings\n' "$base" \
-                > "$base/applications/settuings.desktop"
+            printf '[Desktop Entry]\nName=System Settings (settuings)\nExec=%s/bin/settuings\n' \
+                "$base" > "$base/applications/settuings.desktop"
             ;;
     esac
 }
