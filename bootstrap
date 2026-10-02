@@ -1,0 +1,360 @@
+#!/usr/bin/env bash
+#
+# bootstrap -- bring a machine to this repo's userspace setup.
+#
+#   git clone <this repo> && cd linux_configs_n_scripts && ./bootstrap --all
+#
+# Reads packages/<pkg>/package.meta, orders packages by their declared
+# `needs`, and delegates to each package's own install.sh. Every package
+# stays independently installable: this script adds ordering, dependency
+# reporting and one place to say "all of it", nothing else.
+#
+# Pure shell, because it runs on a Debian box that has just finished
+# installing and may not have much else. In particular it does not need make
+# or python3.
+#
+# Not `set -e`: a failure in one package is reported and the rest still run,
+# and the exit status reflects whether anything failed. Stopping at the first
+# error on a fresh machine would mean re-running and re-reading the whole
+# transcript to find out where it got to.
+
+# Every META_* variable is assigned by meta_load's eval, which shellcheck
+# cannot follow, so each read looks unassigned to it.
+# shellcheck disable=SC2154
+
+set -uo pipefail
+
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=lib/common.sh
+. "$HERE/lib/common.sh"
+# shellcheck source=lib/meta.sh
+. "$HERE/lib/meta.sh"
+# shellcheck source=lib/pkgmgr.sh
+. "$HERE/lib/pkgmgr.sh"
+
+META_PACKAGES="$HERE/packages"
+
+ACTION="install"
+WANT_ALL=0
+DEPS_MODE="report"       # report | install | skip
+ASSUME_YES=0
+FAILED=()
+
+usage() {
+    cat <<'EOF'
+bootstrap -- install this repo's userspace tooling.
+
+Usage:
+  ./bootstrap --list                 what is here, what it needs, what is missing
+  ./bootstrap --all                  install everything, in dependency order
+  ./bootstrap waybar kitty-plugins   install these, pulling in what they need
+  ./bootstrap --dry-run --all        print the whole plan, touch nothing
+  ./bootstrap --uninstall waybar     remove, in reverse dependency order
+  ./bootstrap --check                run each package's own checks
+
+Options:
+  -l, --list        list packages and exit
+  -a, --all         select every package
+      --check       run checks instead of installing
+  -n, --dry-run     pass --dry-run to each installer; never writes
+      --uninstall   uninstall instead of installing
+      --install-deps  actually install missing system packages (uses sudo)
+      --no-deps     do not look at system dependencies at all
+  -y, --yes         do not ask anything
+  -h, --help        this
+
+System dependencies are reported, not installed, unless you pass
+--install-deps. A tool that installs system packages as a side effect of
+being run is hard to trust and impossible to dry-run, so the privileged
+step is opt-in and always prints the command it would run.
+EOF
+}
+
+#=============================================================================
+# Arguments
+#=============================================================================
+
+SELECTED=()
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -l|--list)      ACTION="list" ;;
+        -a|--all)       WANT_ALL=1 ;;
+        --check)        ACTION="check" ;;
+        --uninstall)    ACTION="uninstall" ;;
+        -n|--dry-run)   LIB_DRY=1 ;;
+        --install-deps) DEPS_MODE="install" ;;
+        --no-deps)      DEPS_MODE="skip" ;;
+        -y|--yes)       ASSUME_YES=1 ;;
+        -h|--help)      usage; exit 0 ;;
+        -*)             printf 'unknown option: %s\n\n' "$1" >&2; usage >&2; exit 2 ;;
+        *)              SELECTED+=("$1") ;;
+    esac
+    shift
+done
+
+pkg_detect
+
+#=============================================================================
+# Selection
+#=============================================================================
+
+select_packages() {
+    local names=()
+
+    if [ "$WANT_ALL" -eq 1 ]; then
+        local pkg
+        while IFS= read -r pkg; do
+            names+=("$pkg")
+        done < <(meta_list)
+    elif [ "${#SELECTED[@]}" -gt 0 ]; then
+        names=("${SELECTED[@]}")
+    else
+        die "nothing selected -- name a package, or pass --all (--help for more)"
+    fi
+
+    [ "${#names[@]}" -gt 0 ] || die "no packages found in $META_PACKAGES"
+
+    meta_order "${names[@]}" || exit 1
+
+    if [ "$ACTION" = "uninstall" ]; then
+        # Reverse order: a package is removed before whatever it needed.
+        local reversed=() i
+        for ((i = ${#MO_ORDER[@]} - 1; i >= 0; i--)); do
+            reversed+=("${MO_ORDER[i]}")
+        done
+        MO_ORDER=("${reversed[@]}")
+    fi
+}
+
+#=============================================================================
+# --list
+#=============================================================================
+
+do_list() {
+    local pkg state missing
+
+    say "Packages in $META_PACKAGES"
+    say "Detected $PKG_DISTRO; package manager backend: $PKG_BACKEND"
+    if ! pkg_backend_implemented; then
+        say "(no backend for $PKG_DISTRO yet -- dependencies are listed, never installed)"
+    fi
+    say
+
+    while IFS= read -r pkg; do
+        meta_load "$META_PACKAGES/$pkg" || continue
+
+        if [ "$DEPS_MODE" = "skip" ] || ! pkg_backend_implemented; then
+            state="deps not checked"
+        else
+            # shellcheck disable=SC2086  # intentional split into arguments
+            missing="$(pkg_missing $META_deps $META_deps_optional | tr '\n' ' ')"
+            missing="${missing% }"
+            if [ -z "$missing" ]; then
+                state="all dependencies present"
+            else
+                state="missing: $missing"
+            fi
+        fi
+
+        say "$pkg"
+        [ -z "$META_summary" ] || say "    $META_summary"
+        [ -z "$META_needs" ]   || say "    needs:   $META_needs"
+        [ "$META_surface" = "any" ] || say "    surface: $META_surface"
+        say "    $state"
+        say
+    done < <(meta_list)
+
+    say "Install order for --all:"
+    local all=()
+    while IFS= read -r pkg; do all+=("$pkg"); done < <(meta_list)
+    if meta_order "${all[@]}"; then
+        say "    ${MO_ORDER[*]}"
+    fi
+}
+
+#=============================================================================
+# Dependencies
+#
+# Reported per package, so it is clear which package wants what, and then
+# summarised as one command so there is one thing to copy.
+#=============================================================================
+
+ALL_MISSING=()
+
+note_missing() {
+    local pkg="$1" kind="$2" name hint
+    shift 2
+    for name in "$@"; do
+        pkg_is_installed "$name" && continue
+
+        hint="$(pkg_unavailable_hint "$name")"
+        if [ -n "$hint" ]; then
+            warn "$pkg: $name ($kind) -- $hint"
+            continue
+        fi
+
+        say "  missing ($kind): $name"
+
+        local seen=0 existing
+        for existing in ${ALL_MISSING[@]+"${ALL_MISSING[@]}"}; do
+            [ "$existing" = "$name" ] && seen=1 && break
+        done
+        [ "$seen" -eq 1 ] || ALL_MISSING+=("$name")
+    done
+}
+
+check_dependencies() {
+    local pkg
+
+    [ "$DEPS_MODE" = "skip" ] && return 0
+
+    say "== Dependencies =="
+    if ! pkg_backend_implemented; then
+        warn "no package-manager backend for $PKG_DISTRO; listing what is needed"
+    fi
+
+    for pkg in "${MO_ORDER[@]}"; do
+        meta_load "$META_PACKAGES/$pkg" || continue
+        say "$pkg:"
+        # shellcheck disable=SC2086  # intentional split into arguments
+        note_missing "$pkg" required $META_deps
+        # shellcheck disable=SC2086  # intentional split into arguments
+        note_missing "$pkg" optional $META_deps_optional
+    done
+
+    if [ "${#ALL_MISSING[@]}" -eq 0 ]; then
+        say "Nothing missing."
+        say
+        return 0
+    fi
+
+    say
+    if [ "$DEPS_MODE" = "install" ]; then
+        pkg_install "${ALL_MISSING[@]}" || FAILED+=("system-dependencies")
+    else
+        say "To install these:"
+        say "    $(pkg_install_cmd "${ALL_MISSING[@]}")"
+        say "Or re-run with --install-deps. Continuing without them."
+    fi
+    say
+}
+
+#=============================================================================
+# Running a package
+#=============================================================================
+
+# Surface deliberately does not gate installation. waybar gets installed from
+# a TTY right after the OS is, before sway has ever started; if `surface:
+# wayland` skipped it there, --all on a fresh box would skip most of the repo.
+# It gates verification only, where the compositor really is required.
+surface_available() {
+    case "$1" in
+        any)     return 0 ;;
+        wayland) [ -n "${WAYLAND_DISPLAY:-}" ] ;;
+        *)       return 0 ;;
+    esac
+}
+
+run_one() {
+    local pkg="$1" dir="$META_PACKAGES/$1"
+    local script args=()
+
+    meta_load "$dir" || { FAILED+=("$pkg"); return 1; }
+
+    case "$ACTION" in
+        install)
+            script="$dir/$META_install"
+            # shellcheck disable=SC2206  # intentional split into arguments
+            args=(${META_install_args})
+            ;;
+        uninstall)
+            script="$dir/$META_install"
+            if [ -z "$META_uninstall_args" ]; then
+                warn "$pkg has no uninstall-args in package.meta -- skipped"
+                return 0
+            fi
+            # shellcheck disable=SC2206  # intentional split into arguments
+            args=(${META_uninstall_args})
+            ;;
+        check)
+            if [ -z "$META_check" ]; then
+                say "$pkg: no check script"
+                return 0
+            fi
+            if ! surface_available "$META_surface"; then
+                say "$pkg: skipped, needs a $META_surface session"
+                return 0
+            fi
+            script="$dir/$META_check"
+            ;;
+    esac
+
+    if [ ! -f "$script" ]; then
+        warn "$pkg: $script does not exist"
+        FAILED+=("$pkg")
+        return 1
+    fi
+
+    if [ "$LIB_DRY" -eq 1 ] && [ "$ACTION" != "check" ]; then
+        args+=(--dry-run)
+    fi
+
+    say "== $pkg =="
+    if ( cd -- "$dir" && bash "$script" ${args[@]+"${args[@]}"} ); then
+        say
+        return 0
+    fi
+
+    warn "$pkg: $(basename -- "$script") exited non-zero"
+    FAILED+=("$pkg")
+    say
+    return 1
+}
+
+#=============================================================================
+# Main
+#=============================================================================
+
+if [ "$ACTION" = "list" ]; then
+    do_list
+    exit 0
+fi
+
+select_packages
+
+say "Detected $PKG_DISTRO; package manager backend: $PKG_BACKEND"
+case "$ACTION" in
+    install)   say "Installing, in order: ${MO_ORDER[*]}" ;;
+    uninstall) say "Uninstalling, in reverse order: ${MO_ORDER[*]}" ;;
+    check)     say "Checking: ${MO_ORDER[*]}" ;;
+esac
+[ "$LIB_DRY" -eq 0 ] || say "(dry run -- nothing will be written)"
+say
+
+if [ "$ACTION" = "install" ]; then
+    check_dependencies
+fi
+
+if [ "$ACTION" = "install" ] && [ "$ASSUME_YES" -eq 0 ] && [ "$LIB_DRY" -eq 0 ] && [ -t 0 ]; then
+    printf 'Proceed? [Y/n]: '
+    read -r reply || reply=""
+    case "${reply:-y}" in
+        [Yy]|[Yy][Ee][Ss]) ;;
+        *) say "Nothing done."; exit 0 ;;
+    esac
+    say
+fi
+
+for pkg in "${MO_ORDER[@]}"; do
+    run_one "$pkg"
+done
+
+if [ "${#FAILED[@]}" -gt 0 ]; then
+    warn "failed: ${FAILED[*]}"
+    exit 1
+fi
+
+say "Done: ${MO_ORDER[*]}"
