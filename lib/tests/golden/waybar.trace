@@ -3,6 +3,7 @@ PACKAGE waybar
 == DRYRUN ==
     Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
       would: mkdir -p -- @SCRATCH@/clean/config/waybar
+      would: mkdir -p -- @SCRATCH@/clean/config/waybar/scripts
       would: mkdir -p -- @SCRATCH@/clean/bin
       copying @REPO@/packages/waybar/config.jsonc -> @SCRATCH@/clean/config/waybar/config.jsonc
       would: cp -R -- @REPO@/packages/waybar/config.jsonc @SCRATCH@/clean/config/waybar/config.jsonc
@@ -12,13 +13,12 @@ PACKAGE waybar
       would: ln -s -- config.jsonc @SCRATCH@/clean/config/waybar/config
       copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/clean/bin/settuings-launch
       would: cp -R -- @REPO@/packages/waybar/scripts/settuings-launch.sh @SCRATCH@/clean/bin/settuings-launch
-      would: chmod +x @SCRATCH@/clean/bin/settuings-launch
-      would: mkdir -p -- @SCRATCH@/clean/config/waybar/scripts
       copying @REPO@/packages/waybar/scripts/cpu-sensors.py -> @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
       would: cp -R -- @REPO@/packages/waybar/scripts/cpu-sensors.py @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
-      would: chmod +x @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
       copying @REPO@/packages/waybar/scripts/cpu-sensors.py -> @SCRATCH@/clean/bin/waybar-cpu-sensors
       would: cp -R -- @REPO@/packages/waybar/scripts/cpu-sensors.py @SCRATCH@/clean/bin/waybar-cpu-sensors
+      would: chmod +x @SCRATCH@/clean/bin/settuings-launch
+      would: chmod +x @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
       would: chmod +x @SCRATCH@/clean/bin/waybar-cpu-sensors
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
@@ -78,12 +78,12 @@ PACKAGE waybar
 
 == UNINSTALL ==
     Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
-      removed @SCRATCH@/clean/config/waybar/config.jsonc
-      removed @SCRATCH@/clean/config/waybar/style.css
+      removed @SCRATCH@/clean/bin/waybar-cpu-sensors
       removed @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
       removed @SCRATCH@/clean/bin/settuings-launch
-      removed @SCRATCH@/clean/bin/waybar-cpu-sensors
       removed @SCRATCH@/clean/config/waybar/config
+      removed @SCRATCH@/clean/config/waybar/style.css
+      removed @SCRATCH@/clean/config/waybar/config.jsonc
     Uninstall finished: 6 removed, 0 kept.
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/waybar
@@ -91,7 +91,68 @@ PACKAGE waybar
   [@SCRATCH@/clean/bin]
 
 == STATUS ==
-  UNSUPPORTED (no payload yet)
+  [before anything is installed]
+    waybar install state:
+      absent    file   @SCRATCH@/status/config/waybar/config.jsonc
+      absent    file   @SCRATCH@/status/config/waybar/style.css
+      absent    link   @SCRATCH@/status/config/waybar/config
+      absent    file   @SCRATCH@/status/bin/settuings-launch
+      absent    file   @SCRATCH@/status/config/waybar/scripts/cpu-sensors.py
+      absent    file   @SCRATCH@/status/bin/waybar-cpu-sensors
+      absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
+    status: absent (0 of 6 installed)
+    [exit 1]
+  [after a clean install]
+    waybar install state:
+      installed file   @SCRATCH@/status/config/waybar/config.jsonc
+      installed file   @SCRATCH@/status/config/waybar/style.css
+      installed link   @SCRATCH@/status/config/waybar/config
+      installed file   @SCRATCH@/status/bin/settuings-launch
+      installed file   @SCRATCH@/status/config/waybar/scripts/cpu-sensors.py
+      installed file   @SCRATCH@/status/bin/waybar-cpu-sensors
+      absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
+    status: installed (6 of 6 installed)
+  [after installing again]
+    waybar install state:
+      installed file   @SCRATCH@/status/config/waybar/config.jsonc
+      installed file   @SCRATCH@/status/config/waybar/style.css
+      installed link   @SCRATCH@/status/config/waybar/config
+      installed file   @SCRATCH@/status/bin/settuings-launch
+      installed file   @SCRATCH@/status/config/waybar/scripts/cpu-sensors.py
+      installed file   @SCRATCH@/status/bin/waybar-cpu-sensors
+      absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
+    status: installed (6 of 6 installed)
+  [after uninstalling]
+    waybar install state:
+      absent    file   @SCRATCH@/status/config/waybar/config.jsonc
+      absent    file   @SCRATCH@/status/config/waybar/style.css
+      absent    link   @SCRATCH@/status/config/waybar/config
+      absent    file   @SCRATCH@/status/bin/settuings-launch
+      absent    file   @SCRATCH@/status/config/waybar/scripts/cpu-sensors.py
+      absent    file   @SCRATCH@/status/bin/waybar-cpu-sensors
+      absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
+    status: absent (0 of 6 installed)
+    [exit 1]
+  [over a file of the user's at @SCRATCH@/status-modified/config/waybar/style.css]
+    waybar install state:
+      absent    file   @SCRATCH@/status-modified/config/waybar/config.jsonc
+      modified  file   @SCRATCH@/status-modified/config/waybar/style.css
+      absent    link   @SCRATCH@/status-modified/config/waybar/config
+      absent    file   @SCRATCH@/status-modified/bin/settuings-launch
+      absent    file   @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.py
+      absent    file   @SCRATCH@/status-modified/bin/waybar-cpu-sensors
+      absent    legacy @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.sh
+    status: partial (0 of 6 installed)
+    [exit 2]
+  [and what it would place]
+    waybar would place:
+      file   @SCRATCH@/status-modified/config/waybar/config.jsonc <- @REPO@/packages/waybar/config.jsonc
+      file   @SCRATCH@/status-modified/config/waybar/style.css <- @REPO@/packages/waybar/style.css
+      link   @SCRATCH@/status-modified/config/waybar/config -> config.jsonc
+      file   @SCRATCH@/status-modified/bin/settuings-launch <- @REPO@/packages/waybar/scripts/settuings-launch.sh
+      file   @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.py <- @REPO@/packages/waybar/scripts/cpu-sensors.py
+      file   @SCRATCH@/status-modified/bin/waybar-cpu-sensors <- @REPO@/packages/waybar/scripts/cpu-sensors.py
+      legacy @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.sh (an older version placed this)
 
 == PREEXISTING ==
   [seeded]
@@ -129,12 +190,12 @@ PACKAGE waybar
     @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
   [uninstall transcript]
     Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
-      removed @SCRATCH@/seeded/config/waybar/config.jsonc
-      removed @SCRATCH@/seeded/config/waybar/style.css
+      removed @SCRATCH@/seeded/bin/waybar-cpu-sensors
       removed @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.py
       removed @SCRATCH@/seeded/bin/settuings-launch
-      removed @SCRATCH@/seeded/bin/waybar-cpu-sensors
       removed @SCRATCH@/seeded/config/waybar/config
+      removed @SCRATCH@/seeded/config/waybar/style.css
+      removed @SCRATCH@/seeded/config/waybar/config.jsonc
     Uninstall finished: 6 removed, 0 kept.
   [filesystem]
     [@SCRATCH@/seeded/config]
@@ -152,8 +213,8 @@ PACKAGE waybar
     l @SCRATCH@/foreign/bin/settuings-launch -> @SCRATCH@/foreign/elsewhere/other.conf
   [uninstall transcript]
     Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
-      kept @SCRATCH@/foreign/config/waybar/style.css (not installed by this repo, or locally modified)
       kept @SCRATCH@/foreign/bin/settuings-launch (not installed by this repo, or locally modified)
+      kept @SCRATCH@/foreign/config/waybar/style.css (not installed by this repo, or locally modified)
     Uninstall finished: 0 removed, 2 kept.
   [filesystem -- must be unchanged from seeded]
     [@SCRATCH@/foreign/config]
@@ -188,12 +249,12 @@ PACKAGE waybar
       l @SCRATCH@/othermode/bin/waybar-cpu-sensors -> @REPO@/packages/waybar/scripts/cpu-sensors.py
   [uninstall transcript]
     Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
-      removed @SCRATCH@/othermode/config/waybar/config.jsonc
-      removed @SCRATCH@/othermode/config/waybar/style.css
+      removed @SCRATCH@/othermode/bin/waybar-cpu-sensors
       removed @SCRATCH@/othermode/config/waybar/scripts/cpu-sensors.py
       removed @SCRATCH@/othermode/bin/settuings-launch
-      removed @SCRATCH@/othermode/bin/waybar-cpu-sensors
       removed @SCRATCH@/othermode/config/waybar/config
+      removed @SCRATCH@/othermode/config/waybar/style.css
+      removed @SCRATCH@/othermode/config/waybar/config.jsonc
     Uninstall finished: 6 removed, 0 kept.
   [filesystem -- nothing of ours should be left]
     [@SCRATCH@/othermode/config]

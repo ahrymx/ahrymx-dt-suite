@@ -11,6 +11,8 @@
 #   ./install.sh --dry-run    preview actions without modifying anything
 #   ./install.sh --uninstall  remove links/files created by this script
 #   ./install.sh --target DIR install into custom directory
+#   ./install.sh --status     report whether each destination is installed
+#   ./install.sh --payload    list what this package would place
 # ==============================================================================
 
 set -euo pipefail
@@ -56,6 +58,8 @@ usage() {
 	  ./install.sh --uninstall  remove files/links created by this script
 	  ./install.sh --target DIR install into custom directory
 	  ./install.sh --bin-dir DIR install launcher into custom bin dir
+	  ./install.sh --status     report whether each destination is installed
+	  ./install.sh --payload    list what this package would place
 
 	Existing configs are backed up to <name>.bak.<timestamp> before replacement.
 	EOF
@@ -81,39 +85,45 @@ if [ -z "$target" ]; then
 fi
 
 # ==============================================================================
+# What this package owns
+#
+# Stated once, in the order it is installed; removal walks it backwards.
+#
+# Two rows exist only because of history and are worth reading as such. The
+# bin_dir copy of cpu-sensors keeps the name waybar-cpu-sensors across the
+# .sh -> .py rename, so a bar that already calls it keeps working; and the
+# legacy row reclaims the name this script used to install under $target, so an
+# existing install is not orphaned by that rename. Both shapes of the old name
+# are reclaimed: a copy, because its bytes still equal the renamed source, and a
+# link, because readlink reports a path under this repo even though that path no
+# longer exists. settuings' waybar plugin also seeds that file, so it can be
+# there without this installer having put it there.
+# ==============================================================================
+PAYLOAD=(
+    "file|$REPO/config.jsonc|$target/config.jsonc"
+    "file|$REPO/style.css|$target/style.css"
+
+    # Waybar reads either "config" or "config.jsonc", so the former points at
+    # the latter and both names work. Relative on purpose, so it survives the
+    # directory being moved -- and that relative target is exactly why this
+    # needs a link row rather than a file row.
+    "link|config.jsonc|$target/config"
+
+    "file|$SCRIPTS_SRC/settuings-launch.sh|$bin_dir/settuings-launch"
+    "file|$SCRIPTS_SRC/cpu-sensors.py|$target/scripts/cpu-sensors.py"
+    "file|$SCRIPTS_SRC/cpu-sensors.py|$bin_dir/waybar-cpu-sensors"
+
+    "legacy|$SCRIPTS_SRC/cpu-sensors.py|$target/scripts/cpu-sensors.sh"
+)
+
+lib_payload_modes waybar
+
+# ==============================================================================
 # Uninstall Mode
 # ==============================================================================
 if [ "$LIB_UNINSTALL" -eq 1 ]; then
     say "Uninstalling Waybar taskbar configs linked from $REPO..."
-
-    # dest <- src, so a copy install can be recognised by content. Without
-    # the source, every copied file looks foreign and nothing is removed.
-    lib_remove_if_ours "$target/config.jsonc"            "$REPO/config.jsonc"
-    lib_remove_if_ours "$target/style.css"               "$REPO/style.css"
-    lib_remove_if_ours "$target/scripts/cpu-sensors.py"  "$SCRIPTS_SRC/cpu-sensors.py"
-    lib_remove_if_ours "$bin_dir/settuings-launch"       "$SCRIPTS_SRC/settuings-launch.sh"
-    lib_remove_if_ours "$bin_dir/waybar-cpu-sensors"     "$SCRIPTS_SRC/cpu-sensors.py"
-
-    # The name this script used to install, so an existing install is not
-    # orphaned by the rename. Both shapes are reclaimed: a copy, because the
-    # content is byte-identical to the renamed source, and a link, because
-    # readlink still reports a path under this repo even though that path no
-    # longer exists. settuings' waybar plugin also seeded this file, so it can
-    # be here without waybar's installer having put it here.
-    lib_remove_if_ours "$target/scripts/cpu-sensors.sh"  "$SCRIPTS_SRC/cpu-sensors.py"
-
-    # $target/config is the relative link we create ourselves. readlink gives
-    # "config.jsonc", which no owner-root test can recognise, so it needs its
-    # own check rather than being quietly left behind forever.
-    if [ -L "$target/config" ] && [ "$(readlink -- "$target/config")" = "config.jsonc" ]; then
-        run rm -f -- "$target/config"
-        say "  removed $target/config"
-        lib_removed
-    elif [ -e "$target/config" ] || [ -L "$target/config" ]; then
-        say "  kept $target/config (not created by this repo)"
-        lib_kept
-    fi
-
+    lib_payload_remove
     lib_report_removal
     exit 0
 fi
@@ -123,43 +133,16 @@ fi
 # ==============================================================================
 say "Installing Waybar taskbar to $target (mode: $LIB_MODE)..."
 run mkdir -p -- "$target"
+run mkdir -p -- "$target/scripts"
 run mkdir -p -- "$bin_dir"
 
-install_file "$REPO/config.jsonc" "$target/config.jsonc"
-install_file "$REPO/style.css" "$target/style.css"
+lib_payload_install
 
-# Waybar reads either "config" or "config.jsonc"; point the former at the
-# latter so both names work. This one is a relative link on purpose, so it
-# survives the directory being moved, which is why it does not go through
-# install_file.
-if [ -e "$target/config" ] || [ -L "$target/config" ]; then
-    if points_into_repo "$target/config" || [ -L "$target/config" ]; then
-        run rm -f -- "$target/config"
-    fi
-fi
-if [ ! -e "$target/config" ] && [ ! -L "$target/config" ]; then
-    say "  linking $target/config -> config.jsonc"
-    run ln -s -- config.jsonc "$target/config"
-fi
-
-# Install settuings-launch script
-launcher_src="$SCRIPTS_SRC/settuings-launch.sh"
-if [ -f "$launcher_src" ]; then
-    install_file "$launcher_src" "$bin_dir/settuings-launch"
-    run chmod +x "$bin_dir/settuings-launch"
-fi
-
-# Install hardware cpu-sensors script. The installed name in $bin_dir stays
-# waybar-cpu-sensors across the .sh -> .py rename, so an existing bar that
-# calls it keeps working.
-cpu_sensor_src="$SCRIPTS_SRC/cpu-sensors.py"
-if [ -f "$cpu_sensor_src" ]; then
-    run mkdir -p -- "$target/scripts"
-    install_file "$cpu_sensor_src" "$target/scripts/cpu-sensors.py"
-    run chmod +x "$target/scripts/cpu-sensors.py"
-    install_file "$cpu_sensor_src" "$bin_dir/waybar-cpu-sensors"
-    run chmod +x "$bin_dir/waybar-cpu-sensors"
-fi
+# The payload places the files; these three are the ones that have to be
+# executable afterwards.
+run chmod +x "$bin_dir/settuings-launch"
+run chmod +x "$target/scripts/cpu-sensors.py"
+run chmod +x "$bin_dir/waybar-cpu-sensors"
 
 #==============================================================================
 # What the bar expects to find on the system

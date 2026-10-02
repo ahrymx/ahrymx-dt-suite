@@ -156,6 +156,7 @@ configure() {
             SEED_FOREIGN="$base/config/yazi/keymap.toml"
             ;;
         waybar)
+            SUPPORTS_STATUS=1
             OTHER_MODE_ARGS=(--link)
             INSTALL_ARGS=(--target "$base/config/waybar" --bin-dir "$base/bin")
             UNINSTALL_ARGS=(--uninstall --target "$base/config/waybar" --bin-dir "$base/bin")

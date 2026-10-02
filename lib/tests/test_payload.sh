@@ -407,6 +407,58 @@ rt "dir, user's own"   modified  "dir|$SRC/tree|$DEST/config/tree"
 reset_dest
 rt "dir, never installed" absent "dir|$SRC/tree|$DEST/config/tree"
 
+# A relative link is the point of this kind: readlink gives back the literal
+# string, which no owner-root test can recognise, and the link survives the
+# directory it lives in being moved.
+reset_dest; mkdir -p "$DEST/config"
+printf 'the real config\n' > "$DEST/config/config.jsonc"
+ln -s -- config.jsonc "$DEST/config/config"
+rt "link, ours"        installed "link|config.jsonc|$DEST/config/config"
+
+# readlink reports a dangling link's target, so removal still recognises ours
+# after the file it points at has already gone -- which is what happens when the
+# payload is walked backwards.
+reset_dest; mkdir -p "$DEST/config"
+ln -s -- config.jsonc "$DEST/config/config"
+rt "link, ours but dangling" installed "link|config.jsonc|$DEST/config/config"
+
+reset_dest; mkdir -p "$DEST/config"
+ln -s -- somewhere-else.jsonc "$DEST/config/config"
+rt "link, retargeted by the user" modified "link|config.jsonc|$DEST/config/config"
+
+reset_dest; mkdir -p "$DEST/config"
+printf 'the user replaced the link with a real file\n' > "$DEST/config/config"
+rt "link, now a real file" modified "link|config.jsonc|$DEST/config/config"
+
+reset_dest
+rt "link, never created" absent "link|config.jsonc|$DEST/config/config"
+
+# Install: a link row is a link in copy mode too, because the literal target is
+# the whole reason the row exists.
+for mode in link copy; do
+    reset_dest; mkdir -p "$DEST/config"
+    LIB_MODE="$mode"
+    PAYLOAD=("link|config.jsonc|$DEST/config/config")
+    lib_payload_install > /dev/null 2>&1
+    is "a link row is a link in $mode mode" "config.jsonc" \
+        "$(readlink -- "$DEST/config/config")"
+done
+LIB_MODE="link"
+
+# Any symlink there is replaced; a regular file of the user's is not.
+reset_dest; mkdir -p "$DEST/config"
+ln -s -- /etc/hostname "$DEST/config/config"
+PAYLOAD=("link|config.jsonc|$DEST/config/config")
+lib_payload_install > /dev/null 2>&1
+is "a stale link is retargeted" "config.jsonc" "$(readlink -- "$DEST/config/config")"
+
+reset_dest; mkdir -p "$DEST/config"
+printf "the user's own file\n" > "$DEST/config/config"
+PAYLOAD=("link|config.jsonc|$DEST/config/config")
+lib_payload_install > /dev/null 2>&1
+is "a real file is not replaced by a link" "the user's own file" \
+    "$(cat -- "$DEST/config/config")"
+
 reset_dest; mkdir -p "$DEST/bin"
 printf '%s\nexec tool "$@"\n' "$MARKER" > "$DEST/bin/launcher"
 rt "gen, ours"         installed "gen|$MARKER|$DEST/bin/launcher"

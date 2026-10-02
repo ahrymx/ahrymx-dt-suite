@@ -563,6 +563,17 @@ lib_report_removal() {
 #           and uv write, and the cheapest possible proof that a directory is
 #           a venv we made rather than something the user put there.
 #
+#   link    A=the literal link target, B=the destination.
+#           For a symlink this repo creates whose target is a string rather
+#           than a path into the checkout: waybar's $target/config -> "config.jsonc",
+#           relative on purpose so it survives the directory being moved. Not
+#           the same as a file row in link mode, whose target is an absolute
+#           path into the checkout and which a copy install writes as a copy;
+#           a link row is a link in both modes, because the relative name is
+#           the point. Ours when readlink says exactly A, which is a test no
+#           owner-root check can make -- which is why this destination used to
+#           be the one hand-written exception in waybar's uninstall.
+#
 #   block   A=block name, B=the file it lives in.
 #           A delimited region inside a file somebody else owns: a shell rc,
 #           kitty.conf. Ours when lib_block_present says so. Removal takes the
@@ -600,7 +611,7 @@ _lib_payload_split() {
     [ -n "$_PL_KIND" ] || die "payload row has no kind: $row"
     [ -n "$_PL_B" ] || die "payload row has no destination: $row"
     case "$_PL_KIND" in
-        file|dir|gen|tree|block|app|legacy) : ;;
+        file|dir|link|gen|tree|block|app|legacy) : ;;
         *) die "unknown payload kind '$_PL_KIND' in row: $row" ;;
     esac
 }
@@ -625,6 +636,25 @@ _lib_payload_count() {
 # four are skipped here and still carry their weight in the other two
 # behaviours, which is the whole point -- the destination is stated once even
 # when only one half of it can be generic.
+# Make DEST a symlink to the literal string WANT.
+#
+# Any symlink already there is replaced without a backup: either it is ours, or
+# it is a link to something this row is about to supersede, and a link costs
+# nothing to recreate. A regular file is left alone, because it is the user's --
+# which is also why this does not go through install_file: there is no source
+# file here to back anything up against.
+_lib_payload_install_link() {
+    local want="$1" dest="$2"
+
+    if [ -L "$dest" ]; then
+        run rm -f -- "$dest"
+    fi
+    if [ ! -e "$dest" ] && [ ! -L "$dest" ]; then
+        say "  linking $dest -> $want"
+        run ln -s -- "$want" "$dest"
+    fi
+}
+
 lib_payload_install() {
     local i
     for ((i = 0; i < $(_lib_payload_count); i++)); do
@@ -639,6 +669,7 @@ lib_payload_install() {
                     || die "payload source is missing from the checkout: $_PL_A"
                 install_file "$_PL_A" "$_PL_B"
                 ;;
+            link)     _lib_payload_install_link "$_PL_A" "$_PL_B" ;;
             *)        : ;;
         esac
     done
@@ -687,6 +718,28 @@ lib_remove_built_dir_if_ours() {
     fi
 }
 
+# A symlink of ours is ours only if it still points where we pointed it.
+#
+#   lib_remove_link_if_ours DEST WANTED_TARGET
+#
+# readlink works on a dangling link, so a link whose target has since been
+# removed is still recognised -- which matters when removal walks backwards and
+# takes the target out first.
+lib_remove_link_if_ours() {
+    local dest="$1" want="$2"
+
+    [ -e "$dest" ] || [ -L "$dest" ] || return 0
+
+    if [ -L "$dest" ] && [ "$(readlink -- "$dest")" = "$want" ]; then
+        run rm -f -- "$dest"
+        say "  removed $dest"
+        lib_removed
+    else
+        say "  kept $dest (not installed by this repo, or locally modified)"
+        lib_kept
+    fi
+}
+
 # Something the program wrote at runtime. Present means remove it.
 lib_remove_app_file() {
     local dest="$1"
@@ -710,6 +763,7 @@ lib_payload_remove() {
         case "$_PL_KIND" in
             file|legacy) lib_remove_if_ours "$_PL_B" "$_PL_A" ;;
             dir)         lib_remove_dir_if_ours "$_PL_B" "$_PL_A" ;;
+            link)        lib_remove_link_if_ours "$_PL_B" "$_PL_A" ;;
             gen)         lib_remove_generated_if_ours "$_PL_B" "$_PL_A" ;;
             tree)        lib_remove_built_dir_if_ours "$_PL_B" "$_PL_A" ;;
             block)       lib_block_remove "$_PL_A" "$_PL_B" ;;
@@ -739,6 +793,15 @@ _lib_payload_state() {
             elif points_into_repo "$b"; then
                 printf 'installed'
             elif [ ! -L "$b" ] && [ -f "$b" ] && [ -f "$a" ] && cmp -s -- "$a" "$b"; then
+                printf 'installed'
+            else
+                printf 'modified'
+            fi
+            ;;
+        link)
+            if [ ! -e "$b" ] && [ ! -L "$b" ]; then
+                printf 'absent'
+            elif [ -L "$b" ] && [ "$(readlink -- "$b")" = "$a" ]; then
                 printf 'installed'
             else
                 printf 'modified'
@@ -891,6 +954,8 @@ lib_payload_print() {
         case "$_PL_KIND" in
             file|dir)
                 printf '  %-6s %s <- %s\n' "$_PL_KIND" "$_PL_B" "$_PL_A" ;;
+            link)
+                printf '  %-6s %s -> %s\n' "$_PL_KIND" "$_PL_B" "$_PL_A" ;;
             gen)
                 printf '  %-6s %s (generated)\n' "$_PL_KIND" "$_PL_B" ;;
             tree)
