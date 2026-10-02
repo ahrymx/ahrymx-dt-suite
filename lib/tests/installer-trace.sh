@@ -204,6 +204,7 @@ configure() {
             # runs rm -rf on a directory the user named, and seed_installed()
             # can fabricate its input without a venv.
             SUPPORTS_INSTALL=0
+            SUPPORTS_STATUS=1
             # --terminal is passed so detect_terminal's answer, which depends
             # on which terminal emulators the host has, stays out of the golden.
             INSTALL_ARGS=(-y --bin-dir "$base/bin" --app-dir "$base/data/settuings" \
@@ -404,6 +405,27 @@ if [ "$SUPPORTS_INSTALL" -eq 0 ]; then
     transcript "${UNINSTALL_ARGS[@]}"
     printf '  [filesystem -- both crash logs must be gone]\n'
     snapshot_all | sed 's/^/  /'
+
+    # Same readings as the full sequence below, minus the ones that need an
+    # install to have run: against a fabricated install, and against a tree this
+    # repo never touched.
+    printf '\n== STATUS ==\n'
+    if [ "$SUPPORTS_STATUS" -eq 0 ]; then
+        printf '  UNSUPPORTED (no payload yet)\n'
+    else
+        configure "$scratch/status-seeded"
+        seed_installed "$scratch/status-seeded"
+        status_report "against a fabricated install"
+
+        configure "$scratch/status-foreign"
+        mkdir -p "$scratch/status-foreign/bin"
+        printf 'a binary this repo has nothing to do with\n' \
+            > "$scratch/status-foreign/bin/settuings"
+        status_report "over a binary of the user's at @SCRATCH@/status-foreign/bin/settuings"
+
+        printf '  [and what it would place]\n'
+        transcript --payload "${INSTALL_ARGS[@]}"
+    fi
     exit 0
 fi
 

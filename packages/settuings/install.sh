@@ -126,6 +126,8 @@ Options:
   -y, --yes               Non-interactive mode (accept all defaults without prompting)
   -n, --dry-run           Print what would happen and touch nothing (implies -y)
   --uninstall             Uninstall SettUings using configured/prompted paths
+  --status                Report whether each destination is installed
+  --payload               List what this package would place
   -h, --help              Show this help message
 
 Examples:
@@ -134,6 +136,7 @@ Examples:
   ./install.sh --bin-dir ~/bin      # Custom binary location
   ./install.sh --dry-run            # Show the whole plan without building anything
   ./install.sh --uninstall          # Remove installed files
+  ./install.sh --status             # Say what is installed, change nothing
 USAGE
 }
 
@@ -199,6 +202,14 @@ while [[ $# -gt 0 ]]; do
             ;;
         --uninstall)
             DO_UNINSTALL="true"
+            shift
+            ;;
+        --status)
+            LIB_STATUS=1
+            shift
+            ;;
+        --payload)
+            LIB_PAYLOAD=1
             shift
             ;;
         -h|--help)
@@ -278,43 +289,52 @@ LAUNCHER_MARKER="# SettUings System Control Center Launcher"
 DESKTOP_MARKER="Name=System Settings (settuings)"
 HELPER_MARKER="Uninstalling SettUings..."
 
-# A generated file is ours if it is a real file carrying our marker line.
-# A symlink is never ours: we only ever write regular files.
-generated_is_ours() {
-    local path="$1" marker="$2"
-    [ -f "$path" ] || return 1
-    if [ -L "$path" ]; then
-        return 1
+# Every one of those tests is now a payload row, so this installer states its
+# destinations once like the other five, and generated_is_ours, remove_generated
+# and remove_crash_log are gone. The kinds map exactly onto what each thing is:
+#
+#   gen   the three files this script writes from a heredoc, each recognised
+#         by the marker line above
+#   tree  the venv, recognised by pyvenv.cfg
+#   app   the crash log, which nothing here writes -- the app does
+#
+# Called once the three paths are known, which happens at a different point in
+# each mode: from flags in a query, from prompts otherwise.
+build_payload() {
+    PAYLOAD=(
+        "gen|$LAUNCHER_MARKER|${BIN_DIR}/settuings"
+        "gen|$DESKTOP_MARKER|${DESKTOP_DIR}/settuings.desktop"
+        "tree|pyvenv.cfg|${APP_DIR}/venv"
+        "gen|$HELPER_MARKER|${APP_DIR}/uninstall.sh"
+        "app|-|${APP_DIR}/crash.log"
+    )
+
+    # settuings/cli.py's crash handler deliberately writes under
+    # $XDG_DATA_HOME/settuings and NOT --app-dir, and its docstring says why:
+    # --app-dir can be /opt/settuings for a system-wide install, which the user
+    # running the app cannot write to. So the two are the same path for a default
+    # install and different for every other one, and both have to be looked at.
+    XDG_CRASH_LOG="${XDG_DATA_HOME:-$HOME/.local/share}/settuings/crash.log"
+    if [ "$XDG_CRASH_LOG" != "${APP_DIR}/crash.log" ]; then
+        PAYLOAD+=("app|-|$XDG_CRASH_LOG")
     fi
-    grep -qF -- "$marker" "$path" 2>/dev/null
 }
 
-# The crash log is the one thing under APP_DIR that this installer did not
-# create: settuings/cli.py's crash handler writes it. So it needs no marker
-# test -- nothing else writes a file by that name there -- but it does need to
-# be looked for in two places; see the call site.
-remove_crash_log() {
-    local path="$1"
-    [ -f "$path" ] || return 0
-    run rm -f -- "$path"
-    log_success "Removed crash log: $path"
-    lib_removed
-}
-
-remove_generated() {
-    local path="$1" marker="$2" what="$3"
-    if [ ! -e "$path" ] && [ ! -L "$path" ]; then
-        return 0
-    fi
-    if generated_is_ours "$path" "$marker"; then
-        run rm -f -- "$path"
-        log_success "Removed ${what}: ${path}"
-        lib_removed
-    else
-        log_warn "Kept ${what}: ${path} (not created by this installer)"
-        lib_kept
-    fi
-}
+# ------------------------------------------------------------------------------
+# QUERY MODES
+#
+# --status and --payload answer from the payload, so they need the three paths
+# and nothing else. They take them from flags or defaults and never prompt: a
+# question about the machine should not ask the operator questions back, and it
+# has to be usable from a script. No banner either, for the same reason.
+# ------------------------------------------------------------------------------
+if [ "$LIB_STATUS" -eq 1 ] || [ "$LIB_PAYLOAD" -eq 1 ]; then
+    [ -n "$BIN_DIR" ]     || BIN_DIR="$DEFAULT_BIN_DIR"
+    [ -n "$APP_DIR" ]     || APP_DIR="$DEFAULT_APP_DIR"
+    [ -n "$DESKTOP_DIR" ] || DESKTOP_DIR="$DEFAULT_DESKTOP_DIR"
+    build_payload
+    lib_payload_modes settuings
+fi
 
 # ------------------------------------------------------------------------------
 # UNINSTALL MODE
@@ -334,40 +354,14 @@ if [ "${DO_UNINSTALL}" = "true" ]; then
     fi
 
     echo ""
-    remove_generated "${BIN_DIR}/settuings" "$LAUNCHER_MARKER" "launcher"
-    remove_generated "${DESKTOP_DIR}/settuings.desktop" "$DESKTOP_MARKER" "desktop entry"
+    build_payload
+    lib_payload_remove
 
-    # The application directory is taken apart piece by piece rather than
-    # rm -rf'd whole. Everything this installer puts in it is named below, so
-    # anything else -- notes, a file the user dropped in, a mistyped
-    # --app-dir pointing somewhere real -- survives, and the directory is
-    # removed only once it is empty.
+    # The application directory is taken apart piece by piece -- by the payload
+    # rows above -- rather than rm -rf'd whole, so anything else in it (notes, a
+    # file the user dropped in, a mistyped --app-dir pointing somewhere real)
+    # survives and the directory itself goes only once it is empty.
     if [ -d "${APP_DIR}" ]; then
-        if [ -f "${APP_DIR}/venv/pyvenv.cfg" ]; then
-            run rm -rf -- "${APP_DIR}/venv"
-            log_success "Removed virtual environment: ${APP_DIR}/venv"
-            lib_removed
-        elif [ -e "${APP_DIR}/venv" ]; then
-            log_warn "Kept ${APP_DIR}/venv (no pyvenv.cfg; not a venv this installer built)"
-            lib_kept
-        fi
-
-        remove_generated "${APP_DIR}/uninstall.sh" "$HELPER_MARKER" "uninstall helper"
-
-        # Written by the app itself, via settuings/cli.py's crash handler.
-        # That handler deliberately uses $XDG_DATA_HOME/settuings and NOT
-        # --app-dir, and its docstring says why: --app-dir can be
-        # /opt/settuings for a system-wide install, which the user running the
-        # app cannot write to. So the two are the same path for a default
-        # install and different for every other one, and both have to be
-        # looked at -- checking only APP_DIR leaves the real crash log behind
-        # the moment someone passes --app-dir.
-        remove_crash_log "${APP_DIR}/crash.log"
-        XDG_CRASH_LOG="${XDG_DATA_HOME:-$HOME/.local/share}/settuings/crash.log"
-        if [ "$XDG_CRASH_LOG" != "${APP_DIR}/crash.log" ]; then
-            remove_crash_log "$XDG_CRASH_LOG"
-        fi
-
         if [ "$LIB_DRY" -eq 1 ]; then
             echo "  would: remove ${APP_DIR} if nothing else is left in it"
         elif rmdir -- "${APP_DIR}" 2>/dev/null; then
@@ -562,6 +556,22 @@ fi
 # ------------------------------------------------------------------------------
 UNINSTALL_HELPER="${APP_DIR}/uninstall.sh"
 
+# With --no-desktop there is no DESKTOP_DIR, and the helper used to be rendered
+# with the two desktop lines anyway: "/settuings.desktop" as a path, and
+# update-desktop-database "". Nothing was deleted, because the marker test still
+# held, but it printed a line about a file in / that this installer had never
+# been near. The lines are now interpolated in or left out.
+if [ -n "${DESKTOP_DIR}" ]; then
+    DESKTOP_LINES="remove_generated \"${DESKTOP_DIR}/settuings.desktop\" \"${DESKTOP_MARKER}\" \"desktop entry\""
+    DESKTOP_DB_LINES="if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database \"${DESKTOP_DIR}\" 2>/dev/null || true
+fi
+"
+else
+    DESKTOP_LINES=""
+    DESKTOP_DB_LINES=""
+fi
+
 # This helper exists so SettUings can be removed without the checkout, so it
 # cannot source lib/common.sh. It therefore carries its own copy of the
 # ownership policy in the UNINSTALL MODE block above, and the two must agree:
@@ -587,7 +597,7 @@ remove_generated() {
 }
 
 remove_generated "${LAUNCHER_PATH}" "${LAUNCHER_MARKER}" "launcher"
-remove_generated "${DESKTOP_DIR}/settuings.desktop" "${DESKTOP_MARKER}" "desktop entry"
+${DESKTOP_LINES}
 
 if [ -f "${APP_DIR}/venv/pyvenv.cfg" ]; then
     rm -rf -- "${APP_DIR}/venv"
@@ -604,10 +614,7 @@ if [ "\$XDG_CRASH_LOG" != "${APP_DIR}/crash.log" ] && [ -f "\$XDG_CRASH_LOG" ]; 
     echo "  removed crash log: \$XDG_CRASH_LOG"
 fi
 
-if command -v update-desktop-database >/dev/null 2>&1; then
-    update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true
-fi
-
+${DESKTOP_DB_LINES}
 # Last, because it deletes the script that is running. bash has already read
 # this file, so removing it here is safe.
 rm -f -- "${UNINSTALL_HELPER}"
