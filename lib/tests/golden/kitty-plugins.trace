@@ -119,3 +119,112 @@ PACKAGE kitty-plugins
       d @SCRATCH@/foreign/config/kitty/kittens
       f @SCRATCH@/foreign/config/kitty/kitty.conf
       l @SCRATCH@/foreign/config/kitty/kittens/keybindings -> @SCRATCH@/foreign/elsewhere/other.conf
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --copy]
+    Installing kitty-plugins (copy) into @SCRATCH@/othermode/config/kitty
+      copying @REPO@/packages/kitty-plugins -> @SCRATCH@/othermode/config/kitty/kittens/keybindings
+      wrote the kitty-plugins block to @SCRATCH@/othermode/config/kitty/kitty.conf
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    
+    Done.
+      Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Standalone CLI: python3 @REPO@/packages/kitty-plugins/keybindings.py list
+  [filesystem]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/kitty
+      d @SCRATCH@/othermode/config/kitty/kittens
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/v
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/v/cache
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/0.16.6
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples/presets
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/.gitignore
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/CACHEDIR.TAG
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/README.md
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/v/cache/lastfailed
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/v/cache/nodeids
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/.gitignore
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/0.16.6/10039379516043161406
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/0.16.6/3286032883980466032
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/0.16.6/4656776314151017054
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/CACHEDIR.TAG
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/LICENSE
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/README.md
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/check.sh
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples/sample_cheatsheet.html
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples/sample_cheatsheet.md
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples/sample_kitty.conf
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/install.sh
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__init__.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/__init__.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/actions.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/cli.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/conflicts.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/defaults.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/exporter.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/key_tester.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/parser.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/presets.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/tui.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/actions.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/cli.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/conflicts.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/defaults.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/exporter.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/parser.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/presets.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/tui.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/kitty-keybindings.html
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/kitty-keybindings.json
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/kitty-keybindings.md
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/package.meta
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets/i3_sway.conf
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets/macos.conf
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets/tmux.conf
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets/vim_nav.conf
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_actions.cpython-313-pytest-9.1.1.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_actions.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_cli.cpython-313-pytest-9.1.1.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_cli.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_conflicts.cpython-313-pytest-9.1.1.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_conflicts.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_exporter.cpython-313-pytest-9.1.1.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_exporter.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_key_tester.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_parser.cpython-313-pytest-9.1.1.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_parser.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_presets.cpython-313-pytest-9.1.1.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_presets.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_tui.cpython-313-pytest-9.1.1.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_tui.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_actions.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_cli.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_conflicts.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_exporter.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_parser.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_presets.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_tui.py
+      f @SCRATCH@/othermode/config/kitty/kitty.conf
+  [uninstall transcript]
+    Removing kitty-plugins from @SCRATCH@/othermode/config/kitty
+      removed @SCRATCH@/othermode/config/kitty/kittens/keybindings
+      backing up existing @SCRATCH@/othermode/config/kitty/kitty.conf to @SCRATCH@/othermode/config/kitty/kitty.conf.bak.@STAMP@
+      removed the kitty-plugins block from @SCRATCH@/othermode/config/kitty/kitty.conf
+    Uninstall finished: 1 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/kitty
+      d @SCRATCH@/othermode/config/kitty/kittens
+      f @SCRATCH@/othermode/config/kitty/kitty.conf
+      f @SCRATCH@/othermode/config/kitty/kitty.conf.bak.@STAMP@

@@ -123,7 +123,7 @@ PACKAGE ahrymx.yazi
     l @SCRATCH@/clean/config/yazi/yazi.toml -> @REPO@/packages/ahrymx.yazi/yazi.toml
 
 == UNINSTALL ==
-    Removing links into @REPO@/packages/ahrymx.yazi from @SCRATCH@/clean/config/yazi
+    Removing ahrymx.yazi from @SCRATCH@/clean/config/yazi
       removed @SCRATCH@/clean/config/yazi/init.lua
       removed @SCRATCH@/clean/config/yazi/keymap.toml
       removed @SCRATCH@/clean/config/yazi/yazi.toml
@@ -138,7 +138,7 @@ PACKAGE ahrymx.yazi
       removed @SCRATCH@/clean/config/yazi/plugins/ahrymx-projects.yazi
       removed @SCRATCH@/clean/config/yazi/plugins/ahrymx-smart-tab.yazi
       removed @SCRATCH@/clean/config/yazi/plugins/ahrymx-wl-clipboard.yazi
-    Removed 14 link(s); left 0 file(s) alone.
+    Uninstall finished: 14 removed, 0 kept.
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/yazi
     d @SCRATCH@/clean/config/yazi/plugins
@@ -195,7 +195,7 @@ PACKAGE ahrymx.yazi
     @SCRATCH@/seeded/config/yazi/init.lua.bak.@STAMP@: do not eat me
     @SCRATCH@/seeded/config/yazi/keymap.toml.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
   [uninstall transcript]
-    Removing links into @REPO@/packages/ahrymx.yazi from @SCRATCH@/seeded/config/yazi
+    Removing ahrymx.yazi from @SCRATCH@/seeded/config/yazi
       removed @SCRATCH@/seeded/config/yazi/init.lua
       removed @SCRATCH@/seeded/config/yazi/keymap.toml
       removed @SCRATCH@/seeded/config/yazi/yazi.toml
@@ -210,7 +210,7 @@ PACKAGE ahrymx.yazi
       removed @SCRATCH@/seeded/config/yazi/plugins/ahrymx-projects.yazi
       removed @SCRATCH@/seeded/config/yazi/plugins/ahrymx-smart-tab.yazi
       removed @SCRATCH@/seeded/config/yazi/plugins/ahrymx-wl-clipboard.yazi
-    Removed 14 link(s); left 0 file(s) alone.
+    Uninstall finished: 14 removed, 0 kept.
   [filesystem]
     [@SCRATCH@/seeded/config]
       d @SCRATCH@/seeded/config/yazi
@@ -225,11 +225,110 @@ PACKAGE ahrymx.yazi
     f @SCRATCH@/foreign/config/yazi/init.lua
     l @SCRATCH@/foreign/config/yazi/keymap.toml -> @SCRATCH@/foreign/elsewhere/other.conf
   [uninstall transcript]
-    Removing links into @REPO@/packages/ahrymx.yazi from @SCRATCH@/foreign/config/yazi
-    warning: @SCRATCH@/foreign/config/yazi/init.lua is a real file, not a link — left in place
-    Removed 0 link(s); left 1 file(s) alone.
+    Removing ahrymx.yazi from @SCRATCH@/foreign/config/yazi
+      kept @SCRATCH@/foreign/config/yazi/init.lua (not installed by this repo, or locally modified)
+      kept @SCRATCH@/foreign/config/yazi/keymap.toml (not installed by this repo, or locally modified)
+    Uninstall finished: 0 removed, 2 kept.
   [filesystem -- must be unchanged from seeded]
     [@SCRATCH@/foreign/config]
       d @SCRATCH@/foreign/config/yazi
       f @SCRATCH@/foreign/config/yazi/init.lua
       l @SCRATCH@/foreign/config/yazi/keymap.toml -> @SCRATCH@/foreign/elsewhere/other.conf
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --copy]
+    Installing ahrymx.yazi (copy) into @SCRATCH@/othermode/config/yazi
+    Config:
+      init.lua
+      keymap.toml
+      yazi.toml
+    Plugins:
+      ahrymx-actions.yazi
+      ahrymx-bookmarks.yazi
+      ahrymx-bordered.yazi
+      ahrymx-confirm-open.yazi
+      ahrymx-confirm-quit.yazi
+      ahrymx-defaults.yazi
+      ahrymx-groups.yazi
+      ahrymx-preview.yazi
+      ahrymx-projects.yazi
+      ahrymx-smart-tab.yazi
+      ahrymx-wl-clipboard.yazi
+    @HOST-DEPENDENCY-REPORT@
+    
+    Done. 11 plugin(s), 3 config file(s).
+  [filesystem]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/yazi
+      d @SCRATCH@/othermode/config/yazi/plugins
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-actions.yazi
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-bookmarks.yazi
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-bordered.yazi
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-open.yazi
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-open.yazi/assets
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-quit.yazi
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-defaults.yazi
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-groups.yazi
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-preview.yazi
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-projects.yazi
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-smart-tab.yazi
+      d @SCRATCH@/othermode/config/yazi/plugins/ahrymx-wl-clipboard.yazi
+      f @SCRATCH@/othermode/config/yazi/init.lua
+      f @SCRATCH@/othermode/config/yazi/keymap.toml
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-actions.yazi/LICENSE
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-actions.yazi/README.md
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-actions.yazi/main.lua
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-bookmarks.yazi/LICENSE
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-bookmarks.yazi/README.md
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-bookmarks.yazi/main.lua
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-bordered.yazi/LICENSE
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-bordered.yazi/README.md
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-bordered.yazi/main.lua
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-open.yazi/LICENSE
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-open.yazi/README.md
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-open.yazi/assets/preview.png
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-open.yazi/main.lua
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-quit.yazi/LICENSE
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-quit.yazi/README.md
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-quit.yazi/main.lua
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-defaults.yazi/LICENSE
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-defaults.yazi/README.md
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-defaults.yazi/main.lua
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-groups.yazi/LICENSE
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-groups.yazi/README.md
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-groups.yazi/main.lua
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-preview.yazi/LICENSE
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-preview.yazi/README.md
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-preview.yazi/main.lua
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-projects.yazi/LICENSE
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-projects.yazi/README.md
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-projects.yazi/json.lua
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-projects.yazi/main.lua
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-smart-tab.yazi/LICENSE
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-smart-tab.yazi/README.md
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-smart-tab.yazi/main.lua
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-wl-clipboard.yazi/LICENSE
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-wl-clipboard.yazi/README.md
+      f @SCRATCH@/othermode/config/yazi/plugins/ahrymx-wl-clipboard.yazi/main.lua
+      f @SCRATCH@/othermode/config/yazi/yazi.toml
+  [uninstall transcript]
+    Removing ahrymx.yazi from @SCRATCH@/othermode/config/yazi
+      removed @SCRATCH@/othermode/config/yazi/init.lua
+      removed @SCRATCH@/othermode/config/yazi/keymap.toml
+      removed @SCRATCH@/othermode/config/yazi/yazi.toml
+      removed @SCRATCH@/othermode/config/yazi/plugins/ahrymx-actions.yazi
+      removed @SCRATCH@/othermode/config/yazi/plugins/ahrymx-bookmarks.yazi
+      removed @SCRATCH@/othermode/config/yazi/plugins/ahrymx-bordered.yazi
+      removed @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-open.yazi
+      removed @SCRATCH@/othermode/config/yazi/plugins/ahrymx-confirm-quit.yazi
+      removed @SCRATCH@/othermode/config/yazi/plugins/ahrymx-defaults.yazi
+      removed @SCRATCH@/othermode/config/yazi/plugins/ahrymx-groups.yazi
+      removed @SCRATCH@/othermode/config/yazi/plugins/ahrymx-preview.yazi
+      removed @SCRATCH@/othermode/config/yazi/plugins/ahrymx-projects.yazi
+      removed @SCRATCH@/othermode/config/yazi/plugins/ahrymx-smart-tab.yazi
+      removed @SCRATCH@/othermode/config/yazi/plugins/ahrymx-wl-clipboard.yazi
+    Uninstall finished: 14 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/yazi
+      d @SCRATCH@/othermode/config/yazi/plugins

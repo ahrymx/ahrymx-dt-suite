@@ -83,33 +83,42 @@ plugins_dir="$target/plugins"
 #==============================================================================
 # Uninstall
 #
-# Only ever removes symlinks that point back into this repo. A copied install,
-# or a file you wrote yourself, is reported and left alone — this script does
-# not delete anything it didn't create.
+# Removes only what this package put here: a symlink pointing back into it, or
+# a file or plugin directory byte-identical to its source. Anything you wrote
+# or edited yourself is reported and left alone — this script does not delete
+# anything it didn't create.
+#
+# Both shapes have to be handled, because --copy is a supported install mode.
+# Testing only the default (link) is how this came to report "Removed 0
+# link(s)" after a --copy install and leave eleven plugin directories behind
+# without even naming them.
 #==============================================================================
 
 if [ "$LIB_UNINSTALL" -eq 1 ]; then
-	say "Removing links into $REPO from $target"
+	say "Removing ahrymx.yazi from $target"
 
+	for name in "${CONFIG_FILES[@]}"; do
+		lib_remove_if_ours "$target/$name" "$REPO/$name"
+	done
+
+	for src in "$PLUGIN_SRC"/*.yazi; do
+		[ -d "$src" ] || continue
+		lib_remove_dir_if_ours "$plugins_dir/$(basename -- "$src")" "$src"
+	done
+
+	# Whatever is left pointing into this package: a plugin since removed from
+	# the repo, or something an older version of this script placed. Only ever
+	# a link — a real file at this point is not ours to touch.
 	for path in "$target"/* "$plugins_dir"/*; do
-		[ -e "$path" ] || [ -L "$path" ] || continue
-
+		[ -L "$path" ] || continue
 		if points_into_repo "$path"; then
 			run rm -f -- "$path"
-			say "  removed $path"
+			say "  removed $path (no longer part of this package)"
 			lib_removed
 		fi
 	done
 
-	for name in "${CONFIG_FILES[@]}"; do
-		path="$target/$name"
-		if [ -e "$path" ] && [ ! -L "$path" ]; then
-			warn "$path is a real file, not a link — left in place"
-			lib_kept
-		fi
-	done
-
-	say "Removed $LIB_REMOVED link(s); left $LIB_KEPT file(s) alone."
+	lib_report_removal
 	exit 0
 fi
 

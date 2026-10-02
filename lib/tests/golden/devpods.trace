@@ -106,3 +106,30 @@ PACKAGE devpods
     [@SCRATCH@/foreign/bin]
       f @SCRATCH@/foreign/bin/devpods
     [@SCRATCH@/foreign/home]
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --symlink]
+    Installing devpods...
+      linking @SCRATCH@/othermode/bin/devpods -> @REPO@/packages/devpods/devpods
+      wrote the devpods block to @SCRATCH@/othermode/home/.bashrc
+      to activate in this terminal: source @SCRATCH@/othermode/home/.bashrc
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    devpods installation complete!
+    Try running: devpods --help
+  [filesystem]
+    [@SCRATCH@/othermode/bin]
+      l @SCRATCH@/othermode/bin/devpods -> @REPO@/packages/devpods/devpods
+    [@SCRATCH@/othermode/home]
+      f @SCRATCH@/othermode/home/.bashrc
+  [uninstall transcript]
+    Uninstalling devpods from @SCRATCH@/othermode/bin...
+      removed @SCRATCH@/othermode/bin/devpods
+      backing up existing @SCRATCH@/othermode/home/.bashrc to @SCRATCH@/othermode/home/.bashrc.bak.@STAMP@
+      removed the devpods block from @SCRATCH@/othermode/home/.bashrc
+    Uninstall finished: 1 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/bin]
+    [@SCRATCH@/othermode/home]
+      f @SCRATCH@/othermode/home/.bashrc
+      f @SCRATCH@/othermode/home/.bashrc.bak.@STAMP@

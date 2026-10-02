@@ -104,3 +104,26 @@ PACKAGE wf-record-yad
       f @SCRATCH@/foreign/bin/wf-record-yad
     [@SCRATCH@/foreign/applications]
       l @SCRATCH@/foreign/applications/wf-record-yad.desktop -> @SCRATCH@/foreign/elsewhere/other.conf
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --copy]
+    Installing wf-record-yad (mode: copy)...
+      copying @REPO@/packages/wf-record-yad/wf-record-yad -> @SCRATCH@/othermode/bin/wf-record-yad
+      copying @REPO@/packages/wf-record-yad/wf-record-yad.desktop -> @SCRATCH@/othermode/applications/wf-record-yad.desktop
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    wf-record-yad installation complete!
+    Binary installed at: @SCRATCH@/othermode/bin/wf-record-yad
+  [filesystem]
+    [@SCRATCH@/othermode/bin]
+      f @SCRATCH@/othermode/bin/wf-record-yad
+    [@SCRATCH@/othermode/applications]
+      f @SCRATCH@/othermode/applications/wf-record-yad.desktop
+  [uninstall transcript]
+    Uninstalling wf-record-yad from @SCRATCH@/othermode/bin and @SCRATCH@/othermode/applications...
+      removed @SCRATCH@/othermode/bin/wf-record-yad
+      removed @SCRATCH@/othermode/applications/wf-record-yad.desktop
+    Uninstall finished: 2 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/bin]
+    [@SCRATCH@/othermode/applications]

@@ -120,6 +120,14 @@ SUPPORTS_UNINSTALL=1
 # have left, so --uninstall can be traced without ever building anything.
 SUPPORTS_INSTALL=1
 
+# Most of these installers can either symlink or copy, and the sequences above
+# only ever exercise whichever is the default. That matters for uninstall:
+# recognising "we installed this" is a different test for a symlink (does it
+# point into the checkout?) than for a copy (is it byte-identical to the
+# source?), and an installer can get one right and the other wrong. Each
+# package sets the flag that selects its non-default mode.
+OTHER_MODE_ARGS=()
+
 configure() {
     local base="$1"
 
@@ -131,10 +139,12 @@ configure() {
 
     SEED_REAL=""
     SEED_FOREIGN=""
+    OTHER_MODE_ARGS=()
     UNINSTALL_ARGS=(--uninstall)
 
     case "$pkg" in
         ahrymx.yazi)
+            OTHER_MODE_ARGS=(--copy)
             INSTALL_ARGS=(--target "$base/config/yazi")
             UNINSTALL_ARGS=(--uninstall --target "$base/config/yazi")
             TRACE_DIRS=("$base/config")
@@ -142,6 +152,7 @@ configure() {
             SEED_FOREIGN="$base/config/yazi/keymap.toml"
             ;;
         waybar)
+            OTHER_MODE_ARGS=(--link)
             INSTALL_ARGS=(--target "$base/config/waybar" --bin-dir "$base/bin")
             UNINSTALL_ARGS=(--uninstall --target "$base/config/waybar" --bin-dir "$base/bin")
             TRACE_DIRS=("$base/config" "$base/bin")
@@ -149,6 +160,7 @@ configure() {
             SEED_FOREIGN="$base/bin/settuings-launch"
             ;;
         wf-record-yad)
+            OTHER_MODE_ARGS=(--copy)
             INSTALL_ARGS=(--bin-dir "$base/bin" --desktop-dir "$base/applications")
             UNINSTALL_ARGS=(--uninstall --bin-dir "$base/bin" --desktop-dir "$base/applications")
             TRACE_DIRS=("$base/bin" "$base/applications")
@@ -156,6 +168,7 @@ configure() {
             SEED_FOREIGN="$base/applications/wf-record-yad.desktop"
             ;;
         devpods)
+            OTHER_MODE_ARGS=(--symlink)
             # Edits a shell rc file, so it needs a scratch HOME and the HOME
             # tree in the snapshot: the managed PATH block is as much a part of
             # the install as the binary.
@@ -166,6 +179,7 @@ configure() {
             SEED_REAL="$base/bin/devpods"
             ;;
         kitty-plugins)
+            OTHER_MODE_ARGS=(--copy)
             INSTALL_ARGS=(--target "$base/config/kitty")
             UNINSTALL_ARGS=(--uninstall --target "$base/config/kitty")
             TRACE_DIRS=("$base/config")
@@ -441,4 +455,27 @@ fi
 printf '  [uninstall transcript]\n'
 transcript "${UNINSTALL_ARGS[@]}"
 printf '  [filesystem -- must be unchanged from seeded]\n'
+snapshot_all | sed 's/^/  /'
+
+#============================================================================
+# The same install and uninstall, in the mode the sequences above do not use.
+#
+# This is where a uninstaller that only knows how to recognise one of the two
+# shapes shows up: it installs cleanly and then reports every file as "not
+# installed by this repo" and leaves it on disk.
+#============================================================================
+printf '\n== UNINSTALL-OTHER-MODE ==\n'
+if [ "${#OTHER_MODE_ARGS[@]}" -eq 0 ]; then
+    printf '  UNSUPPORTED (only one install mode)\n'
+    exit 0
+fi
+
+configure "$scratch/othermode"
+printf '  [install transcript: %s]\n' "${OTHER_MODE_ARGS[*]}"
+transcript "${INSTALL_ARGS[@]}" "${OTHER_MODE_ARGS[@]}"
+printf '  [filesystem]\n'
+snapshot_all | sed 's/^/  /'
+printf '  [uninstall transcript]\n'
+transcript "${UNINSTALL_ARGS[@]}" "${OTHER_MODE_ARGS[@]}"
+printf '  [filesystem -- nothing of ours should be left]\n'
 snapshot_all | sed 's/^/  /'

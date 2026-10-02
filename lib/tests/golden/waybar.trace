@@ -158,3 +158,42 @@ PACKAGE waybar
       f @SCRATCH@/foreign/config/waybar/style.css
     [@SCRATCH@/foreign/bin]
       l @SCRATCH@/foreign/bin/settuings-launch -> @SCRATCH@/foreign/elsewhere/other.conf
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --link]
+    Installing Waybar taskbar to @SCRATCH@/othermode/config/waybar (mode: link)...
+      linking @SCRATCH@/othermode/config/waybar/config.jsonc -> @REPO@/packages/waybar/config.jsonc
+      linking @SCRATCH@/othermode/config/waybar/style.css -> @REPO@/packages/waybar/style.css
+      linking @SCRATCH@/othermode/config/waybar/config -> config.jsonc
+      linking @SCRATCH@/othermode/bin/settuings-launch -> @REPO@/packages/waybar/scripts/settuings-launch.sh
+      linking @SCRATCH@/othermode/config/waybar/scripts/cpu-sensors.sh -> @REPO@/packages/waybar/scripts/cpu-sensors.sh
+      linking @SCRATCH@/othermode/bin/waybar-cpu-sensors -> @REPO@/packages/waybar/scripts/cpu-sensors.sh
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    Waybar taskbar installation complete!
+    To reload running Waybar: pkill -SIGUSR2 waybar
+  [filesystem]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/waybar
+      d @SCRATCH@/othermode/config/waybar/scripts
+      l @SCRATCH@/othermode/config/waybar/config -> config.jsonc
+      l @SCRATCH@/othermode/config/waybar/config.jsonc -> @REPO@/packages/waybar/config.jsonc
+      l @SCRATCH@/othermode/config/waybar/scripts/cpu-sensors.sh -> @REPO@/packages/waybar/scripts/cpu-sensors.sh
+      l @SCRATCH@/othermode/config/waybar/style.css -> @REPO@/packages/waybar/style.css
+    [@SCRATCH@/othermode/bin]
+      l @SCRATCH@/othermode/bin/settuings-launch -> @REPO@/packages/waybar/scripts/settuings-launch.sh
+      l @SCRATCH@/othermode/bin/waybar-cpu-sensors -> @REPO@/packages/waybar/scripts/cpu-sensors.sh
+  [uninstall transcript]
+    Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
+      removed @SCRATCH@/othermode/config/waybar/config.jsonc
+      removed @SCRATCH@/othermode/config/waybar/style.css
+      removed @SCRATCH@/othermode/config/waybar/scripts/cpu-sensors.sh
+      removed @SCRATCH@/othermode/bin/settuings-launch
+      removed @SCRATCH@/othermode/bin/waybar-cpu-sensors
+      removed @SCRATCH@/othermode/config/waybar/config
+    Uninstall finished: 6 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/waybar
+      d @SCRATCH@/othermode/config/waybar/scripts
+    [@SCRATCH@/othermode/bin]

@@ -78,8 +78,12 @@ done
 if [ "$LIB_UNINSTALL" -eq 1 ]; then
     say "Uninstalling wf-record-yad from $bin_dir and $desktop_dir..."
 
-    lib_remove_if_ours "$bin_dir/wf-record-yad"
-    lib_remove_if_ours "$desktop_dir/wf-record-yad.desktop"
+    # Passing the source matters: without it lib_remove_if_ours can only
+    # recognise a symlink into the checkout, so a --copy install -- or the
+    # copy older versions of waybar's installer used to drop here -- would be
+    # reported as "not installed by this repo" and left behind.
+    lib_remove_if_ours "$bin_dir/wf-record-yad"                 "$REPO/wf-record-yad"
+    lib_remove_if_ours "$desktop_dir/wf-record-yad.desktop"     "$REPO/wf-record-yad.desktop"
 
     lib_report_removal
     exit 0
