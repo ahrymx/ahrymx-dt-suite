@@ -244,8 +244,10 @@ lib_remove_if_ours() {
     fi
 }
 
-lib_removed() { LIB_REMOVED=$((LIB_REMOVED + ${1:-1})); }
-lib_kept()    { LIB_KEPT=$((LIB_KEPT + ${1:-1})); }
+# For a package whose uninstall loop is its own (ahrymx.yazi globs a directory
+# rather than naming destinations), so it can still report one total.
+lib_removed() { LIB_REMOVED=$((LIB_REMOVED + 1)); }
+lib_kept()    { LIB_KEPT=$((LIB_KEPT + 1)); }
 
 lib_report_removal() {
     say "Uninstall finished: $LIB_REMOVED removed, $LIB_KEPT kept."

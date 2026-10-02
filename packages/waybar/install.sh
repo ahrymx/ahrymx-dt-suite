@@ -28,7 +28,8 @@ if [ ! -f "$REPO_ROOT/lib/common.sh" ]; then
     printf 'error: cannot find lib/common.sh above %s\n' "$REPO" >&2
     exit 1
 fi
-# shellcheck source=../../lib/common.sh
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/common.sh
 . "$REPO_ROOT/lib/common.sh"
 
 # Waybar defaults to copy, unlike the other packages: a bar you edit in the

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 import traceback
@@ -70,6 +71,20 @@ def parse_args(args: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(args)
 
 
+def _crash_log_dir() -> Path:
+    """Where a crash report goes.
+
+    Honours XDG_DATA_HOME. The generated launcher in install.sh derives the
+    same path, and the two must not drift: a launcher printing a report from
+    one directory while the app writes to another is worse than no report.
+
+    Deliberately not the installer's --app-dir: that can be /opt/settuings for
+    a system-wide install, which the user running the app cannot write to.
+    """
+    base = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(base) / "settuings"
+
+
 def main(args: list[str] | None = None) -> int:
     parsed = parse_args(args)
 
@@ -100,7 +115,7 @@ def main(args: list[str] | None = None) -> int:
                 tb = f"Textual exited abnormally with return_code {app.return_code}"
             sys.stderr.write(f"\n⚡ SettUings encountered an unhandled error:\n{tb}\n")
             try:
-                log_dir = Path.home() / ".local" / "share" / "settuings"
+                log_dir = _crash_log_dir()
                 log_dir.mkdir(parents=True, exist_ok=True)
                 crash_file = log_dir / "crash.log"
                 crash_file.write_text(f"Timestamp: {time.strftime('%Y-%m-%d %H:%M:%S')}\n\n{tb}\n", encoding="utf-8")
@@ -113,7 +128,7 @@ def main(args: list[str] | None = None) -> int:
         tb = traceback.format_exc()
         sys.stderr.write(f"\n⚡ SettUings encountered an unhandled error:\n{tb}\n")
         try:
-            log_dir = Path.home() / ".local" / "share" / "settuings"
+            log_dir = _crash_log_dir()
             log_dir.mkdir(parents=True, exist_ok=True)
             crash_file = log_dir / "crash.log"
             crash_file.write_text(f"Timestamp: {time.strftime('%Y-%m-%d %H:%M:%S')}\n\n{tb}\n", encoding="utf-8")

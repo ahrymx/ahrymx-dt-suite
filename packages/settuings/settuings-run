@@ -47,8 +47,6 @@ if [ ! -x "${VENV_DIR}/bin/settuings" ]; then
                 echo "To fix this, install the python3-venv package on your system:"
                 echo ""
                 echo "    sudo apt update && sudo apt install -y python3-venv"
-                echo "    # or if using Python 3.13 specifically:"
-                echo "    sudo apt install -y python3.13-venv"
                 echo ""
                 echo "Alternatively, install 'uv' (no system packages required):"
                 echo "    curl -LsSf https://astral.sh/uv/install.sh | sh"

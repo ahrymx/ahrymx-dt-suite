@@ -28,7 +28,8 @@ if [ ! -f "$REPO_ROOT/lib/common.sh" ]; then
     printf 'error: cannot find lib/common.sh above %s\n' "$REPO" >&2
     exit 1
 fi
-# shellcheck source=../../lib/common.sh
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/common.sh
 . "$REPO_ROOT/lib/common.sh"
 
 # This package's links may point anywhere in the checkout, and a link of ours
@@ -96,6 +97,27 @@ run chmod +x "$bin_dir/wf-record-yad"
 
 if [ -f "$REPO/wf-record-yad.desktop" ]; then
     install_file "$REPO/wf-record-yad.desktop" "$desktop_dir/wf-record-yad.desktop"
+fi
+
+# ==============================================================================
+# What the tool expects to find on the system
+#
+# Warn-only, never fatal: installing the launcher before the recorder is a
+# legitimate thing to do on a machine that is still being set up. The split
+# between required and optional follows README.md.
+# ==============================================================================
+say "Dependencies:"
+missing=0
+for dep in wf-recorder yad; do
+    need_cmd "$dep" "required; wf-record-yad cannot record without it" || missing=$((missing + 1))
+done
+need_cmd slurp      "needed for region, window and GIF modes" || true
+need_cmd jq         "needed for window-snapping mode" || true
+need_cmd pactl      "needed for audio capture" || true
+need_cmd wl-copy    "optional; copies the saved path to the clipboard" || true
+need_cmd notify-send "optional; desktop notifications" || true
+if [ "$missing" -eq 0 ]; then
+    say "  all required dependencies present"
 fi
 
 say "wf-record-yad installation complete!"

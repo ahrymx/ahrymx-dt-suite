@@ -369,7 +369,7 @@ EXIT_CODE=\$?
 if [ \$EXIT_CODE -ne 0 ]; then
     echo ""
     echo "⚠️  SettUings exited with error code \${EXIT_CODE}."
-    CRASH_LOG="\${HOME}/.local/share/settuings/crash.log"
+    CRASH_LOG="\${XDG_DATA_HOME:-\$HOME/.local/share}/settuings/crash.log"
     if [ -f "\$CRASH_LOG" ]; then
         echo ""
         echo "Crash report (\${CRASH_LOG}):"

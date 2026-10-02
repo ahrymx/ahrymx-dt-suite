@@ -9,6 +9,13 @@ PACKAGE wf-record-yad
       would: chmod +x @SCRATCH@/clean/bin/wf-record-yad
       linking @SCRATCH@/clean/applications/wf-record-yad.desktop -> @REPO@/packages/wf-record-yad/wf-record-yad.desktop
       would: ln -s -- @REPO@/packages/wf-record-yad/wf-record-yad.desktop @SCRATCH@/clean/applications/wf-record-yad.desktop
+    Dependencies:
+    warning: wf-recorder is not on $PATH -- required; wf-record-yad cannot record without it
+    warning: yad is not on $PATH -- required; wf-record-yad cannot record without it
+    warning: slurp is not on $PATH -- needed for region, window and GIF modes
+    warning: pactl is not on $PATH -- needed for audio capture
+    warning: wl-copy is not on $PATH -- optional; copies the saved path to the clipboard
+    warning: notify-send is not on $PATH -- optional; desktop notifications
     wf-record-yad installation complete!
     Binary installed at: @SCRATCH@/clean/bin/wf-record-yad
   [filesystem after dry-run]
@@ -21,6 +28,13 @@ PACKAGE wf-record-yad
     Installing wf-record-yad (mode: link)...
       linking @SCRATCH@/clean/bin/wf-record-yad -> @REPO@/packages/wf-record-yad/wf-record-yad
       linking @SCRATCH@/clean/applications/wf-record-yad.desktop -> @REPO@/packages/wf-record-yad/wf-record-yad.desktop
+    Dependencies:
+    warning: wf-recorder is not on $PATH -- required; wf-record-yad cannot record without it
+    warning: yad is not on $PATH -- required; wf-record-yad cannot record without it
+    warning: slurp is not on $PATH -- needed for region, window and GIF modes
+    warning: pactl is not on $PATH -- needed for audio capture
+    warning: wl-copy is not on $PATH -- optional; copies the saved path to the clipboard
+    warning: notify-send is not on $PATH -- optional; desktop notifications
     wf-record-yad installation complete!
     Binary installed at: @SCRATCH@/clean/bin/wf-record-yad
   [@SCRATCH@/clean/bin]
@@ -32,6 +46,13 @@ PACKAGE wf-record-yad
     Installing wf-record-yad (mode: link)...
       linking @SCRATCH@/clean/bin/wf-record-yad -> @REPO@/packages/wf-record-yad/wf-record-yad
       linking @SCRATCH@/clean/applications/wf-record-yad.desktop -> @REPO@/packages/wf-record-yad/wf-record-yad.desktop
+    Dependencies:
+    warning: wf-recorder is not on $PATH -- required; wf-record-yad cannot record without it
+    warning: yad is not on $PATH -- required; wf-record-yad cannot record without it
+    warning: slurp is not on $PATH -- needed for region, window and GIF modes
+    warning: pactl is not on $PATH -- needed for audio capture
+    warning: wl-copy is not on $PATH -- optional; copies the saved path to the clipboard
+    warning: notify-send is not on $PATH -- optional; desktop notifications
     wf-record-yad installation complete!
     Binary installed at: @SCRATCH@/clean/bin/wf-record-yad
   [@SCRATCH@/clean/bin]
@@ -57,6 +78,13 @@ PACKAGE wf-record-yad
       linking @SCRATCH@/seeded/bin/wf-record-yad -> @REPO@/packages/wf-record-yad/wf-record-yad
       backing up existing @SCRATCH@/seeded/applications/wf-record-yad.desktop to @SCRATCH@/seeded/applications/wf-record-yad.desktop.bak.@STAMP@
       linking @SCRATCH@/seeded/applications/wf-record-yad.desktop -> @REPO@/packages/wf-record-yad/wf-record-yad.desktop
+    Dependencies:
+    warning: wf-recorder is not on $PATH -- required; wf-record-yad cannot record without it
+    warning: yad is not on $PATH -- required; wf-record-yad cannot record without it
+    warning: slurp is not on $PATH -- needed for region, window and GIF modes
+    warning: pactl is not on $PATH -- needed for audio capture
+    warning: wl-copy is not on $PATH -- optional; copies the saved path to the clipboard
+    warning: notify-send is not on $PATH -- optional; desktop notifications
     wf-record-yad installation complete!
     Binary installed at: @SCRATCH@/seeded/bin/wf-record-yad
   [filesystem]
