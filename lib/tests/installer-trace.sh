@@ -76,6 +76,14 @@ mkdir -p "$STUB_BIN"
 printf '#!/bin/sh\nexit 1\n' > "$STUB_BIN/pgrep"
 chmod +x "$STUB_BIN/pgrep"
 
+# uv is stubbed present so settuings' installer always reports the same venv
+# strategy. PATH shadowing can make a command appear, never disappear, so the
+# deterministic choice is the one that is always found. Nothing in the trace
+# executes it: settuings' install side is not run here (SUPPORTS_INSTALL=0),
+# and no other package consults uv.
+printf '#!/bin/sh\nexit 0\n' > "$STUB_BIN/uv"
+chmod +x "$STUB_BIN/uv"
+
 # ---------------------------------------------------------------------------
 # Per-package invocation, parameterised by a base directory so the clean
 # sequence and the preexisting-files scenario get independent trees.
@@ -153,9 +161,10 @@ configure() {
             # runs rm -rf on a directory the user named, and seed_installed()
             # can fabricate its input without a venv.
             SUPPORTS_INSTALL=0
-            SUPPORTS_DRYRUN=0
+            # --terminal is passed so detect_terminal's answer, which depends
+            # on which terminal emulators the host has, stays out of the golden.
             INSTALL_ARGS=(-y --bin-dir "$base/bin" --app-dir "$base/data/settuings" \
-                          --desktop-dir "$base/applications")
+                          --desktop-dir "$base/applications" --terminal "foot -e")
             UNINSTALL_ARGS=(--uninstall -y --bin-dir "$base/bin" \
                             --app-dir "$base/data/settuings" \
                             --desktop-dir "$base/applications")
@@ -196,7 +205,10 @@ seed_installed() {
                 printf '"%s/venv/bin/settuings" "$@"\n' "$app"
             } > "$base/bin/settuings"
             chmod +x "$base/bin/settuings"
-            printf '#!/usr/bin/env bash\necho stub uninstall helper\n' > "$app/uninstall.sh"
+            # Carries the line uninstall keys on, which helpers generated
+            # before the ownership check also carry.
+            printf '#!/usr/bin/env bash\necho "Uninstalling SettUings..."\n' \
+                > "$app/uninstall.sh"
             chmod +x "$app/uninstall.sh"
             printf '[Desktop Entry]\nName=System Settings (settuings)\nExec=%s/bin/settuings\n' \
                 "$base" > "$base/applications/settuings.desktop"

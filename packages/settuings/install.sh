@@ -7,6 +7,20 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Walk up for the shared library rather than assuming a depth. Runs
+# standalone; bootstrap is not required.
+REPO_ROOT="$SCRIPT_DIR"
+while [ "$REPO_ROOT" != / ] && [ ! -f "$REPO_ROOT/lib/common.sh" ]; do
+    REPO_ROOT="$(dirname -- "$REPO_ROOT")"
+done
+if [ ! -f "$REPO_ROOT/lib/common.sh" ]; then
+    printf 'error: cannot find lib/common.sh above %s\n' "$SCRIPT_DIR" >&2
+    exit 1
+fi
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/common.sh
+. "$REPO_ROOT/lib/common.sh"
+
 # Color definitions
 BOLD="\033[1m"
 GREEN="\033[0;32m"
@@ -21,6 +35,20 @@ log_info()    { echo -e "${BLUE}ℹ${RESET}  $*"; }
 log_success() { echo -e "${GREEN}✓${RESET}  $*"; }
 log_warn()    { echo -e "${YELLOW}⚠${RESET}  $*"; }
 log_error()   { echo -e "${RED}✗${RESET}  $*"; }
+
+# Write stdin to a file, or say what would be written. The generated launcher
+# and desktop entry are heredocs, so they cannot go through run(), which takes
+# a command rather than a redirection. stdin is consumed either way, otherwise
+# a skipped write would leave the heredoc for the shell to choke on.
+write_file() {
+    local dest="$1"
+    if [ "$LIB_DRY" -eq 1 ]; then
+        cat >/dev/null
+        echo "  would: write ${dest}"
+        return 0
+    fi
+    cat > "$dest"
+}
 
 # Detect default terminal emulator for desktop entry
 detect_terminal() {
@@ -96,6 +124,7 @@ Options:
   --terminal <CMD>        Terminal command prefix for desktop launcher
   --no-desktop            Skip creating desktop entry (.desktop file)
   -y, --yes               Non-interactive mode (accept all defaults without prompting)
+  -n, --dry-run           Print what would happen and touch nothing (implies -y)
   --uninstall             Uninstall SettUings using configured/prompted paths
   -h, --help              Show this help message
 
@@ -103,6 +132,7 @@ Examples:
   ./install.sh                      # Interactive install with path prompts
   ./install.sh -y                   # Non-interactive install using standard defaults
   ./install.sh --bin-dir ~/bin      # Custom binary location
+  ./install.sh --dry-run            # Show the whole plan without building anything
   ./install.sh --uninstall          # Remove installed files
 USAGE
 }
@@ -157,6 +187,13 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -y|--yes)
+            NON_INTERACTIVE="true"
+            shift
+            ;;
+        -n|--dry-run)
+            # A dry run must not prompt: there is nothing to confirm when
+            # nothing will be written, and it has to be usable from a script.
+            LIB_DRY=1
             NON_INTERACTIVE="true"
             shift
             ;;
@@ -221,6 +258,53 @@ prompt_confirm() {
 }
 
 # ------------------------------------------------------------------------------
+# OWNERSHIP
+#
+# --uninstall takes its paths from the caller: --app-dir is whatever was typed
+# at the prompt or passed on the command line. So it can be pointed at a
+# directory this installer never created, and the rest of this repo's
+# installers answer that case with "kept (not installed by this repo)".
+#
+# Nothing here is a symlink into the checkout, so points_into_repo cannot
+# help: the launcher, the desktop entry and the uninstall helper are all
+# generated. Each is recognised by a line this script puts in it, and the venv
+# by pyvenv.cfg, which is the file both python3 -m venv and uv write.
+#
+# All three markers are lines the generated files already carried before this
+# check existed, so an install made by an older version of this script is
+# still recognised as ours and still gets cleaned up.
+# ------------------------------------------------------------------------------
+LAUNCHER_MARKER="# SettUings System Control Center Launcher"
+DESKTOP_MARKER="Name=System Settings (settuings)"
+HELPER_MARKER="Uninstalling SettUings..."
+
+# A generated file is ours if it is a real file carrying our marker line.
+# A symlink is never ours: we only ever write regular files.
+generated_is_ours() {
+    local path="$1" marker="$2"
+    [ -f "$path" ] || return 1
+    if [ -L "$path" ]; then
+        return 1
+    fi
+    grep -qF -- "$marker" "$path" 2>/dev/null
+}
+
+remove_generated() {
+    local path="$1" marker="$2" what="$3"
+    if [ ! -e "$path" ] && [ ! -L "$path" ]; then
+        return 0
+    fi
+    if generated_is_ours "$path" "$marker"; then
+        run rm -f -- "$path"
+        log_success "Removed ${what}: ${path}"
+        lib_removed
+    else
+        log_warn "Kept ${what}: ${path} (not created by this installer)"
+        lib_kept
+    fi
+}
+
+# ------------------------------------------------------------------------------
 # UNINSTALL MODE
 # ------------------------------------------------------------------------------
 if [ "${DO_UNINSTALL}" = "true" ]; then
@@ -238,25 +322,49 @@ if [ "${DO_UNINSTALL}" = "true" ]; then
     fi
 
     echo ""
-    if [ -f "${BIN_DIR}/settuings" ]; then
-        rm -f "${BIN_DIR}/settuings"
-        log_success "Removed binary: ${BIN_DIR}/settuings"
-    fi
-    if [ -f "${DESKTOP_DIR}/settuings.desktop" ]; then
-        rm -f "${DESKTOP_DIR}/settuings.desktop"
-        log_success "Removed desktop entry: ${DESKTOP_DIR}/settuings.desktop"
-    fi
+    remove_generated "${BIN_DIR}/settuings" "$LAUNCHER_MARKER" "launcher"
+    remove_generated "${DESKTOP_DIR}/settuings.desktop" "$DESKTOP_MARKER" "desktop entry"
+
+    # The application directory is taken apart piece by piece rather than
+    # rm -rf'd whole. Everything this installer puts in it is named below, so
+    # anything else -- notes, a file the user dropped in, a mistyped
+    # --app-dir pointing somewhere real -- survives, and the directory is
+    # removed only once it is empty.
     if [ -d "${APP_DIR}" ]; then
-        rm -rf "${APP_DIR}"
-        log_success "Removed application directory: ${APP_DIR}"
+        if [ -f "${APP_DIR}/venv/pyvenv.cfg" ]; then
+            run rm -rf -- "${APP_DIR}/venv"
+            log_success "Removed virtual environment: ${APP_DIR}/venv"
+            lib_removed
+        elif [ -e "${APP_DIR}/venv" ]; then
+            log_warn "Kept ${APP_DIR}/venv (no pyvenv.cfg; not a venv this installer built)"
+            lib_kept
+        fi
+
+        remove_generated "${APP_DIR}/uninstall.sh" "$HELPER_MARKER" "uninstall helper"
+
+        # Written by the app itself, via settuings/cli.py's crash handler.
+        if [ -f "${APP_DIR}/crash.log" ]; then
+            run rm -f -- "${APP_DIR}/crash.log"
+            log_success "Removed crash log: ${APP_DIR}/crash.log"
+            lib_removed
+        fi
+
+        if [ "$LIB_DRY" -eq 1 ]; then
+            echo "  would: remove ${APP_DIR} if nothing else is left in it"
+        elif rmdir -- "${APP_DIR}" 2>/dev/null; then
+            log_success "Removed application directory: ${APP_DIR}"
+        else
+            log_warn "Kept ${APP_DIR} (not empty; it holds files this installer did not create)"
+            lib_kept
+        fi
     fi
 
-    if command -v update-desktop-database >/dev/null 2>&1; then
+    if [ "$LIB_DRY" -eq 0 ] && command -v update-desktop-database >/dev/null 2>&1; then
         update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true
     fi
 
     echo ""
-    log_success "SettUings uninstallation complete!"
+    lib_report_removal
     exit 0
 fi
 
@@ -319,14 +427,28 @@ echo ""
 # EXECUTE INSTALLATION
 # ------------------------------------------------------------------------------
 log_info "Creating directories..."
-mkdir -p "${BIN_DIR}"
-mkdir -p "${APP_DIR}"
-[ "${INSTALL_DESKTOP}" = "true" ] && mkdir -p "${DESKTOP_DIR}"
+run mkdir -p "${BIN_DIR}"
+run mkdir -p "${APP_DIR}"
+if [ "${INSTALL_DESKTOP}" = "true" ]; then
+    run mkdir -p "${DESKTOP_DIR}"
+fi
 
 VENV_PATH="${APP_DIR}/venv"
 
+# Building the venv is the one step a dry run cannot usefully simulate: it
+# downloads, compiles and takes a minute. Name the strategy that would be
+# used and move on, so the rest of the plan is still printed.
+if [ "$LIB_DRY" -eq 1 ]; then
+    if command -v uv >/dev/null 2>&1; then
+        echo "  would: create virtual environment with uv at ${VENV_PATH}"
+        echo "  would: uv pip install settuings from ${SCRIPT_DIR}"
+    else
+        echo "  would: create virtual environment with python3 -m venv at ${VENV_PATH}"
+        echo "  would: pip install settuings from ${SCRIPT_DIR}"
+    fi
+
 # Strategy A: Use uv if available (ultra-fast, isolated)
-if command -v uv >/dev/null 2>&1; then
+elif command -v uv >/dev/null 2>&1; then
     log_info "Creating virtual environment using uv at ${VENV_PATH}..."
     uv venv --allow-existing "${VENV_PATH}"
     log_info "Installing settuings package and dependencies..."
@@ -361,7 +483,7 @@ fi
 LAUNCHER_PATH="${BIN_DIR}/settuings"
 log_info "Creating launcher executable at ${LAUNCHER_PATH}..."
 
-cat << LAUNCHER_EOF > "${LAUNCHER_PATH}"
+write_file "${LAUNCHER_PATH}" << LAUNCHER_EOF
 #!/usr/bin/env bash
 # SettUings System Control Center Launcher
 "${VENV_PATH}/bin/settuings" "\$@"
@@ -384,8 +506,8 @@ if [ \$EXIT_CODE -ne 0 ]; then
 fi
 LAUNCHER_EOF
 
-chmod +x "${LAUNCHER_PATH}"
-log_success "Executable created: ${LAUNCHER_PATH}"
+run chmod +x "${LAUNCHER_PATH}"
+[ "$LIB_DRY" -eq 1 ] || log_success "Executable created: ${LAUNCHER_PATH}"
 
 # ------------------------------------------------------------------------------
 # CREATE DESKTOP ENTRY
@@ -394,7 +516,7 @@ if [ "${INSTALL_DESKTOP}" = "true" ]; then
     DESKTOP_PATH="${DESKTOP_DIR}/settuings.desktop"
     log_info "Creating desktop entry at ${DESKTOP_PATH}..."
 
-    cat << DESKTOP_EOF > "${DESKTOP_PATH}"
+    write_file "${DESKTOP_PATH}" << DESKTOP_EOF
 [Desktop Entry]
 Name=System Settings (settuings)
 GenericName=System Settings
@@ -407,40 +529,88 @@ Categories=Settings;System;
 StartupNotify=true
 DESKTOP_EOF
 
-    chmod +x "${DESKTOP_PATH}" 2>/dev/null || true
-    if command -v update-desktop-database >/dev/null 2>&1; then
-        update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true
+    if [ "$LIB_DRY" -eq 0 ]; then
+        chmod +x "${DESKTOP_PATH}" 2>/dev/null || true
+        if command -v update-desktop-database >/dev/null 2>&1; then
+            update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true
+        fi
+        log_success "Desktop entry created: ${DESKTOP_PATH}"
     fi
-    log_success "Desktop entry created: ${DESKTOP_PATH}"
 fi
 
 # ------------------------------------------------------------------------------
 # GENERATE UNINSTALL HELPER
 # ------------------------------------------------------------------------------
 UNINSTALL_HELPER="${APP_DIR}/uninstall.sh"
-cat << UNINSTALL_EOF > "${UNINSTALL_HELPER}"
+
+# This helper exists so SettUings can be removed without the checkout, so it
+# cannot source lib/common.sh. It therefore carries its own copy of the
+# ownership policy in the UNINSTALL MODE block above, and the two must agree:
+# remove only what carries our marker, take the app directory apart rather
+# than rm -rf it, and remove the directory itself only once it is empty.
+write_file "${UNINSTALL_HELPER}" << UNINSTALL_EOF
 #!/usr/bin/env bash
-set -e
-echo "Uninstalling SettUings..."
-rm -f "${LAUNCHER_PATH}"
-rm -f "${DESKTOP_DIR}/settuings.desktop"
-rm -rf "${APP_DIR}"
+# SettUings uninstall helper, generated by install.sh
+set -u
+echo "${HELPER_MARKER}"
+
+remove_generated() {
+    local path="\$1" marker="\$2" what="\$3"
+    if [ ! -e "\$path" ] && [ ! -L "\$path" ]; then
+        return 0
+    fi
+    if [ -f "\$path" ] && [ ! -L "\$path" ] && grep -qF -- "\$marker" "\$path" 2>/dev/null; then
+        rm -f -- "\$path"
+        echo "  removed \$what: \$path"
+    else
+        echo "  kept \$what: \$path (not created by this installer)"
+    fi
+}
+
+remove_generated "${LAUNCHER_PATH}" "${LAUNCHER_MARKER}" "launcher"
+remove_generated "${DESKTOP_DIR}/settuings.desktop" "${DESKTOP_MARKER}" "desktop entry"
+
+if [ -f "${APP_DIR}/venv/pyvenv.cfg" ]; then
+    rm -rf -- "${APP_DIR}/venv"
+    echo "  removed virtual environment: ${APP_DIR}/venv"
+elif [ -e "${APP_DIR}/venv" ]; then
+    echo "  kept ${APP_DIR}/venv (no pyvenv.cfg; not a venv this installer built)"
+fi
+
+[ -f "${APP_DIR}/crash.log" ] && rm -f -- "${APP_DIR}/crash.log"
+
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "${DESKTOP_DIR}" 2>/dev/null || true
 fi
+
+# Last, because it deletes the script that is running. bash has already read
+# this file, so removing it here is safe.
+rm -f -- "${UNINSTALL_HELPER}"
+if rmdir -- "${APP_DIR}" 2>/dev/null; then
+    echo "  removed application directory: ${APP_DIR}"
+else
+    echo "  kept ${APP_DIR} (not empty; it holds files this installer did not create)"
+fi
+
 echo "SettUings uninstalled successfully."
 UNINSTALL_EOF
-chmod +x "${UNINSTALL_HELPER}"
+run chmod +x "${UNINSTALL_HELPER}"
 
 # ------------------------------------------------------------------------------
 # POST-INSTALL CHECKS
 # ------------------------------------------------------------------------------
 echo ""
-log_success "SettUings successfully installed!"
+if [ "$LIB_DRY" -eq 1 ]; then
+    log_success "Dry run complete -- nothing was written."
+else
+    log_success "SettUings successfully installed!"
+fi
 echo ""
 
-# Verify launcher execution
-if "${LAUNCHER_PATH}" --list-backends >/dev/null 2>&1; then
+# Verify launcher execution. Skipped on a dry run: the launcher was not
+# written, and executing a leftover one from an earlier install would be a
+# real side effect in a mode that promises none.
+if [ "$LIB_DRY" -eq 0 ] && "${LAUNCHER_PATH}" --list-backends >/dev/null 2>&1; then
     log_success "Verified executable: ${LAUNCHER_PATH} is working properly."
 fi
 

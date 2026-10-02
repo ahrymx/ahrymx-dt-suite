@@ -1,7 +1,50 @@
 PACKAGE settuings
 
 == DRYRUN ==
-  UNSUPPORTED
+    
+      ⚡ SettUings Installer
+      Modular System Settings Control Center
+    
+    Configure target installation paths. Press Enter to accept defaults.
+    
+    
+    Installation Summary:
+      • Executable Launcher:   @SCRATCH@/clean/bin/settuings
+      • Application & Venv:    @SCRATCH@/clean/data/settuings
+      • Desktop Entry:         @SCRATCH@/clean/applications/settuings.desktop
+      • Terminal Command:      foot -e
+    
+    
+    ℹ  Creating directories...
+      would: mkdir -p @SCRATCH@/clean/bin
+      would: mkdir -p @SCRATCH@/clean/data/settuings
+      would: mkdir -p @SCRATCH@/clean/applications
+      would: create virtual environment with uv at @SCRATCH@/clean/data/settuings/venv
+      would: uv pip install settuings from @REPO@/packages/settuings
+    ℹ  Creating launcher executable at @SCRATCH@/clean/bin/settuings...
+      would: write @SCRATCH@/clean/bin/settuings
+      would: chmod +x @SCRATCH@/clean/bin/settuings
+    ℹ  Creating desktop entry at @SCRATCH@/clean/applications/settuings.desktop...
+      would: write @SCRATCH@/clean/applications/settuings.desktop
+      would: write @SCRATCH@/clean/data/settuings/uninstall.sh
+      would: chmod +x @SCRATCH@/clean/data/settuings/uninstall.sh
+    
+    ✓  Dry run complete -- nothing was written.
+    
+    ⚠  Note: @SCRATCH@/clean/bin is not in your current PATH.
+      Add it to your shell configuration (e.g. ~/.bashrc or ~/.zshrc):
+        export PATH="@SCRATCH@/clean/bin:$PATH"
+    
+    ℹ  You can run it directly with: @SCRATCH@/clean/bin/settuings
+    
+    To uninstall at any time, run: @SCRATCH@/clean/data/settuings/uninstall.sh or ./install.sh --uninstall
+  [filesystem after dry-run]
+    [@SCRATCH@/clean/bin]
+        (nothing)
+    [@SCRATCH@/clean/data]
+        (nothing)
+    [@SCRATCH@/clean/applications]
+        (nothing)
 
 == INSTALL ==
   UNSUPPORTED (builds a Python venv; uninstall is traced below)
@@ -28,11 +71,13 @@ PACKAGE settuings
     Uninstall SettUings
     
     
-    ✓  Removed binary: @SCRATCH@/installed/bin/settuings
+    ✓  Removed launcher: @SCRATCH@/installed/bin/settuings
     ✓  Removed desktop entry: @SCRATCH@/installed/applications/settuings.desktop
+    ✓  Removed virtual environment: @SCRATCH@/installed/data/settuings/venv
+    ✓  Removed uninstall helper: @SCRATCH@/installed/data/settuings/uninstall.sh
     ✓  Removed application directory: @SCRATCH@/installed/data/settuings
     
-    ✓  SettUings uninstallation complete!
+    Uninstall finished: 4 removed, 0 kept.
   [filesystem]
     [@SCRATCH@/installed/bin]
     [@SCRATCH@/installed/data]
@@ -56,12 +101,16 @@ PACKAGE settuings
     Uninstall SettUings
     
     
-    ✓  Removed binary: @SCRATCH@/foreign/bin/settuings
-    ✓  Removed application directory: @SCRATCH@/foreign/data/settuings
+    ⚠  Kept launcher: @SCRATCH@/foreign/bin/settuings (not created by this installer)
+    ⚠  Kept @SCRATCH@/foreign/data/settuings (not empty; it holds files this installer did not create)
     
-    ✓  SettUings uninstallation complete!
+    Uninstall finished: 0 removed, 2 kept.
   [filesystem -- must be unchanged from seeded]
     [@SCRATCH@/foreign/bin]
+      f @SCRATCH@/foreign/bin/settuings
     [@SCRATCH@/foreign/data]
+      d @SCRATCH@/foreign/data/settuings
+      d @SCRATCH@/foreign/data/settuings/notes
+      f @SCRATCH@/foreign/data/settuings/notes/keep.txt
     [@SCRATCH@/foreign/applications]
         (nothing)
