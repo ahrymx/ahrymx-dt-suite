@@ -144,10 +144,8 @@ PACKAGE kitty-plugins
       d @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples
       d @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples/presets
       d @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings
-      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__
       d @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets
       d @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests
-      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/.gitignore
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/CACHEDIR.TAG
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/README.md
@@ -167,16 +165,6 @@ PACKAGE kitty-plugins
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/install.sh
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings.py
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__init__.py
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/__init__.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/actions.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/cli.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/conflicts.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/defaults.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/exporter.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/key_tester.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/parser.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/presets.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__pycache__/tui.cpython-313.pyc
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/actions.py
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/cli.py
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/conflicts.py
@@ -193,21 +181,7 @@ PACKAGE kitty-plugins
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets/macos.conf
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets/tmux.conf
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets/vim_nav.conf
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_actions.cpython-313-pytest-9.1.1.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_actions.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_cli.cpython-313-pytest-9.1.1.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_cli.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_conflicts.cpython-313-pytest-9.1.1.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_conflicts.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_exporter.cpython-313-pytest-9.1.1.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_exporter.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_key_tester.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_parser.cpython-313-pytest-9.1.1.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_parser.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_presets.cpython-313-pytest-9.1.1.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_presets.cpython-313.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_tui.cpython-313-pytest-9.1.1.pyc
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/__pycache__/test_tui.cpython-313.pyc
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/pyproject.toml
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_actions.py
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_cli.py
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_conflicts.py

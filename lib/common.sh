@@ -206,7 +206,39 @@ lib_link_or_copy() {
         run ln -s -- "$1" "$2"
     else
         run cp -R -- "$1" "$2"
+        lib_prune_caches "$2"
     fi
+}
+
+# Byte-compiled Python is not part of any package's payload.
+#
+# lib_remove_dir_if_ours already excludes __pycache__ and *.pyc from the
+# identity test it uses to decide whether an installed tree is ours, so the
+# two halves of this library disagreed: the copy put caches in, the removal
+# refused to look at them. kitty-plugins is the package that shows it -- a
+# --copy install placed 27 cache entries in the user's kitty config, named
+# after the interpreter AND the test runner that produced them
+# (__pycache__/test_cli.cpython-313-pytest-9.1.1.pyc), so what landed there
+# depended on whether the suite had been run and under which pytest. An
+# installed tree should not have that property, and a golden trace recording
+# it is a false CI failure waiting for the first clean clone.
+#
+# The prune is after the copy because cp has no --exclude and rsync is not
+# installed on a bare Debian; find and rm are essential packages, so this
+# needs no dependency decision. In link mode there is nothing to do -- the
+# symlink does not duplicate the caches, and they stay regenerable in the
+# checkout where they belong.
+lib_prune_caches() {
+    local dest="$1"
+
+    # A dry run copied nothing, so there is nothing to prune and nothing to
+    # say about it. Returning before the `find` also keeps the dry-run
+    # transcript free of a step that never happens.
+    [ "$LIB_DRY" -eq 1 ] && return 0
+    [ -d "$dest" ] || return 0
+
+    find "$dest" -depth -type d -name __pycache__ -exec rm -r -f -- '{}' + 2>/dev/null || true
+    find "$dest" -type f -name '*.pyc' -delete 2>/dev/null || true
 }
 
 # Put SRC at DEST, per LIB_MODE, backing up whatever was there, announcing
