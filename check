@@ -227,6 +227,7 @@ if [ "$WANT_LIB" -eq 1 ]; then
     step "lib/meta"      "$HERE" bash lib/tests/test_meta.sh
     step "lib/pkgmgr"    "$HERE" bash lib/tests/test_pkgmgr.sh
     step "lib/payload"   "$HERE" bash lib/tests/test_payload.sh
+    step "bootstrap/status" "$HERE" bash lib/tests/test_bootstrap_status.sh
     step "installer traces" "$HERE" bash lib/tests/test_installers.sh
 fi
 

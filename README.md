@@ -13,6 +13,7 @@ git clone <this repo> && cd linux_configs_n_scripts
 ./bootstrap --list              # what is here and what it needs
 ./bootstrap --dry-run --all     # the whole plan, writing nothing
 ./bootstrap --all               # do it
+./bootstrap --status            # what is on this machine already
 ```
 
 `bootstrap` itself needs nothing installed first: it is pure shell and does
@@ -78,6 +79,27 @@ Uninstall finished: 14 removed, 0 kept.
 it, or edited the copy we placed. Those are named and left alone. The one
 contract every installer here holds to is that **it does not delete anything
 it did not create.**
+
+**You can ask what is in place.** `--status` on any installer, or
+`./bootstrap --status`, names every destination the package owns and whether
+it is `installed`, `absent`, or there but `modified`:
+
+```
+wf-record-yad: partially installed
+    installed file   ~/.local/bin/wf-record-yad
+    absent    file   ~/.local/share/applications/wf-record-yad.desktop
+```
+
+It writes nothing, needs no `--dry-run`, and exits 0 when everything is in
+place, 1 when none of it is, and 2 for anything in between — so it can gate a
+re-run in a script. `--payload` is the same list of destinations with the
+source each one comes from in place of its state — what the package *would*
+place, answerable on a machine where none of it is. `bootstrap --list` carries
+the one-word version of the same answer per package.
+
+Both modes are derived from one declaration per installer, the same one its
+install and uninstall walk. That is what stops `--status` claiming something
+`--uninstall` then refuses to remove.
 
 Two files are edited rather than placed — `~/.bashrc` (devpods' PATH line) and
 `kitty.conf` (kitty-plugins' key mapping). Both get a delimited block:

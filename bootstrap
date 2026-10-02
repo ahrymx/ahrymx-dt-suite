@@ -34,7 +34,10 @@ HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/pkgmgr.sh
 . "$HERE/lib/pkgmgr.sh"
 
-META_PACKAGES="$HERE/packages"
+# Overridable only so lib/tests can point this at a scratch tree of fake
+# packages; a real run always uses the packages next to this script. A separate
+# name rather than META_PACKAGES itself, so it reads as the test seam it is.
+META_PACKAGES="${BOOTSTRAP_PACKAGES:-$HERE/packages}"
 
 ACTION="install"
 WANT_ALL=0
@@ -53,17 +56,24 @@ Usage:
   ./bootstrap --dry-run --all        print the whole plan, touch nothing
   ./bootstrap --uninstall waybar     remove, in reverse dependency order
   ./bootstrap --check                run each package's own checks
+  ./bootstrap --status               what is installed on this machine
 
 Options:
   -l, --list        list packages and exit
   -a, --all         select every package
       --check       run checks instead of installing
+      --status      report what is installed, per package and destination
   -n, --dry-run     pass --dry-run to each installer; never writes
       --uninstall   uninstall instead of installing
       --install-deps  actually install missing system packages (uses sudo)
       --no-deps     do not look at system dependencies at all
   -y, --yes         do not ask anything
   -h, --help        this
+
+--status writes nothing, so it needs no --dry-run and names no packages by
+default: with none given it reports on all of them. Naming packages reports on
+exactly those, never on what they need -- a package is installed or it is not,
+regardless of who else wanted it.
 
 System dependencies are reported, not installed, unless you pass
 --install-deps. A tool that installs system packages as a side effect of
@@ -83,6 +93,7 @@ while [ $# -gt 0 ]; do
         -l|--list)      ACTION="list" ;;
         -a|--all)       WANT_ALL=1 ;;
         --check)        ACTION="check" ;;
+        --status)       ACTION="status" ;;
         --uninstall)    ACTION="uninstall" ;;
         -n|--dry-run)   LIB_DRY=1 ;;
         --install-deps) DEPS_MODE="install" ;;
@@ -172,11 +183,76 @@ warn_remaining_dependents() {
 }
 
 #=============================================================================
+# Install state
+#
+# Collected by running the package's own `install.sh --status`, the same way
+# --check runs its check script: the installer is the only thing that knows
+# where its files go, and asking it is what stops this script keeping a second,
+# staler copy of that knowledge.
+#
+# The verdict is read from the printed `status:` line, not from the exit code
+# alone. An installer that has never heard of --status exits 2 for "unknown
+# option", and 2 is the code for *partial* -- the one verdict that invites
+# someone to re-run an install to finish it. No installer in this repo is in
+# that position today, but a package added later could be, and the failure
+# would be silent.
+#
+# --status is a read-only mode by construction: lib/common.sh refuses to write
+# anything while the flag is still unanswered, so running every installer here
+# is safe even under --list.
+#=============================================================================
+
+# pkg_state's two answers. They are globals rather than printed, because a
+# function whose result is read with $(...) runs in a subshell, and the rows
+# assigned there would never reach the caller.
+STATE_WORD=""
+STATE_OUT=""
+
+# pkg_state PKG -- sets STATE_WORD to a state word and STATE_OUT to what the
+# installer printed. META_* must already hold PKG's metadata; every caller
+# loads it to decide what to print anyway.
+pkg_state() {
+    local pkg="$1" dir="$META_PACKAGES/$1" script args=() verdict
+
+    STATE_WORD=""
+    STATE_OUT=""
+    script="$dir/$META_install"
+    if [ ! -f "$script" ]; then
+        STATE_WORD="no installer"
+        return
+    fi
+
+    # The same arguments the install would get, plus --status, so the answer
+    # describes the install bootstrap would actually perform -- a package whose
+    # install-args move a destination must be asked about that destination.
+    # shellcheck disable=SC2206  # intentional split into arguments
+    args=(${META_install_args})
+
+    STATE_OUT="$( cd -- "$dir" && bash "$script" ${args[@]+"${args[@]}"} --status )"
+
+    verdict="$(printf '%s\n' "$STATE_OUT" | sed -n 's/^status: \([a-z]*\).*/\1/p' | tail -1)"
+    case "$verdict" in
+        installed) STATE_WORD="installed" ;;
+        absent)    STATE_WORD="not installed" ;;
+        partial)   STATE_WORD="partially installed" ;;
+        nothing)   STATE_WORD="nothing declared" ;;
+        *)         STATE_OUT=""; STATE_WORD="does not report state" ;;
+    esac
+}
+
+# The installer's own rows, re-indented under the package. Which destination is
+# missing is what makes a partial install actionable.
+print_state_rows() {
+    [ -n "$STATE_OUT" ] || return 0
+    printf '%s\n' "$STATE_OUT" | sed -n 's/^  /    /p'
+}
+
+#=============================================================================
 # --list
 #=============================================================================
 
 do_list() {
-    local pkg state missing
+    local pkg deps_state missing
 
     say "Packages in $META_PACKAGES"
     say "Detected $PKG_DISTRO; package manager backend: $PKG_BACKEND"
@@ -189,15 +265,15 @@ do_list() {
         meta_load "$META_PACKAGES/$pkg" || continue
 
         if [ "$DEPS_MODE" = "skip" ] || ! pkg_backend_implemented; then
-            state="deps not checked"
+            deps_state="deps not checked"
         else
             # shellcheck disable=SC2086  # intentional split into arguments
             missing="$(pkg_missing $META_deps $META_deps_optional | tr '\n' ' ')"
             missing="${missing% }"
             if [ -z "$missing" ]; then
-                state="all dependencies present"
+                deps_state="all dependencies present"
             else
-                state="missing: $missing"
+                deps_state="missing: $missing"
             fi
         fi
 
@@ -205,7 +281,12 @@ do_list() {
         [ -z "$META_summary" ] || say "    $META_summary"
         [ -z "$META_needs" ]   || say "    needs:   $META_needs"
         [ "$META_surface" = "any" ] || say "    surface: $META_surface"
-        say "    $state"
+        # Two states, deliberately on two lines: whether this repo's files are
+        # in place, and whether the system packages they need are. Either can
+        # be true without the other.
+        pkg_state "$pkg"
+        say "    $STATE_WORD"
+        say "    $deps_state"
         say
     done < <(meta_list)
 
@@ -215,6 +296,65 @@ do_list() {
     if meta_order "${all[@]}"; then
         say "    ${MO_ORDER[*]}"
     fi
+}
+
+#=============================================================================
+# --status
+#
+# Exits the way a single installer's --status does -- 0 everything installed,
+# 1 nothing installed, 2 anything else -- so `./bootstrap --status waybar` can
+# stand in for `packages/waybar/install.sh --status` in a script.
+#=============================================================================
+
+do_status() {
+    local pkg names=() state total=0 installed=0 absent=0 other=0 bad=0
+
+    if [ "$WANT_ALL" -eq 1 ] || [ "${#SELECTED[@]}" -eq 0 ]; then
+        while IFS= read -r pkg; do names+=("$pkg"); done < <(meta_list)
+        [ "${#names[@]}" -gt 0 ] || die "no packages found in $META_PACKAGES"
+    else
+        # Exactly what was named. `needs` is an install-time edge; asking about
+        # waybar is not asking about settuings.
+        for pkg in "${SELECTED[@]}"; do
+            if meta_exists "$pkg"; then
+                names+=("$pkg")
+            else
+                warn "no such package: $pkg"
+                bad=$((bad + 1))
+            fi
+        done
+    fi
+
+    for pkg in "${names[@]}"; do
+        if ! meta_load "$META_PACKAGES/$pkg"; then
+            bad=$((bad + 1))
+            continue
+        fi
+        pkg_state "$pkg"
+        state="$STATE_WORD"
+        say "$pkg: $state"
+        print_state_rows
+
+        total=$((total + 1))
+        case "$state" in
+            installed)       installed=$((installed + 1)) ;;
+            "not installed") absent=$((absent + 1)) ;;
+            *)               other=$((other + 1)) ;;
+        esac
+    done
+
+    say
+    # A name that could not be asked is not part of the tally -- "0 of 2" for
+    # one real package and one typo says the wrong thing about the machine. It
+    # still forces the inconclusive exit code below.
+    say "$installed of $total installed."
+    [ "$bad" -eq 0 ] || warn "$bad name(s) could not be asked"
+
+    [ "$bad" -eq 0 ] && [ "$other" -eq 0 ] || return 2
+    [ "$total" -gt 0 ] || return 2
+    [ "$installed" -eq "$total" ] && return 0
+    [ "$absent" -eq "$total" ] && return 1
+    return 2
 }
 
 #=============================================================================
@@ -363,6 +503,11 @@ run_one() {
 if [ "$ACTION" = "list" ]; then
     do_list
     exit 0
+fi
+
+if [ "$ACTION" = "status" ]; then
+    do_status
+    exit $?
 fi
 
 select_packages
