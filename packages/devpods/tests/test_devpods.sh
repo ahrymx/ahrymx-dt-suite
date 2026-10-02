@@ -97,9 +97,30 @@ test_version_flag() {
 }
 
 test_missing_podman_dependency() {
-    local out code=0
-    # Simulate missing podman by setting PATH without podman
-    out="$(PATH="/bin:/usr/bin" DEVPODS_SKIP_DEP_CHECK=0 "$DEVPODS_BIN" env-a project-1 2>&1)" || code=$?
+    local out code=0 stub_bin="$TEST_TEMP_DIR/stub-bin"
+
+    # podman has to be genuinely absent, so this builds a PATH that contains
+    # nothing but bash rather than trimming PATH down to /bin:/usr/bin as it
+    # used to. A stub on PATH can make a command appear, never disappear, so
+    # restricting PATH is the only way to take one away -- and /usr/bin/podman
+    # exists on plenty of hosts (every ubuntu-latest GitHub runner, for one),
+    # where the old form found podman and the assertion below failed.
+    #
+    # bash is in there because devpods' shebang is `#!/usr/bin/env bash`: with
+    # an empty PATH, env cannot resolve the interpreter and exits 127 having
+    # printed nothing. 127 is also what the dependency check exits with, so
+    # that failure would satisfy the exit-code assertion while never running
+    # a line of devpods. Hence the precondition assertions, and hence the
+    # message assertion carrying the real weight here.
+    mkdir -p "$stub_bin"
+    ln -sf "$(command -v bash)" "$stub_bin/bash"
+
+    assert_equal "" "$(PATH="$stub_bin" command -v podman || true)" \
+        "stub PATH must not contain podman"
+    assert_equal "ok" "$(PATH="$stub_bin" bash -c 'echo ok')" \
+        "stub PATH must be able to run bash"
+
+    out="$(PATH="$stub_bin" DEVPODS_SKIP_DEP_CHECK=0 "$DEVPODS_BIN" env-a project-1 2>&1)" || code=$?
     assert_equal 127 "$code" "Expected exit code 127 for missing dependency"
     assert_contains "$out" "Missing required dependencies: podman" "Expected missing podman warning"
 }

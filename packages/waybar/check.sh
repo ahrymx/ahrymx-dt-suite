@@ -44,7 +44,9 @@ done
 # ------------------------------------------------------------------------------
 head_ "JSONC Syntax Verification"
 # ------------------------------------------------------------------------------
-python3 - << 'EOF'
+# The heredoc sits between the `if` and its `then`, which is legal and is
+# what lets the exit status be tested directly instead of through $?.
+if ! python3 - << 'EOF'
 import sys, re, json
 
 filepath = "config.jsonc"
@@ -113,7 +115,7 @@ except Exception as exc:
     print(f"  FAIL  JSONC parsing failed: {exc}")
     sys.exit(1)
 EOF
-if [ $? -ne 0 ]; then
+then
     errors=$((errors + 1))
 fi
 
