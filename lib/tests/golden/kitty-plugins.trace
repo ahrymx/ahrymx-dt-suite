@@ -92,6 +92,7 @@ PACKAGE kitty-plugins
   [uninstall transcript]
     Removing kitty-plugins from @SCRATCH@/seeded/config/kitty
       removed @SCRATCH@/seeded/config/kitty/kittens/keybindings
+      backing up existing @SCRATCH@/seeded/config/kitty/kitty.conf to @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
       removed the kitty-plugins block from @SCRATCH@/seeded/config/kitty/kitty.conf
     Uninstall finished: 1 removed, 0 kept.
   [filesystem]
@@ -99,6 +100,7 @@ PACKAGE kitty-plugins
       d @SCRATCH@/seeded/config/kitty
       d @SCRATCH@/seeded/config/kitty/kittens
       f @SCRATCH@/seeded/config/kitty/kitty.conf
+      f @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
       f @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
       l @SCRATCH@/seeded/config/kitty/kittens/keybindings.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
   [foreign file still intact]

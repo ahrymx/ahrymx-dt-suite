@@ -250,8 +250,35 @@ seed_installed() {
     esac
 }
 
+# A backup filename carries a wall-clock stamp, and lib_backup_copy skips a
+# backup whose file already exists -- which is right (it is what stops a .bak
+# accumulating within one run) but makes this harness a race. A trace runs an
+# install and then an uninstall as two processes, each taking its own stamp from
+# date(1). Land both in the same second and the uninstall's backup is skipped;
+# straddle the boundary and it is not, so one extra line and one extra .bak
+# appear in the trace. kitty-plugins failed 2 runs in 30 this way, and 0 in 30
+# a few minutes earlier, with nothing relevant changed between them.
+#
+# So the clock is replaced by a counter: one tick per installer invocation,
+# formatted to look exactly like a real stamp so the normaliser still folds it
+# to @STAMP@. Distinct ticks mean the goldens record the case a real user
+# actually gets -- install today, uninstall next week -- rather than whichever
+# side of a second boundary the test machine happened to be on.
+#
+# The counter lives in a file because transcript() calls run_installer inside a
+# command substitution, and a variable incremented in a subshell is lost.
+TRACE_CLOCK="$scratch/.trace-clock"
+
+trace_stamp() {
+    local n=1
+    [ -f "$TRACE_CLOCK" ] && n=$(( $(cat "$TRACE_CLOCK") + 1 ))
+    printf '%s' "$n" > "$TRACE_CLOCK"
+    printf '20200101-%06d' "$n"
+}
+
 run_installer() {
     env -i \
+        LIB_STAMP="$(trace_stamp)" \
         PATH="$STUB_BIN:/usr/local/bin:/usr/bin:/bin" \
         HOME="$HOME_DIR" \
         XDG_CONFIG_HOME="$XDG_CONFIG" \
