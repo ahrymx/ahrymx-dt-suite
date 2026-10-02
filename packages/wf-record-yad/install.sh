@@ -56,6 +56,7 @@ usage() {
 	  ./install.sh --desktop-dir DIR install desktop file into custom directory
 	  ./install.sh --status         report whether each destination is installed
 	  ./install.sh --payload        list what this package would place
+	  ./install.sh -h|--help        this
 
 	Existing files are backed up to <name>.bak.<timestamp> before replacement.
 	EOF

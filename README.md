@@ -101,6 +101,22 @@ Both modes are derived from one declaration per installer, the same one its
 install and uninstall walk. That is what stops `--status` claiming something
 `--uninstall` then refuses to remove.
 
+**No package touches another package's files.** `waybar` needs `settuings` and
+`wf-record-yad` at runtime, so `package.meta` says `needs:` and `bootstrap`
+installs them first — it does not install them *for* them, which it used to,
+putting a copy over the symlink `wf-record-yad`'s own installer had just made.
+
+There is one deliberate overlap. `settuings` is a settings TUI you may have
+without this checkout, and when you save a Waybar config through it, it seeds
+`style.css` and `scripts/cpu-sensors.py` next to the config it writes — each
+behind an "only if absent" guard, so it fills in only what `waybar`'s installer
+has not already placed. That is a running program and an installer sharing a
+directory, not two installers fighting over it, and both sides are held to the
+same paths by `lib/tests/test_waybar_asset_paths.sh`, which runs the plugin's
+save into a scratch directory and compares what appears against what `waybar
+--payload` declares. A rename on either side fails that test; before it existed,
+a half-done rename left a file nothing would ever remove.
+
 Two files are edited rather than placed — `~/.bashrc` (devpods' PATH line) and
 `kitty.conf` (kitty-plugins' key mapping). Both get a delimited block:
 

@@ -52,6 +52,7 @@ usage() {
 		  ./install.sh --target DIR install somewhere other than the default
 		  ./install.sh --status     report whether each destination is installed
 		  ./install.sh --payload    list what this package would place
+	  ./install.sh -h|--help    this
 
 		Anything already in place is moved aside to <name>.bak.<timestamp>
 		rather than overwritten.

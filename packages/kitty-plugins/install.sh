@@ -56,6 +56,7 @@ usage() {
 	  ./install.sh --key KEY    bind a different key (default: $DEFAULT_KEY)
 	  ./install.sh --status     report whether each destination is installed
 	  ./install.sh --payload    list what this package would place
+	  ./install.sh -h|--help    this
 
 	kitty.conf is edited only inside a marker-delimited block, so uninstall
 	removes exactly its own lines and nothing you wrote.

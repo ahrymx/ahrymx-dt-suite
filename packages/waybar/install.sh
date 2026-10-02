@@ -60,6 +60,7 @@ usage() {
 	  ./install.sh --bin-dir DIR install launcher into custom bin dir
 	  ./install.sh --status     report whether each destination is installed
 	  ./install.sh --payload    list what this package would place
+	  ./install.sh -h|--help    this
 
 	Existing configs are backed up to <name>.bak.<timestamp> before replacement.
 	EOF
