@@ -33,6 +33,13 @@
 LIB_DRY="${LIB_DRY:-0}"
 LIB_UNINSTALL="${LIB_UNINSTALL:-0}"
 
+# The two read-only modes, both answered entirely from PAYLOAD. They are
+# installer *modes* rather than package.meta fields, because the answer depends
+# on --bin-dir and friends: "what does this own?" has no answer until the
+# destinations are known, and the installer is the only thing that knows them.
+LIB_STATUS="${LIB_STATUS:-0}"
+LIB_PAYLOAD="${LIB_PAYLOAD:-0}"
+
 # link or copy. The default differs per package on purpose: ahrymx.yazi and
 # wf-record-yad default to link (you develop on them), waybar defaults to copy.
 # A caller that wants copy assigns LIB_MODE=copy before sourcing or after.
@@ -125,11 +132,33 @@ points_into_repo() {
 # Doing things
 #==============================================================================
 
+# A read-only mode that reached a write is a bug, so say which one.
+#
+# lib_parse_common_args understands --status and --payload on behalf of all six
+# installers, but it cannot answer them: the answer needs PAYLOAD, which needs
+# the destinations, which are only known after the installer's own flag loop has
+# run. So the flags are recognised early and dispatched late, by
+# lib_payload_modes -- and an installer that never calls it would otherwise
+# swallow --status and perform a full install instead, which is the worst
+# possible reading of a query.
+#
+# Checking here rather than carrying a "this installer supports it" flag means
+# the guard costs no API, needs no upkeep, and catches the same mistake in an
+# installer written years from now. lib_payload_modes exits, so a correct
+# installer never reaches this.
+_lib_assert_not_query() {
+    if [ "$LIB_STATUS" -eq 1 ] || [ "$LIB_PAYLOAD" -eq 1 ]; then
+        die "internal error: --status/--payload was given but never answered;" \
+            "this installer must call lib_payload_modes before it writes anything"
+    fi
+}
+
 # Echo every mutation, and skip it under --dry-run.
 #
 # Every write in every installer goes through this, which is what makes
 # --dry-run trustworthy rather than aspirational.
 run() {
+    _lib_assert_not_query
     if [ "$LIB_DRY" -eq 1 ]; then
         printf '  would: %s\n' "$*"
     else
@@ -329,6 +358,9 @@ lib_block_install() {
     local name="$1" file="$2" content="$3"
     local desired tmp
 
+    # This one writes with printf and mv, not through run.
+    _lib_assert_not_query
+
     if [ -f "$file" ]; then
         desired="$(_lib_block_strip "$name" < "$file")"
         if [ -n "$desired" ]; then
@@ -367,6 +399,9 @@ lib_block_install() {
 # Take NAME's block back out of FILE, leaving everything else alone.
 lib_block_remove() {
     local name="$1" file="$2" desired tmp
+
+    # This one writes with printf and mv, not through run.
+    _lib_assert_not_query
 
     if [ ! -f "$file" ]; then
         return 0
@@ -481,6 +516,421 @@ lib_report_removal() {
 }
 
 #==============================================================================
+# Payload: one declaration, three behaviours
+#
+# Every installer used to state its destinations twice -- once in the install
+# half and again in the uninstall half -- and all four ownership bugs found so
+# far were the two halves disagreeing. waybar's uninstall named
+# scripts/cpu-sensors.sh after install had started writing cpu-sensors.py;
+# settuings' uninstall looked for the crash log only under --app-dir; devpods'
+# rc block had no removal at all until the block helpers arrived. Each was a
+# second mention of a path that someone forgot to change.
+#
+# So a package declares its destinations once, in an array called PAYLOAD, and
+# the uninstall half and the new --status mode are both *derived* from it. The
+# install half is derived too for the kinds where that is possible; for the rest
+# it writes the same shell variable the row names, so a rename still cannot
+# desync the two.
+#
+#   PAYLOAD=(
+#       "file|$REPO/wf-record-yad|$bin_dir/wf-record-yad"
+#       "file|$REPO/wf-record-yad.desktop|$desktop_dir/wf-record-yad.desktop"
+#   )
+#
+# A row is KIND|A|B, pipe-separated. The six kinds below are not a design
+# sketch: they were read back off every removal site in all six installers, and
+# each one exists because some package's ownership test is genuinely different.
+#
+#   file    A=source, B=destination.
+#           Ours when B links into LIB_OWNER_ROOT, or B's bytes equal A's.
+#           Installed by lib_payload_install.
+#
+#   dir     A=source tree, B=destination.
+#           Ours when B is a link into LIB_OWNER_ROOT, or the whole tree
+#           compares equal to A ignoring byte-compiled Python.
+#           Installed by lib_payload_install.
+#
+#   gen     A=marker line, B=destination.
+#           For a file this repo *generates* rather than copies -- a launcher,
+#           a .desktop entry, an uninstall helper -- where there is no source
+#           to compare against. Ours when B contains the marker and is not a
+#           symlink. The package writes B itself (a heredoc), so
+#           lib_payload_install skips it.
+#
+#   tree    A=a path relative to B, B=destination directory.
+#           For a directory this repo *builds*: settuings' venv. Ours when
+#           B/A exists, which is pyvenv.cfg -- the file both python3 -m venv
+#           and uv write, and the cheapest possible proof that a directory is
+#           a venv we made rather than something the user put there.
+#
+#   block   A=block name, B=the file it lives in.
+#           A delimited region inside a file somebody else owns: a shell rc,
+#           kitty.conf. Ours when lib_block_present says so. Removal takes the
+#           block out and leaves the file; it never removes the file.
+#
+#   app     A=unused, B=destination.
+#           Something the installed program writes at runtime, which uninstall
+#           must still clear: settuings' crash log. No marker is possible and
+#           none is needed -- nothing else writes a file by that name there --
+#           so it is removed whenever it is present.
+#
+#   legacy  A=current source, B=a destination an OLDER version installed.
+#           Reclaimed on uninstall so an existing install is not orphaned by a
+#           rename, but never written and never required by --status. The
+#           ownership test is file's, which is why the cpu-sensors.sh reclaim
+#           works for both shapes: a copy, because its bytes still equal the
+#           renamed source, and a link, because readlink reports a path under
+#           this repo even when that path no longer exists.
+#
+# The array is read by name rather than passed, because bash cannot pass an
+# array by value and the alternative -- "${PAYLOAD[@]}" at four call sites --
+# buys nothing. PAYLOAD is part of the contract; a package sets it before
+# calling any lib_payload_* function.
+#
+# Deliberately NOT done: no interpolation, no package.meta syntax, no DSL. A
+# row is built by ordinary shell expansion at the point where $bin_dir is
+# already known, so there is nothing to parse and nothing to escape.
+#==============================================================================
+
+# Split one row. Sets _PL_KIND, _PL_A, _PL_B.
+_lib_payload_split() {
+    local row="$1" extra
+    IFS='|' read -r _PL_KIND _PL_A _PL_B extra <<< "$row"
+    [ -z "$extra" ] || die "payload row has too many fields (a path with a '|'?): $row"
+    [ -n "$_PL_KIND" ] || die "payload row has no kind: $row"
+    [ -n "$_PL_B" ] || die "payload row has no destination: $row"
+    case "$_PL_KIND" in
+        file|dir|gen|tree|block|app|legacy) : ;;
+        *) die "unknown payload kind '$_PL_KIND' in row: $row" ;;
+    esac
+}
+
+# Guard against an unset or empty PAYLOAD under set -u.
+_lib_payload_count() {
+    if [ -n "${PAYLOAD+x}" ]; then
+        printf '%s' "${#PAYLOAD[@]}"
+    else
+        printf '0'
+    fi
+}
+
+#------------------------------------------------------------------------------
+# Install
+#------------------------------------------------------------------------------
+
+# Place every row that has a generic install: file and dir.
+#
+# gen and tree are written by the package (a heredoc, a venv build), app is
+# written by the program at runtime, and legacy is never written at all. Those
+# four are skipped here and still carry their weight in the other two
+# behaviours, which is the whole point -- the destination is stated once even
+# when only one half of it can be generic.
+lib_payload_install() {
+    local i
+    for ((i = 0; i < $(_lib_payload_count); i++)); do
+        _lib_payload_split "${PAYLOAD[i]}"
+        case "$_PL_KIND" in
+            file|dir) install_file "$_PL_A" "$_PL_B" ;;
+            *)        : ;;
+        esac
+    done
+}
+
+#------------------------------------------------------------------------------
+# Remove
+#------------------------------------------------------------------------------
+
+# A generated file is ours when it still carries the marker we wrote into it.
+#
+#   lib_remove_generated_if_ours DEST MARKER
+#
+# A symlink is never ours here: this kind is for files we write, and a link in
+# their place is something the user put there.
+lib_remove_generated_if_ours() {
+    local dest="$1" marker="$2"
+
+    [ -e "$dest" ] || [ -L "$dest" ] || return 0
+
+    if [ ! -L "$dest" ] && [ -f "$dest" ] && grep -qF -- "$marker" "$dest" 2>/dev/null; then
+        run rm -f -- "$dest"
+        say "  removed $dest"
+        lib_removed
+    else
+        say "  kept $dest (not generated by this repo, or locally modified)"
+        lib_kept
+    fi
+}
+
+# A built directory is ours when it contains the file that proves we built it.
+#
+#   lib_remove_built_dir_if_ours DEST MARKER_RELATIVE_PATH
+lib_remove_built_dir_if_ours() {
+    local dest="$1" rel="$2"
+
+    [ -e "$dest" ] || [ -L "$dest" ] || return 0
+
+    if [ ! -L "$dest" ] && [ -d "$dest" ] && [ -f "$dest/$rel" ]; then
+        run rm -r -f -- "$dest"
+        say "  removed $dest"
+        lib_removed
+    else
+        say "  kept $dest (no $rel; not built by this repo)"
+        lib_kept
+    fi
+}
+
+# Something the program wrote at runtime. Present means remove it.
+lib_remove_app_file() {
+    local dest="$1"
+
+    [ -e "$dest" ] || [ -L "$dest" ] || return 0
+
+    run rm -f -- "$dest"
+    say "  removed $dest"
+    lib_removed
+}
+
+# Take the whole payload back out, last row first.
+#
+# Reverse order because a row's destination can sit inside an earlier row's
+# directory, and the last thing in should be the first thing out. It costs
+# nothing when the rows are independent, which they usually are.
+lib_payload_remove() {
+    local i
+    for ((i = $(_lib_payload_count) - 1; i >= 0; i--)); do
+        _lib_payload_split "${PAYLOAD[i]}"
+        case "$_PL_KIND" in
+            file|legacy) lib_remove_if_ours "$_PL_B" "$_PL_A" ;;
+            dir)         lib_remove_dir_if_ours "$_PL_B" "$_PL_A" ;;
+            gen)         lib_remove_generated_if_ours "$_PL_B" "$_PL_A" ;;
+            tree)        lib_remove_built_dir_if_ours "$_PL_B" "$_PL_A" ;;
+            block)       lib_block_remove "$_PL_A" "$_PL_B" ;;
+            app)         lib_remove_app_file "$_PL_B" ;;
+        esac
+    done
+}
+
+#------------------------------------------------------------------------------
+# Status
+#------------------------------------------------------------------------------
+
+# One row's state: absent, installed, or modified.
+#
+# "modified" means something is at the destination that this repo did not put
+# there, or put there and the user has since changed -- the same question each
+# removal helper asks before it refuses to delete. Asking it without deleting
+# anything is the only new behaviour in this file: --status is the removal
+# ownership test, read out instead of acted on.
+_lib_payload_state() {
+    local kind="$1" a="$2" b="$3"
+
+    case "$kind" in
+        file|legacy)
+            if [ ! -e "$b" ] && [ ! -L "$b" ]; then
+                printf 'absent'
+            elif points_into_repo "$b"; then
+                printf 'installed'
+            elif [ ! -L "$b" ] && [ -f "$b" ] && [ -f "$a" ] && cmp -s -- "$a" "$b"; then
+                printf 'installed'
+            else
+                printf 'modified'
+            fi
+            ;;
+        dir)
+            if [ ! -e "$b" ] && [ ! -L "$b" ]; then
+                printf 'absent'
+            elif [ -L "$b" ]; then
+                if points_into_repo "$b"; then
+                    printf 'installed'
+                else
+                    printf 'modified'
+                fi
+            elif [ -d "$a" ] && [ -d "$b" ] \
+                && diff -rq --exclude=__pycache__ --exclude='*.pyc' \
+                    -- "$a" "$b" >/dev/null 2>&1; then
+                printf 'installed'
+            else
+                printf 'modified'
+            fi
+            ;;
+        gen)
+            if [ ! -e "$b" ] && [ ! -L "$b" ]; then
+                printf 'absent'
+            elif [ ! -L "$b" ] && [ -f "$b" ] && grep -qF -- "$a" "$b" 2>/dev/null; then
+                printf 'installed'
+            else
+                printf 'modified'
+            fi
+            ;;
+        tree)
+            if [ ! -e "$b" ] && [ ! -L "$b" ]; then
+                printf 'absent'
+            elif [ ! -L "$b" ] && [ -d "$b" ] && [ -f "$b/$a" ]; then
+                printf 'installed'
+            else
+                printf 'modified'
+            fi
+            ;;
+        block)
+            # The file is somebody else's, so its existence says nothing. Only
+            # our block does, and a file without it is "absent" rather than
+            # "modified" -- there is nothing of ours there to have modified.
+            if [ ! -f "$b" ]; then
+                printf 'absent'
+            elif lib_block_present "$a" "$b"; then
+                printf 'installed'
+            else
+                printf 'absent'
+            fi
+            ;;
+        app)
+            if [ -e "$b" ] || [ -L "$b" ]; then
+                printf 'installed'
+            else
+                printf 'absent'
+            fi
+            ;;
+    esac
+}
+
+# Is this kind part of what "installed" means?
+#
+# app and legacy are not. A crash log exists only if the program crashed, and a
+# legacy destination exists only on a machine installed before a rename; a
+# package with neither is fully installed. They are still listed, because a
+# leftover from an older version is exactly the thing you want --status to
+# show you.
+_lib_payload_required() {
+    case "$1" in
+        app|legacy) return 1 ;;
+        *)          return 0 ;;
+    esac
+}
+
+# Print one line per row, then a verdict. Exit status is the verdict:
+#
+#   0  installed -- every required row is installed
+#   1  absent    -- every required row is absent
+#   2  partial   -- anything else, including a modified row
+#
+# Three codes rather than a word on stdout because the common caller is a
+# script asking a yes/no question, and `install.sh --status >/dev/null` should
+# answer it without parsing anything.
+lib_payload_status() {
+    local i n required=0 installed=0 absent=0 other=0 state verdict
+
+    n="$(_lib_payload_count)"
+    for ((i = 0; i < n; i++)); do
+        _lib_payload_split "${PAYLOAD[i]}"
+        state="$(_lib_payload_state "$_PL_KIND" "$_PL_A" "$_PL_B")"
+
+        if [ "$_PL_KIND" = block ]; then
+            printf '  %-9s %-6s %s (block: %s)\n' \
+                "$state" "$_PL_KIND" "$_PL_B" "$_PL_A"
+        else
+            printf '  %-9s %-6s %s\n' "$state" "$_PL_KIND" "$_PL_B"
+        fi
+
+        if _lib_payload_required "$_PL_KIND"; then
+            required=$((required + 1))
+            case "$state" in
+                installed) installed=$((installed + 1)) ;;
+                absent)    absent=$((absent + 1)) ;;
+                *)         other=$((other + 1)) ;;
+            esac
+        fi
+    done
+
+    # A package with no required rows at all is a bug in its declaration, not
+    # a state of the machine, so say so rather than claiming either verdict.
+    if [ "$required" -eq 0 ]; then
+        printf 'status: nothing declared\n'
+        return 2
+    fi
+
+    if [ "$other" -eq 0 ] && [ "$installed" -eq "$required" ]; then
+        verdict=installed
+    elif [ "$other" -eq 0 ] && [ "$absent" -eq "$required" ]; then
+        verdict=absent
+    else
+        verdict=partial
+    fi
+    printf 'status: %s (%d of %d installed)\n' "$verdict" "$installed" "$required"
+
+    case "$verdict" in
+        installed) return 0 ;;
+        absent)    return 1 ;;
+        *)         return 2 ;;
+    esac
+}
+
+#------------------------------------------------------------------------------
+# Print
+#------------------------------------------------------------------------------
+
+# What this package would place, without touching the filesystem.
+#
+# Unlike --dry-run this does not depend on the machine at all: no backups are
+# considered, nothing is read. It answers "what does this own?" -- which is the
+# question you ask before you let a package near your config, and the question
+# the cross-package conflict test asks of all six at once.
+lib_payload_print() {
+    local i n
+
+    n="$(_lib_payload_count)"
+    for ((i = 0; i < n; i++)); do
+        _lib_payload_split "${PAYLOAD[i]}"
+        case "$_PL_KIND" in
+            file|dir)
+                printf '  %-6s %s <- %s\n' "$_PL_KIND" "$_PL_B" "$_PL_A" ;;
+            gen)
+                printf '  %-6s %s (generated)\n' "$_PL_KIND" "$_PL_B" ;;
+            tree)
+                printf '  %-6s %s (built; proved by %s)\n' "$_PL_KIND" "$_PL_B" "$_PL_A" ;;
+            block)
+                printf '  %-6s %s (block: %s)\n' "$_PL_KIND" "$_PL_B" "$_PL_A" ;;
+            app)
+                printf '  %-6s %s (written by the program)\n' "$_PL_KIND" "$_PL_B" ;;
+            legacy)
+                printf '  %-6s %s (an older version placed this)\n' "$_PL_KIND" "$_PL_B" ;;
+        esac
+    done
+}
+
+#------------------------------------------------------------------------------
+# The two read-only modes, dispatched
+#------------------------------------------------------------------------------
+
+# Answer --payload or --status and exit; return without doing anything if
+# neither was asked for.
+#
+#   lib_payload_modes "wf-record-yad"
+#
+# Called by an installer once PAYLOAD is built and before the uninstall/install
+# branch. Yes, a library function that exits -- which is worth one line of
+# justification: the alternative is five lines of identical branching in each of
+# six installers, and the point of this round is that a behaviour common to all
+# six has exactly one implementation. A query also outranks --uninstall here, so
+# `--status --uninstall` reports and removes nothing rather than removing and
+# then reporting on the wreckage.
+lib_payload_modes() {
+    local name="$1" rc
+
+    if [ "$LIB_PAYLOAD" -eq 1 ]; then
+        printf '%s would place:\n' "$name"
+        lib_payload_print
+        exit 0
+    fi
+
+    if [ "$LIB_STATUS" -eq 1 ]; then
+        printf '%s install state:\n' "$name"
+        lib_payload_status
+        rc=$?
+        exit "$rc"
+    fi
+}
+
+#==============================================================================
 # Argument parsing
 #==============================================================================
 
@@ -499,6 +949,8 @@ lib_parse_common_args() {
             --copy)       LIB_MODE="copy" ;;
             --link)       LIB_MODE="link" ;;
             --uninstall)  LIB_UNINSTALL=1 ;;
+            --status)     LIB_STATUS=1 ;;
+            --payload)    LIB_PAYLOAD=1 ;;
             -n|--dry-run) LIB_DRY=1 ;;
             *)            LIB_ARGS_REST+=("$1") ;;
         esac

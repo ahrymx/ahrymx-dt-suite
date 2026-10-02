@@ -226,6 +226,7 @@ if [ "$WANT_LIB" -eq 1 ]; then
     [ "$QUIET" -eq 1 ] || say "Library:"
     step "lib/meta"      "$HERE" bash lib/tests/test_meta.sh
     step "lib/pkgmgr"    "$HERE" bash lib/tests/test_pkgmgr.sh
+    step "lib/payload"   "$HERE" bash lib/tests/test_payload.sh
     step "installer traces" "$HERE" bash lib/tests/test_installers.sh
 fi
 
