@@ -4,18 +4,37 @@ PACKAGE devpods
   UNSUPPORTED
 
 == INSTALL ==
-  [@SCRATCH@/bin]
-    f @SCRATCH@/bin/devpods
-  [@SCRATCH@/home]
-    f @SCRATCH@/home/.bashrc
+    ==> Installing devpods...
+    ✓ Installed binary to @SCRATCH@/clean/bin/devpods
+    ✓ Added @SCRATCH@/clean/bin to $PATH in @SCRATCH@/clean/home/.bashrc
+      To activate immediately in this terminal, run: source @SCRATCH@/clean/home/.bashrc
+    
+    @HOST-DEPENDENCY-CHECK@
+    devpods installation complete!
+    Try running: devpods --help
+  [@SCRATCH@/clean/bin]
+    f @SCRATCH@/clean/bin/devpods
+  [@SCRATCH@/clean/home]
+    f @SCRATCH@/clean/home/.bashrc
 
 == REINSTALL ==
-  [@SCRATCH@/bin]
-    f @SCRATCH@/bin/devpods
-  [@SCRATCH@/home]
-    f @SCRATCH@/home/.bashrc
+    ==> Installing devpods...
+    ✓ Installed binary to @SCRATCH@/clean/bin/devpods
+    ! @SCRATCH@/clean/bin is already configured in @SCRATCH@/clean/home/.bashrc (open a new terminal or run: source @SCRATCH@/clean/home/.bashrc)
+    
+    @HOST-DEPENDENCY-CHECK@
+    devpods installation complete!
+    Try running: devpods --help
+  [@SCRATCH@/clean/bin]
+    f @SCRATCH@/clean/bin/devpods
+  [@SCRATCH@/clean/home]
+    f @SCRATCH@/clean/home/.bashrc
 
 == UNINSTALL ==
-  [@SCRATCH@/bin]
-  [@SCRATCH@/home]
-    f @SCRATCH@/home/.bashrc
+    ✓ Successfully removed @SCRATCH@/clean/bin/devpods
+  [@SCRATCH@/clean/bin]
+  [@SCRATCH@/clean/home]
+    f @SCRATCH@/clean/home/.bashrc
+
+== PREEXISTING ==
+  UNSUPPORTED (no backup contract yet)

@@ -1,83 +1,195 @@
 PACKAGE waybar
 
 == DRYRUN ==
-  Installing Waybar taskbar to @SCRATCH@/config/waybar (mode: copy)...
-    would: mkdir -p @SCRATCH@/config/waybar
-    would: mkdir -p @SCRATCH@/bin
-    copying @REPO@/packages/waybar/config.jsonc -> @SCRATCH@/config/waybar/config.jsonc
-    would: cp @REPO@/packages/waybar/config.jsonc @SCRATCH@/config/waybar/config.jsonc
-    copying @REPO@/packages/waybar/style.css -> @SCRATCH@/config/waybar/style.css
-    would: cp @REPO@/packages/waybar/style.css @SCRATCH@/config/waybar/style.css
-    linking @SCRATCH@/config/waybar/config -> config.jsonc
-    would: ln -s config.jsonc @SCRATCH@/config/waybar/config
-    copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/bin/settuings-launch
-    would: cp @REPO@/packages/waybar/scripts/settuings-launch.sh @SCRATCH@/bin/settuings-launch
-    would: chmod +x @SCRATCH@/bin/settuings-launch
-    would: mkdir -p @SCRATCH@/config/waybar/scripts
-    copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
-    would: cp @REPO@/packages/waybar/scripts/cpu-sensors.sh @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
-    would: chmod +x @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
-    copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/bin/waybar-cpu-sensors
-    would: cp @REPO@/packages/waybar/scripts/cpu-sensors.sh @SCRATCH@/bin/waybar-cpu-sensors
-    would: chmod +x @SCRATCH@/bin/waybar-cpu-sensors
-    copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/bin/wf-record-yad
-    would: cp @REPO@/packages/waybar/../wf-record-yad/wf-record-yad @SCRATCH@/bin/wf-record-yad
-    would: chmod +x @SCRATCH@/bin/wf-record-yad
-  Waybar taskbar installation complete!
-  To reload running Waybar: pkill -SIGUSR2 waybar
+    Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
+      would: mkdir -p @SCRATCH@/clean/config/waybar
+      would: mkdir -p @SCRATCH@/clean/bin
+      copying @REPO@/packages/waybar/config.jsonc -> @SCRATCH@/clean/config/waybar/config.jsonc
+      would: cp @REPO@/packages/waybar/config.jsonc @SCRATCH@/clean/config/waybar/config.jsonc
+      copying @REPO@/packages/waybar/style.css -> @SCRATCH@/clean/config/waybar/style.css
+      would: cp @REPO@/packages/waybar/style.css @SCRATCH@/clean/config/waybar/style.css
+      linking @SCRATCH@/clean/config/waybar/config -> config.jsonc
+      would: ln -s config.jsonc @SCRATCH@/clean/config/waybar/config
+      copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/clean/bin/settuings-launch
+      would: cp @REPO@/packages/waybar/scripts/settuings-launch.sh @SCRATCH@/clean/bin/settuings-launch
+      would: chmod +x @SCRATCH@/clean/bin/settuings-launch
+      would: mkdir -p @SCRATCH@/clean/config/waybar/scripts
+      copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
+      would: cp @REPO@/packages/waybar/scripts/cpu-sensors.sh @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
+      would: chmod +x @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
+      copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/bin/waybar-cpu-sensors
+      would: cp @REPO@/packages/waybar/scripts/cpu-sensors.sh @SCRATCH@/clean/bin/waybar-cpu-sensors
+      would: chmod +x @SCRATCH@/clean/bin/waybar-cpu-sensors
+      copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/clean/bin/wf-record-yad
+      would: cp @REPO@/packages/waybar/../wf-record-yad/wf-record-yad @SCRATCH@/clean/bin/wf-record-yad
+      would: chmod +x @SCRATCH@/clean/bin/wf-record-yad
+    Waybar taskbar installation complete!
+    To reload running Waybar: pkill -SIGUSR2 waybar
   [filesystem after dry-run]
-    [@SCRATCH@/config]
+    [@SCRATCH@/clean/config]
         (nothing)
-    [@SCRATCH@/bin]
+    [@SCRATCH@/clean/bin]
         (nothing)
 
 == INSTALL ==
-  [@SCRATCH@/config]
-    d @SCRATCH@/config/waybar
-    d @SCRATCH@/config/waybar/scripts
-    f @SCRATCH@/config/waybar/config.jsonc
-    f @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
-    f @SCRATCH@/config/waybar/style.css
-    l @SCRATCH@/config/waybar/config -> config.jsonc
-  [@SCRATCH@/bin]
-    f @SCRATCH@/bin/settuings-launch
-    f @SCRATCH@/bin/waybar-cpu-sensors
-    f @SCRATCH@/bin/wf-record-yad
+    Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
+      copying @REPO@/packages/waybar/config.jsonc -> @SCRATCH@/clean/config/waybar/config.jsonc
+      copying @REPO@/packages/waybar/style.css -> @SCRATCH@/clean/config/waybar/style.css
+      linking @SCRATCH@/clean/config/waybar/config -> config.jsonc
+      copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/clean/bin/settuings-launch
+      copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
+      copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/bin/waybar-cpu-sensors
+      copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/clean/bin/wf-record-yad
+    Waybar taskbar installation complete!
+    To reload running Waybar: pkill -SIGUSR2 waybar
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/waybar
+    d @SCRATCH@/clean/config/waybar/scripts
+    f @SCRATCH@/clean/config/waybar/config.jsonc
+    f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
+    f @SCRATCH@/clean/config/waybar/style.css
+    l @SCRATCH@/clean/config/waybar/config -> config.jsonc
+  [@SCRATCH@/clean/bin]
+    f @SCRATCH@/clean/bin/settuings-launch
+    f @SCRATCH@/clean/bin/waybar-cpu-sensors
+    f @SCRATCH@/clean/bin/wf-record-yad
 
 == REINSTALL ==
-  [@SCRATCH@/config]
-    d @SCRATCH@/config/waybar
-    d @SCRATCH@/config/waybar/scripts
-    f @SCRATCH@/config/waybar/config.jsonc
-    f @SCRATCH@/config/waybar/config.jsonc.bak.@STAMP@
-    f @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
-    f @SCRATCH@/config/waybar/scripts/cpu-sensors.sh.bak.@STAMP@
-    f @SCRATCH@/config/waybar/style.css
-    f @SCRATCH@/config/waybar/style.css.bak.@STAMP@
-    l @SCRATCH@/config/waybar/config -> config.jsonc
-  [@SCRATCH@/bin]
-    f @SCRATCH@/bin/settuings-launch
-    f @SCRATCH@/bin/settuings-launch.bak.@STAMP@
-    f @SCRATCH@/bin/waybar-cpu-sensors
-    f @SCRATCH@/bin/waybar-cpu-sensors.bak.@STAMP@
-    f @SCRATCH@/bin/wf-record-yad
-    f @SCRATCH@/bin/wf-record-yad.bak.@STAMP@
+    Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
+      backing up existing @SCRATCH@/clean/config/waybar/config.jsonc to @SCRATCH@/clean/config/waybar/config.jsonc.bak.@STAMP@
+      copying @REPO@/packages/waybar/config.jsonc -> @SCRATCH@/clean/config/waybar/config.jsonc
+      backing up existing @SCRATCH@/clean/config/waybar/style.css to @SCRATCH@/clean/config/waybar/style.css.bak.@STAMP@
+      copying @REPO@/packages/waybar/style.css -> @SCRATCH@/clean/config/waybar/style.css
+      linking @SCRATCH@/clean/config/waybar/config -> config.jsonc
+      backing up existing @SCRATCH@/clean/bin/settuings-launch to @SCRATCH@/clean/bin/settuings-launch.bak.@STAMP@
+      copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/clean/bin/settuings-launch
+      backing up existing @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh to @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh.bak.@STAMP@
+      copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
+      backing up existing @SCRATCH@/clean/bin/waybar-cpu-sensors to @SCRATCH@/clean/bin/waybar-cpu-sensors.bak.@STAMP@
+      copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/bin/waybar-cpu-sensors
+      backing up existing @SCRATCH@/clean/bin/wf-record-yad to @SCRATCH@/clean/bin/wf-record-yad.bak.@STAMP@
+      copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/clean/bin/wf-record-yad
+    Waybar taskbar installation complete!
+    To reload running Waybar: pkill -SIGUSR2 waybar
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/waybar
+    d @SCRATCH@/clean/config/waybar/scripts
+    f @SCRATCH@/clean/config/waybar/config.jsonc
+    f @SCRATCH@/clean/config/waybar/config.jsonc.bak.@STAMP@
+    f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
+    f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh.bak.@STAMP@
+    f @SCRATCH@/clean/config/waybar/style.css
+    f @SCRATCH@/clean/config/waybar/style.css.bak.@STAMP@
+    l @SCRATCH@/clean/config/waybar/config -> config.jsonc
+  [@SCRATCH@/clean/bin]
+    f @SCRATCH@/clean/bin/settuings-launch
+    f @SCRATCH@/clean/bin/settuings-launch.bak.@STAMP@
+    f @SCRATCH@/clean/bin/waybar-cpu-sensors
+    f @SCRATCH@/clean/bin/waybar-cpu-sensors.bak.@STAMP@
+    f @SCRATCH@/clean/bin/wf-record-yad
+    f @SCRATCH@/clean/bin/wf-record-yad.bak.@STAMP@
 
 == UNINSTALL ==
-  [@SCRATCH@/config]
-    d @SCRATCH@/config/waybar
-    d @SCRATCH@/config/waybar/scripts
-    f @SCRATCH@/config/waybar/config.jsonc
-    f @SCRATCH@/config/waybar/config.jsonc.bak.@STAMP@
-    f @SCRATCH@/config/waybar/scripts/cpu-sensors.sh
-    f @SCRATCH@/config/waybar/scripts/cpu-sensors.sh.bak.@STAMP@
-    f @SCRATCH@/config/waybar/style.css
-    f @SCRATCH@/config/waybar/style.css.bak.@STAMP@
-    l @SCRATCH@/config/waybar/config -> config.jsonc
-  [@SCRATCH@/bin]
-    f @SCRATCH@/bin/settuings-launch
-    f @SCRATCH@/bin/settuings-launch.bak.@STAMP@
-    f @SCRATCH@/bin/waybar-cpu-sensors
-    f @SCRATCH@/bin/waybar-cpu-sensors.bak.@STAMP@
-    f @SCRATCH@/bin/wf-record-yad
-    f @SCRATCH@/bin/wf-record-yad.bak.@STAMP@
+    Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
+      kept @SCRATCH@/clean/config/waybar/config.jsonc (not linked to this repo)
+      kept @SCRATCH@/clean/config/waybar/config (not linked to this repo)
+      kept @SCRATCH@/clean/config/waybar/style.css (not linked to this repo)
+      kept @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh (not linked to this repo)
+      kept @SCRATCH@/clean/bin/settuings-launch (not linked to this repo)
+      kept @SCRATCH@/clean/bin/waybar-cpu-sensors (not linked to this repo)
+      kept @SCRATCH@/clean/bin/wf-record-yad (not linked to this repo)
+    Uninstall finished: 0 removed, 7 kept.
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/waybar
+    d @SCRATCH@/clean/config/waybar/scripts
+    f @SCRATCH@/clean/config/waybar/config.jsonc
+    f @SCRATCH@/clean/config/waybar/config.jsonc.bak.@STAMP@
+    f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
+    f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh.bak.@STAMP@
+    f @SCRATCH@/clean/config/waybar/style.css
+    f @SCRATCH@/clean/config/waybar/style.css.bak.@STAMP@
+    l @SCRATCH@/clean/config/waybar/config -> config.jsonc
+  [@SCRATCH@/clean/bin]
+    f @SCRATCH@/clean/bin/settuings-launch
+    f @SCRATCH@/clean/bin/settuings-launch.bak.@STAMP@
+    f @SCRATCH@/clean/bin/waybar-cpu-sensors
+    f @SCRATCH@/clean/bin/waybar-cpu-sensors.bak.@STAMP@
+    f @SCRATCH@/clean/bin/wf-record-yad
+    f @SCRATCH@/clean/bin/wf-record-yad.bak.@STAMP@
+
+== PREEXISTING ==
+  [seeded]
+    f @SCRATCH@/seeded/config/waybar/style.css (content: do not eat me)
+    l @SCRATCH@/seeded/bin/settuings-launch -> @SCRATCH@/seeded/elsewhere/other.conf
+  [install transcript]
+    Installing Waybar taskbar to @SCRATCH@/seeded/config/waybar (mode: copy)...
+      copying @REPO@/packages/waybar/config.jsonc -> @SCRATCH@/seeded/config/waybar/config.jsonc
+      backing up existing @SCRATCH@/seeded/config/waybar/style.css to @SCRATCH@/seeded/config/waybar/style.css.bak.@STAMP@
+      copying @REPO@/packages/waybar/style.css -> @SCRATCH@/seeded/config/waybar/style.css
+      linking @SCRATCH@/seeded/config/waybar/config -> config.jsonc
+      backing up existing @SCRATCH@/seeded/bin/settuings-launch to @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@
+      copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/seeded/bin/settuings-launch
+      copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.sh
+      copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/seeded/bin/waybar-cpu-sensors
+      copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/seeded/bin/wf-record-yad
+    Waybar taskbar installation complete!
+    To reload running Waybar: pkill -SIGUSR2 waybar
+  [filesystem]
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/waybar
+      d @SCRATCH@/seeded/config/waybar/scripts
+      f @SCRATCH@/seeded/config/waybar/config.jsonc
+      f @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.sh
+      f @SCRATCH@/seeded/config/waybar/style.css
+      f @SCRATCH@/seeded/config/waybar/style.css.bak.@STAMP@
+      l @SCRATCH@/seeded/config/waybar/config -> config.jsonc
+    [@SCRATCH@/seeded/bin]
+      f @SCRATCH@/seeded/bin/settuings-launch
+      f @SCRATCH@/seeded/bin/waybar-cpu-sensors
+      f @SCRATCH@/seeded/bin/wf-record-yad
+      l @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [backed-up contents]
+    @SCRATCH@/seeded/config/waybar/style.css.bak.@STAMP@: do not eat me
+    @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [uninstall transcript]
+    Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
+      kept @SCRATCH@/seeded/config/waybar/config.jsonc (not linked to this repo)
+      kept @SCRATCH@/seeded/config/waybar/config (not linked to this repo)
+      kept @SCRATCH@/seeded/config/waybar/style.css (not linked to this repo)
+      kept @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.sh (not linked to this repo)
+      kept @SCRATCH@/seeded/bin/settuings-launch (not linked to this repo)
+      kept @SCRATCH@/seeded/bin/waybar-cpu-sensors (not linked to this repo)
+      kept @SCRATCH@/seeded/bin/wf-record-yad (not linked to this repo)
+    Uninstall finished: 0 removed, 7 kept.
+  [filesystem]
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/waybar
+      d @SCRATCH@/seeded/config/waybar/scripts
+      f @SCRATCH@/seeded/config/waybar/config.jsonc
+      f @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.sh
+      f @SCRATCH@/seeded/config/waybar/style.css
+      f @SCRATCH@/seeded/config/waybar/style.css.bak.@STAMP@
+      l @SCRATCH@/seeded/config/waybar/config -> config.jsonc
+    [@SCRATCH@/seeded/bin]
+      f @SCRATCH@/seeded/bin/settuings-launch
+      f @SCRATCH@/seeded/bin/waybar-cpu-sensors
+      f @SCRATCH@/seeded/bin/wf-record-yad
+      l @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [foreign file still intact]
+    yes
+
+== UNINSTALL-FOREIGN ==
+  [seeded]
+    f @SCRATCH@/foreign/config/waybar/style.css
+    l @SCRATCH@/foreign/bin/settuings-launch -> @SCRATCH@/foreign/elsewhere/other.conf
+  [uninstall transcript]
+    Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
+      kept @SCRATCH@/foreign/config/waybar/style.css (not linked to this repo)
+      kept @SCRATCH@/foreign/bin/settuings-launch (not linked to this repo)
+    Uninstall finished: 0 removed, 2 kept.
+  [filesystem -- must be unchanged from seeded]
+    [@SCRATCH@/foreign/config]
+      d @SCRATCH@/foreign/config/waybar
+      f @SCRATCH@/foreign/config/waybar/style.css
+    [@SCRATCH@/foreign/bin]
+      l @SCRATCH@/foreign/bin/settuings-launch -> @SCRATCH@/foreign/elsewhere/other.conf

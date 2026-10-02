@@ -4,16 +4,24 @@
 #
 #   lib/tests/installer-trace.sh <package> [scratch_dir]
 #
-# The trace has four sections:
+# Sections:
 #
-#   DRYRUN     the --dry-run transcript, if the installer supports one
-#   INSTALL    the filesystem, after one install
-#   REINSTALL  the filesystem, after a second identical install
-#   UNINSTALL  the filesystem, after --uninstall
+#   DRYRUN       the --dry-run transcript, and proof it wrote nothing
+#   INSTALL      transcript and filesystem after one install
+#   REINSTALL    transcript and filesystem after a second identical install
+#   UNINSTALL    transcript and filesystem after --uninstall
+#   PREEXISTING  the safety contract, in its own scratch tree: a real file and
+#                a foreign symlink are seeded at destinations the installer
+#                wants, and we record what happens to them
 #
 # REINSTALL exists to pin down idempotency: an installer that backs up a
 # destination it has already written leaves a fresh <name>.bak.<timestamp>
 # behind on every run, and the only way to see that is to run it twice.
+#
+# PREEXISTING exists because the backup logic is the only thing standing
+# between a re-run and someone's real config, and a clean-scratch install
+# never reaches it. "this script does not delete anything it didn't create"
+# is the claim; this section is the evidence.
 #
 # Absolute paths and timestamps are rewritten to placeholders so two runs on
 # two machines compare equal.
@@ -32,10 +40,19 @@ PKG_DIR="$REPO/packages/$pkg"
 # vary between runs and must not appear in a golden file.
 # ---------------------------------------------------------------------------
 normalise() {
-    sed -e "s|$scratch|@SCRATCH@|g" \
+    # 1. Strip ANSI colour. It is presentation, not behaviour, and devpods
+    #    emits it regardless of NO_COLOR/TERM (worth fixing separately).
+    # 2. Rewrite the varying paths and timestamps.
+    # 3. Collapse devpods' dependency report: it describes the host, not the
+    #    installer, so leaving it in would make the golden unusable on any
+    #    other machine (it prints the local fzf version).
+    sed -e 's/\x1b\[[0-9;]*[A-Za-z]//g' \
+        -e "s|$scratch|@SCRATCH@|g" \
         -e "s|$REPO|@REPO@|g" \
         -e 's|\.bak\.[0-9]\{8\}-[0-9]\{6\}|.bak.@STAMP@|g' \
-        -e 's|[0-9]\{8\}-[0-9]\{6\}|@STAMP@|g'
+        -e 's|[0-9]\{8\}-[0-9]\{6\}|@STAMP@|g' \
+        -e '/==> Checking Dependencies:/,/^[[:space:]]*$/c\
+@HOST-DEPENDENCY-CHECK@'
 }
 
 # A stable picture of a directory tree: type, path, and symlink target.
@@ -51,72 +68,110 @@ snapshot() {
         | LC_ALL=C sort
 }
 
-# ---------------------------------------------------------------------------
-# Per-package invocation. Each case sets:
-#   INSTALL_ARGS / UNINSTALL_ARGS  flags for this installer's spelling
-#   SUPPORTS_DRYRUN / SUPPORTS_UNINSTALL
-#   TRACE_DIRS                     the directories worth snapshotting
-# ---------------------------------------------------------------------------
-HOME_DIR="$scratch/home"
-mkdir -p "$HOME_DIR"
+# Some installers consult the running system. pgrep is stubbed to always fail
+# so that waybar's "reload the running bar" branch is not a function of
+# whether the machine running the tests happens to have waybar up.
+STUB_BIN="$scratch/stub-bin"
+mkdir -p "$STUB_BIN"
+printf '#!/bin/sh\nexit 1\n' > "$STUB_BIN/pgrep"
+chmod +x "$STUB_BIN/pgrep"
 
+# ---------------------------------------------------------------------------
+# Per-package invocation, parameterised by a base directory so the clean
+# sequence and the preexisting-files scenario get independent trees.
+#
+# Sets: INSTALL_ARGS, UNINSTALL_ARGS, TRACE_DIRS, HOME_DIR, and for
+# PREEXISTING the destinations to seed (empty = section skipped).
+# ---------------------------------------------------------------------------
 SUPPORTS_DRYRUN=1
 SUPPORTS_UNINSTALL=1
-UNINSTALL_ARGS=(--uninstall)
 
-case "$pkg" in
-    ahrymx.yazi)
-        INSTALL_ARGS=(--target "$scratch/config/yazi")
-        UNINSTALL_ARGS=(--uninstall --target "$scratch/config/yazi")
-        TRACE_DIRS=("$scratch/config")
-        ;;
-    waybar)
-        INSTALL_ARGS=(--target "$scratch/config/waybar" --bin-dir "$scratch/bin")
-        UNINSTALL_ARGS=(--uninstall --target "$scratch/config/waybar" --bin-dir "$scratch/bin")
-        TRACE_DIRS=("$scratch/config" "$scratch/bin")
-        ;;
-    wf-record-yad)
-        INSTALL_ARGS=(--bin-dir "$scratch/bin" --desktop-dir "$scratch/applications")
-        UNINSTALL_ARGS=(--uninstall --bin-dir "$scratch/bin" --desktop-dir "$scratch/applications")
-        TRACE_DIRS=("$scratch/bin" "$scratch/applications")
-        ;;
-    devpods)
-        # No --dry-run. Edits a shell rc file, so it needs a scratch HOME.
-        INSTALL_ARGS=(--bin-dir "$scratch/bin")
-        UNINSTALL_ARGS=(--uninstall --bin-dir "$scratch/bin")
-        SUPPORTS_DRYRUN=0
-        TRACE_DIRS=("$scratch/bin" "$HOME_DIR")
-        ;;
-    kitty-plugins)
-        # No flags at all today: target comes from the environment, and there
-        # is no dry-run and no uninstall. Both become intended additions later.
-        INSTALL_ARGS=()
-        SUPPORTS_DRYRUN=0
-        SUPPORTS_UNINSTALL=0
-        TRACE_DIRS=("$scratch/config")
-        ;;
-    settuings)
-        # Deliberately not traced: its installer builds a Python venv, which is
-        # slow, needs the network, and is not what this harness is guarding.
-        printf 'PACKAGE %s\nNOT-TRACED builds a venv; see lib/tests/README.md\n' "$pkg"
-        exit 0
-        ;;
-    *)
-        printf 'no trace recipe for package: %s\n' "$pkg" >&2
-        exit 2
-        ;;
-esac
+configure() {
+    local base="$1"
+
+    HOME_DIR="$base/home"
+    XDG_CONFIG="$base/config"
+    XDG_DATA="$base/data"
+    XDG_STATE="$base/state"
+    mkdir -p "$HOME_DIR"
+
+    SEED_REAL=""
+    SEED_FOREIGN=""
+    UNINSTALL_ARGS=(--uninstall)
+
+    case "$pkg" in
+        ahrymx.yazi)
+            INSTALL_ARGS=(--target "$base/config/yazi")
+            UNINSTALL_ARGS=(--uninstall --target "$base/config/yazi")
+            TRACE_DIRS=("$base/config")
+            SEED_REAL="$base/config/yazi/init.lua"
+            SEED_FOREIGN="$base/config/yazi/keymap.toml"
+            ;;
+        waybar)
+            INSTALL_ARGS=(--target "$base/config/waybar" --bin-dir "$base/bin")
+            UNINSTALL_ARGS=(--uninstall --target "$base/config/waybar" --bin-dir "$base/bin")
+            TRACE_DIRS=("$base/config" "$base/bin")
+            SEED_REAL="$base/config/waybar/style.css"
+            SEED_FOREIGN="$base/bin/settuings-launch"
+            ;;
+        wf-record-yad)
+            INSTALL_ARGS=(--bin-dir "$base/bin" --desktop-dir "$base/applications")
+            UNINSTALL_ARGS=(--uninstall --bin-dir "$base/bin" --desktop-dir "$base/applications")
+            TRACE_DIRS=("$base/bin" "$base/applications")
+            SEED_REAL="$base/bin/wf-record-yad"
+            SEED_FOREIGN="$base/applications/wf-record-yad.desktop"
+            ;;
+        devpods)
+            # No --dry-run. Edits a shell rc file, so it needs a scratch HOME.
+            # Gains the backup contract in phase 3; no seeds until then.
+            INSTALL_ARGS=(--bin-dir "$base/bin")
+            UNINSTALL_ARGS=(--uninstall --bin-dir "$base/bin")
+            SUPPORTS_DRYRUN=0
+            TRACE_DIRS=("$base/bin" "$HOME_DIR")
+            ;;
+        kitty-plugins)
+            # No flags at all today: target comes from the environment, and
+            # there is no dry-run and no uninstall. Both become intended
+            # additions later, as does the backup contract.
+            INSTALL_ARGS=()
+            SUPPORTS_DRYRUN=0
+            SUPPORTS_UNINSTALL=0
+            TRACE_DIRS=("$base/config")
+            ;;
+        settuings)
+            # Deliberately not traced: its installer builds a Python venv,
+            # which is slow, needs the network, and is not what this harness
+            # is guarding.
+            printf 'PACKAGE %s\nNOT-TRACED builds a venv; see lib/tests/README.md\n' "$pkg"
+            exit 0
+            ;;
+        *)
+            printf 'no trace recipe for package: %s\n' "$pkg" >&2
+            exit 2
+            ;;
+    esac
+}
 
 run_installer() {
     env -i \
-        PATH="/usr/local/bin:/usr/bin:/bin" \
+        PATH="$STUB_BIN:/usr/local/bin:/usr/bin:/bin" \
         HOME="$HOME_DIR" \
-        XDG_CONFIG_HOME="$scratch/config" \
-        XDG_DATA_HOME="$scratch/data" \
-        XDG_STATE_HOME="$scratch/state" \
-        KITTY_CONFIG_DIRECTORY="$scratch/config/kitty" \
+        XDG_CONFIG_HOME="$XDG_CONFIG" \
+        XDG_DATA_HOME="$XDG_DATA" \
+        XDG_STATE_HOME="$XDG_STATE" \
+        KITTY_CONFIG_DIRECTORY="$XDG_CONFIG/kitty" \
         TERM=dumb NO_COLOR=1 \
         bash "$PKG_DIR/install.sh" "$@" 2>&1
+}
+
+# Transcript, indented and normalised. Exit status is reported rather than
+# fatal: an installer that starts failing is a diff, not a dead harness.
+transcript() {
+    local out status
+    out="$(run_installer "$@")"
+    status=$?
+    printf '%s\n' "$out" | normalise | sed 's/^/    /'
+    [ "$status" -eq 0 ] || printf '    [exit %d]\n' "$status"
 }
 
 snapshot_all() {
@@ -129,9 +184,14 @@ snapshot_all() {
 
 printf 'PACKAGE %s\n' "$pkg"
 
+#============================================================================
+# The clean sequence: nothing is in the way of anything.
+#============================================================================
+configure "$scratch/clean"
+
 printf '\n== DRYRUN ==\n'
 if [ "$SUPPORTS_DRYRUN" -eq 1 ]; then
-    run_installer --dry-run "${INSTALL_ARGS[@]}" | normalise | sed 's/^/  /'
+    transcript --dry-run "${INSTALL_ARGS[@]}"
     printf '  [filesystem after dry-run]\n'
     snapshot_all | sed 's/^/  /'
 else
@@ -139,17 +199,126 @@ else
 fi
 
 printf '\n== INSTALL ==\n'
-run_installer "${INSTALL_ARGS[@]}" >/dev/null 2>&1
+transcript "${INSTALL_ARGS[@]}"
 snapshot_all
 
 printf '\n== REINSTALL ==\n'
-run_installer "${INSTALL_ARGS[@]}" >/dev/null 2>&1
+transcript "${INSTALL_ARGS[@]}"
 snapshot_all
 
 printf '\n== UNINSTALL ==\n'
 if [ "$SUPPORTS_UNINSTALL" -eq 1 ]; then
-    run_installer "${UNINSTALL_ARGS[@]}" >/dev/null 2>&1
+    transcript "${UNINSTALL_ARGS[@]}"
     snapshot_all
 else
     printf '  UNSUPPORTED\n'
 fi
+
+#============================================================================
+# The safety contract: a real file and a foreign symlink are already sitting
+# where the installer wants to write.
+#
+# Expected, and what the golden should show:
+#   - the real file is moved to <name>.bak.<stamp>, contents intact
+#   - the foreign symlink is likewise moved aside, never followed
+#   - on uninstall neither is restored, but neither is deleted either, and
+#     the foreign link is reported as kept
+#============================================================================
+printf '\n== PREEXISTING ==\n'
+configure "$scratch/seeded"
+
+if [ -z "$SEED_REAL" ] && [ -z "$SEED_FOREIGN" ]; then
+    printf '  UNSUPPORTED (no backup contract yet)\n'
+    exit 0
+fi
+
+SEED_TEXT='do not eat me'
+foreign_target="$scratch/seeded/elsewhere/other.conf"
+mkdir -p "$(dirname -- "$foreign_target")"
+printf 'a file this repo has nothing to do with\n' > "$foreign_target"
+
+printf '  [seeded]\n'
+if [ -n "$SEED_REAL" ]; then
+    mkdir -p "$(dirname -- "$SEED_REAL")"
+    printf '%s\n' "$SEED_TEXT" > "$SEED_REAL"
+    printf '    f %s (content: %s)\n' "$(printf '%s' "$SEED_REAL" | normalise)" "$SEED_TEXT"
+fi
+if [ -n "$SEED_FOREIGN" ]; then
+    mkdir -p "$(dirname -- "$SEED_FOREIGN")"
+    ln -sfn -- "$foreign_target" "$SEED_FOREIGN"
+    printf '    l %s -> %s\n' \
+        "$(printf '%s' "$SEED_FOREIGN" | normalise)" \
+        "$(printf '%s' "$foreign_target" | normalise)"
+fi
+
+printf '  [install transcript]\n'
+transcript "${INSTALL_ARGS[@]}"
+printf '  [filesystem]\n'
+snapshot_all | sed 's/^/  /'
+
+printf '  [backed-up contents]\n'
+found_bak=0
+while IFS= read -r bak; do
+    found_bak=1
+    printf '    %s: %s\n' \
+        "$(printf '%s' "$bak" | normalise)" \
+        "$(head -c 120 -- "$bak" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//')"
+done < <(find "$scratch/seeded" -name '*.bak.*' -type f 2>/dev/null | LC_ALL=C sort)
+# A dangling-or-foreign symlink backup is not -type f, so list those too.
+while IFS= read -r bak; do
+    found_bak=1
+    printf '    %s -> %s\n' \
+        "$(printf '%s' "$bak" | normalise)" \
+        "$(readlink -- "$bak" | normalise)"
+done < <(find "$scratch/seeded" -name '*.bak.*' -type l 2>/dev/null | LC_ALL=C sort)
+[ "$found_bak" -eq 1 ] || printf '    (nothing was backed up)\n'
+
+if [ "$SUPPORTS_UNINSTALL" -eq 1 ]; then
+    printf '  [uninstall transcript]\n'
+    transcript "${UNINSTALL_ARGS[@]}"
+    printf '  [filesystem]\n'
+    snapshot_all | sed 's/^/  /'
+fi
+
+printf '  [foreign file still intact]\n'
+if cmp -s <(printf 'a file this repo has nothing to do with\n') "$foreign_target"; then
+    printf '    yes\n'
+else
+    printf '    NO -- the installer wrote through a symlink it did not own\n'
+fi
+
+#============================================================================
+# The other half of the contract: --uninstall run against files the installer
+# never put there. Nothing should be removed, and everything should be
+# reported as kept. Reaching this branch needs a tree that was seeded but
+# never installed into, which is why it is its own scenario.
+#============================================================================
+printf '\n== UNINSTALL-FOREIGN ==\n'
+if [ "$SUPPORTS_UNINSTALL" -eq 0 ]; then
+    printf '  UNSUPPORTED\n'
+    exit 0
+fi
+
+configure "$scratch/foreign"
+foreign_target2="$scratch/foreign/elsewhere/other.conf"
+mkdir -p "$(dirname -- "$foreign_target2")"
+printf 'a file this repo has nothing to do with\n' > "$foreign_target2"
+
+printf '  [seeded]\n'
+if [ -n "$SEED_REAL" ]; then
+    mkdir -p "$(dirname -- "$SEED_REAL")"
+    printf '%s\n' "$SEED_TEXT" > "$SEED_REAL"
+    printf '    f %s\n' "$(printf '%s' "$SEED_REAL" | normalise)"
+fi
+if [ -n "$SEED_FOREIGN" ]; then
+    mkdir -p "$(dirname -- "$SEED_FOREIGN")"
+    ln -sfn -- "$foreign_target2" "$SEED_FOREIGN"
+    printf '    l %s -> %s\n' \
+        "$(printf '%s' "$SEED_FOREIGN" | normalise)" \
+        "$(printf '%s' "$foreign_target2" | normalise)"
+fi
+
+printf '  [uninstall transcript]\n'
+transcript "${UNINSTALL_ARGS[@]}"
+printf '  [filesystem -- must be unchanged from seeded]\n'
+snapshot_all | sed 's/^/  /'

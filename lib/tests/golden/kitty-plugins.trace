@@ -4,18 +4,37 @@ PACKAGE kitty-plugins
   UNSUPPORTED
 
 == INSTALL ==
-  [@SCRATCH@/config]
-    d @SCRATCH@/config/kitty
-    d @SCRATCH@/config/kitty/kittens
-    f @SCRATCH@/config/kitty/kitty.conf
-    l @SCRATCH@/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
+    🐱 Installing Kitty Keybindings Manager...
+      Configuration Directory: @SCRATCH@/clean/config/kitty
+      ✓ Created @SCRATCH@/clean/config/kitty/kitty.conf with mapping
+    
+    ✨ Installation complete!
+      • Open Kitty and press Ctrl+Shift+K to launch the Keybindings Manager TUI.
+      • Or run standalone CLI: python3 @REPO@/packages/kitty-plugins/keybindings.py list
+      • Export cheatsheet: python3 @REPO@/packages/kitty-plugins/keybindings.py export -f html
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/kitty
+    d @SCRATCH@/clean/config/kitty/kittens
+    f @SCRATCH@/clean/config/kitty/kitty.conf
+    l @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
 
 == REINSTALL ==
-  [@SCRATCH@/config]
-    d @SCRATCH@/config/kitty
-    d @SCRATCH@/config/kitty/kittens
-    f @SCRATCH@/config/kitty/kitty.conf
-    l @SCRATCH@/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
+    🐱 Installing Kitty Keybindings Manager...
+      Configuration Directory: @SCRATCH@/clean/config/kitty
+      ✓ Mapping already exists in @SCRATCH@/clean/config/kitty/kitty.conf
+    
+    ✨ Installation complete!
+      • Open Kitty and press Ctrl+Shift+K to launch the Keybindings Manager TUI.
+      • Or run standalone CLI: python3 @REPO@/packages/kitty-plugins/keybindings.py list
+      • Export cheatsheet: python3 @REPO@/packages/kitty-plugins/keybindings.py export -f html
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/kitty
+    d @SCRATCH@/clean/config/kitty/kittens
+    f @SCRATCH@/clean/config/kitty/kitty.conf
+    l @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/packages/kitty-plugins
 
 == UNINSTALL ==
   UNSUPPORTED
+
+== PREEXISTING ==
+  UNSUPPORTED (no backup contract yet)
