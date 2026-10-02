@@ -119,14 +119,56 @@ select_packages() {
 
     meta_order "${names[@]}" || exit 1
 
-    if [ "$ACTION" = "uninstall" ]; then
-        # Reverse order: a package is removed before whatever it needed.
-        local reversed=() i
-        for ((i = ${#MO_ORDER[@]} - 1; i >= 0; i--)); do
-            reversed+=("${MO_ORDER[i]}")
+    [ "$ACTION" = "uninstall" ] || return 0
+
+    # `needs` is an install-time edge, and it points the wrong way for
+    # removal. Installing waybar has to install settuings first; removing
+    # waybar must NOT remove settuings -- it was asked for by name, other
+    # things may use it, and silently taking it away is exactly the kind of
+    # surprise the installers themselves are careful to avoid.
+    #
+    # So the order comes from the full graph, but the selection does not: the
+    # resolved order is filtered back down to what was actually named, then
+    # reversed so a package goes before anything it needed.
+    local wanted=() pkg i
+    if [ "$WANT_ALL" -eq 1 ]; then
+        wanted=("${MO_ORDER[@]}")
+    else
+        for pkg in "${MO_ORDER[@]}"; do
+            case " ${names[*]} " in
+                *" $pkg "*) wanted+=("$pkg") ;;
+            esac
         done
-        MO_ORDER=("${reversed[@]}")
     fi
+
+    MO_ORDER=()
+    for ((i = ${#wanted[@]} - 1; i >= 0; i--)); do
+        MO_ORDER+=("${wanted[i]}")
+    done
+
+    warn_remaining_dependents
+}
+
+# A package that is staying put but needs one that is going away.
+warn_remaining_dependents() {
+    local pkg needed going
+
+    while IFS= read -r pkg; do
+        case " ${MO_ORDER[*]} " in
+            *" $pkg "*) continue ;;   # it is going away too
+        esac
+        meta_load "$META_PACKAGES/$pkg" || continue
+        for needed in $META_needs; do
+            case " ${MO_ORDER[*]} " in
+                *" $needed "*)
+                    warn "$pkg needs $needed, which is being removed"
+                    going=1
+                    ;;
+            esac
+        done
+    done < <(meta_list)
+
+    [ -z "${going:-}" ] || warn "those packages are not being touched, but may stop working"
 }
 
 #=============================================================================
