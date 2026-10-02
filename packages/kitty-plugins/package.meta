@@ -1,0 +1,9 @@
+name: kitty-plugins
+summary: Kitty keybindings browser, as a kitten bound to a hotkey
+surface: any
+optional: no
+deps: kitty python3
+install: install.sh
+uninstall-args: --uninstall
+check: check.sh
+test: python3 -m pytest -q tests

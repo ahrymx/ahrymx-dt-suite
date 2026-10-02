@@ -1,0 +1,9 @@
+name: wf-record-yad
+summary: Screen recording front end for wf-recorder, with a yad dialog
+surface: wayland
+optional: no
+deps: wf-recorder yad
+deps-optional: slurp jq pulseaudio-utils wl-clipboard libnotify-bin
+install: install.sh
+uninstall-args: --uninstall
+test: bash tests/test_wf_record.sh

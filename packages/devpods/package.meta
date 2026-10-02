@@ -1,0 +1,8 @@
+name: devpods
+summary: Podman-backed per-project development containers
+surface: any
+optional: no
+deps: podman fzf
+install: install.sh
+uninstall-args: --uninstall
+test: bash tests/test_devpods.sh

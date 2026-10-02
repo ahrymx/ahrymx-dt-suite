@@ -1,0 +1,10 @@
+name: settuings
+summary: Terminal UI for system, audio, network and window manager settings
+surface: any
+optional: no
+deps: python3 python3-venv
+deps-optional: pulseaudio-utils wireplumber bluez network-manager libglib2.0-bin
+install: install.sh
+install-args: -y
+uninstall-args: --uninstall -y
+test: python3 -m pytest -q tests

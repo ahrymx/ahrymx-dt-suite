@@ -1,0 +1,11 @@
+name: waybar
+summary: Floating pill status bar for sway, wired to settuings
+surface: wayland
+optional: no
+needs: settuings wf-record-yad
+deps: waybar fonts-font-awesome
+deps-optional: lm-sensors jq
+install: install.sh
+uninstall-args: --uninstall
+check: check.sh
+test: python3 -m pytest -q tests
