@@ -56,18 +56,12 @@ PACKAGE waybar
 
 == REINSTALL ==
     Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
-      backing up existing @SCRATCH@/clean/config/waybar/config.jsonc to @SCRATCH@/clean/config/waybar/config.jsonc.bak.@STAMP@
       copying @REPO@/packages/waybar/config.jsonc -> @SCRATCH@/clean/config/waybar/config.jsonc
-      backing up existing @SCRATCH@/clean/config/waybar/style.css to @SCRATCH@/clean/config/waybar/style.css.bak.@STAMP@
       copying @REPO@/packages/waybar/style.css -> @SCRATCH@/clean/config/waybar/style.css
       linking @SCRATCH@/clean/config/waybar/config -> config.jsonc
-      backing up existing @SCRATCH@/clean/bin/settuings-launch to @SCRATCH@/clean/bin/settuings-launch.bak.@STAMP@
       copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/clean/bin/settuings-launch
-      backing up existing @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh to @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh.bak.@STAMP@
       copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
-      backing up existing @SCRATCH@/clean/bin/waybar-cpu-sensors to @SCRATCH@/clean/bin/waybar-cpu-sensors.bak.@STAMP@
       copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/bin/waybar-cpu-sensors
-      backing up existing @SCRATCH@/clean/bin/wf-record-yad to @SCRATCH@/clean/bin/wf-record-yad.bak.@STAMP@
       copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/clean/bin/wf-record-yad
     Waybar taskbar installation complete!
     To reload running Waybar: pkill -SIGUSR2 waybar
@@ -75,19 +69,13 @@ PACKAGE waybar
     d @SCRATCH@/clean/config/waybar
     d @SCRATCH@/clean/config/waybar/scripts
     f @SCRATCH@/clean/config/waybar/config.jsonc
-    f @SCRATCH@/clean/config/waybar/config.jsonc.bak.@STAMP@
     f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
-    f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh.bak.@STAMP@
     f @SCRATCH@/clean/config/waybar/style.css
-    f @SCRATCH@/clean/config/waybar/style.css.bak.@STAMP@
     l @SCRATCH@/clean/config/waybar/config -> config.jsonc
   [@SCRATCH@/clean/bin]
     f @SCRATCH@/clean/bin/settuings-launch
-    f @SCRATCH@/clean/bin/settuings-launch.bak.@STAMP@
     f @SCRATCH@/clean/bin/waybar-cpu-sensors
-    f @SCRATCH@/clean/bin/waybar-cpu-sensors.bak.@STAMP@
     f @SCRATCH@/clean/bin/wf-record-yad
-    f @SCRATCH@/clean/bin/wf-record-yad.bak.@STAMP@
 
 == UNINSTALL ==
     Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
@@ -103,19 +91,13 @@ PACKAGE waybar
     d @SCRATCH@/clean/config/waybar
     d @SCRATCH@/clean/config/waybar/scripts
     f @SCRATCH@/clean/config/waybar/config.jsonc
-    f @SCRATCH@/clean/config/waybar/config.jsonc.bak.@STAMP@
     f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
-    f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh.bak.@STAMP@
     f @SCRATCH@/clean/config/waybar/style.css
-    f @SCRATCH@/clean/config/waybar/style.css.bak.@STAMP@
     l @SCRATCH@/clean/config/waybar/config -> config.jsonc
   [@SCRATCH@/clean/bin]
     f @SCRATCH@/clean/bin/settuings-launch
-    f @SCRATCH@/clean/bin/settuings-launch.bak.@STAMP@
     f @SCRATCH@/clean/bin/waybar-cpu-sensors
-    f @SCRATCH@/clean/bin/waybar-cpu-sensors.bak.@STAMP@
     f @SCRATCH@/clean/bin/wf-record-yad
-    f @SCRATCH@/clean/bin/wf-record-yad.bak.@STAMP@
 
 == PREEXISTING ==
   [seeded]

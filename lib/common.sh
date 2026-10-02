@@ -173,6 +173,22 @@ backup_path() {
 
     [ -e "$dest" ] || [ -L "$dest" ] || return 0
 
+    # A copy install re-run with nothing changed used to back up every
+    # destination against itself, so each run in a new second left another
+    # <name>.bak.<timestamp> behind, forever: measured at 0 -> 6 -> 6 -> 12
+    # files across four runs of waybar's installer in its default copy mode.
+    # (Runs 2 and 3 collapsed only because they shared a one-second date
+    # stamp.) There is nothing to preserve when the bytes already match.
+    #
+    # Symlinks are excluded deliberately: a link we do not own that happens to
+    # resolve to identical content is still the user's link, and losing it
+    # would change where their edits go. Directories are excluded because cmp
+    # cannot speak for a tree.
+    if [ ! -L "$dest" ] && [ -f "$dest" ] && [ -f "$src" ] && cmp -s -- "$src" "$dest"; then
+        run rm -f -- "$dest"
+        return 0
+    fi
+
     local bak="$dest.bak.$LIB_STAMP"
     say "  backing up existing $dest to $bak"
     run mv -- "$dest" "$bak"
