@@ -20,9 +20,8 @@ PACKAGE waybar
       copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/bin/waybar-cpu-sensors
       would: cp -R -- @REPO@/packages/waybar/scripts/cpu-sensors.sh @SCRATCH@/clean/bin/waybar-cpu-sensors
       would: chmod +x @SCRATCH@/clean/bin/waybar-cpu-sensors
-      copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/clean/bin/wf-record-yad
-      would: cp -R -- @REPO@/packages/waybar/../wf-record-yad/wf-record-yad @SCRATCH@/clean/bin/wf-record-yad
-      would: chmod +x @SCRATCH@/clean/bin/wf-record-yad
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
     Waybar taskbar installation complete!
     To reload running Waybar: pkill -SIGUSR2 waybar
   [filesystem after dry-run]
@@ -39,7 +38,8 @@ PACKAGE waybar
       copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/clean/bin/settuings-launch
       copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
       copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/bin/waybar-cpu-sensors
-      copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/clean/bin/wf-record-yad
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
     Waybar taskbar installation complete!
     To reload running Waybar: pkill -SIGUSR2 waybar
   [@SCRATCH@/clean/config]
@@ -52,7 +52,6 @@ PACKAGE waybar
   [@SCRATCH@/clean/bin]
     f @SCRATCH@/clean/bin/settuings-launch
     f @SCRATCH@/clean/bin/waybar-cpu-sensors
-    f @SCRATCH@/clean/bin/wf-record-yad
 
 == REINSTALL ==
     Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
@@ -62,7 +61,8 @@ PACKAGE waybar
       copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/clean/bin/settuings-launch
       copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
       copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/clean/bin/waybar-cpu-sensors
-      copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/clean/bin/wf-record-yad
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
     Waybar taskbar installation complete!
     To reload running Waybar: pkill -SIGUSR2 waybar
   [@SCRATCH@/clean/config]
@@ -75,7 +75,6 @@ PACKAGE waybar
   [@SCRATCH@/clean/bin]
     f @SCRATCH@/clean/bin/settuings-launch
     f @SCRATCH@/clean/bin/waybar-cpu-sensors
-    f @SCRATCH@/clean/bin/wf-record-yad
 
 == UNINSTALL ==
     Uninstalling Waybar taskbar configs linked from @REPO@/packages/waybar...
@@ -84,9 +83,8 @@ PACKAGE waybar
       removed @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.sh
       removed @SCRATCH@/clean/bin/settuings-launch
       removed @SCRATCH@/clean/bin/waybar-cpu-sensors
-      removed @SCRATCH@/clean/bin/wf-record-yad
       removed @SCRATCH@/clean/config/waybar/config
-    Uninstall finished: 7 removed, 0 kept.
+    Uninstall finished: 6 removed, 0 kept.
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/waybar
     d @SCRATCH@/clean/config/waybar/scripts
@@ -106,7 +104,8 @@ PACKAGE waybar
       copying @REPO@/packages/waybar/scripts/settuings-launch.sh -> @SCRATCH@/seeded/bin/settuings-launch
       copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.sh
       copying @REPO@/packages/waybar/scripts/cpu-sensors.sh -> @SCRATCH@/seeded/bin/waybar-cpu-sensors
-      copying @REPO@/packages/waybar/../wf-record-yad/wf-record-yad -> @SCRATCH@/seeded/bin/wf-record-yad
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
     Waybar taskbar installation complete!
     To reload running Waybar: pkill -SIGUSR2 waybar
   [filesystem]
@@ -121,7 +120,6 @@ PACKAGE waybar
     [@SCRATCH@/seeded/bin]
       f @SCRATCH@/seeded/bin/settuings-launch
       f @SCRATCH@/seeded/bin/waybar-cpu-sensors
-      f @SCRATCH@/seeded/bin/wf-record-yad
       l @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
   [backed-up contents]
     @SCRATCH@/seeded/config/waybar/style.css.bak.@STAMP@: do not eat me
@@ -133,9 +131,8 @@ PACKAGE waybar
       removed @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.sh
       removed @SCRATCH@/seeded/bin/settuings-launch
       removed @SCRATCH@/seeded/bin/waybar-cpu-sensors
-      removed @SCRATCH@/seeded/bin/wf-record-yad
       removed @SCRATCH@/seeded/config/waybar/config
-    Uninstall finished: 7 removed, 0 kept.
+    Uninstall finished: 6 removed, 0 kept.
   [filesystem]
     [@SCRATCH@/seeded/config]
       d @SCRATCH@/seeded/config/waybar

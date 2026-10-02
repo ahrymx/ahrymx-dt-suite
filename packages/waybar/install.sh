@@ -37,7 +37,7 @@ fi
 # -- it changes what a plain re-run does on an existing machine.
 LIB_MODE=copy
 
-# Links may point anywhere in the checkout (it installs wf-record-yad too), and
+# Links may point anywhere in the checkout, and
 # a link of ours is reclaimed rather than backed up -- both as before.
 lib_set_owner_root "$REPO_ROOT"
 # shellcheck disable=SC2034  # read by lib/common.sh, which shellcheck cannot follow
@@ -93,7 +93,6 @@ if [ "$LIB_UNINSTALL" -eq 1 ]; then
     lib_remove_if_ours "$target/scripts/cpu-sensors.sh"  "$SCRIPTS_SRC/cpu-sensors.sh"
     lib_remove_if_ours "$bin_dir/settuings-launch"       "$SCRIPTS_SRC/settuings-launch.sh"
     lib_remove_if_ours "$bin_dir/waybar-cpu-sensors"     "$SCRIPTS_SRC/cpu-sensors.sh"
-    lib_remove_if_ours "$bin_dir/wf-record-yad"          "$REPO/../wf-record-yad/wf-record-yad"
 
     # $target/config is the relative link we create ourselves. readlink gives
     # "config.jsonc", which no owner-root test can recognise, so it needs its
@@ -152,13 +151,29 @@ if [ -f "$cpu_sensor_src" ]; then
     run chmod +x "$bin_dir/waybar-cpu-sensors"
 fi
 
-# Install wf-record-yad launcher if package is present in repo.
-# TODO(phase 4): this cross-package reach becomes a declared `needs` in
-# package.meta, so wf-record-yad installs itself.
-wf_record_src="$REPO/../wf-record-yad/wf-record-yad"
-if [ -f "$wf_record_src" ]; then
-    install_file "$wf_record_src" "$bin_dir/wf-record-yad"
-    run chmod +x "$bin_dir/wf-record-yad"
+#==============================================================================
+# What the bar expects to find on the system
+#
+# config.jsonc calls wf-record-yad and settuings-launch from its modules, and
+# settuings-launch needs settuings itself. This installer used to reach into
+# ../wf-record-yad and install that package's binary on its behalf, which put
+# a copy over the symlink wf-record-yad's own installer had just made and
+# meant installing waybar quietly installed something else. It is a declared
+# `needs` in package.meta now, so wf-record-yad installs itself and the only
+# job left here is to say what is missing.
+#==============================================================================
+
+say "Dependencies:"
+missing=0
+need_cmd waybar "required; nothing will display without it" || missing=$((missing + 1))
+need_cmd wf-record-yad \
+    "needed by the custom/wf-record module; install the wf-record-yad package" || true
+need_cmd settuings \
+    "needed by settuings-launch, which several modules call on click" || true
+need_cmd sensors "needed by the cpu-sensors module; install lm-sensors" || true
+need_cmd jq      "needed by some module scripts" || true
+if [ "$missing" -eq 0 ]; then
+    say "  all required dependencies present"
 fi
 
 say "Waybar taskbar installation complete!"
