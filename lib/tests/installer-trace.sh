@@ -85,6 +85,12 @@ chmod +x "$STUB_BIN/pgrep"
 # ---------------------------------------------------------------------------
 SUPPORTS_DRYRUN=1
 SUPPORTS_UNINSTALL=1
+# An installer whose install side cannot run here (settuings builds a Python
+# venv: slow, needs the network) still has an uninstall side worth pinning,
+# and it is the half that deletes things. Such a package sets this to 0 and
+# provides seed_installed(), which fabricates the layout an install would
+# have left, so --uninstall can be traced without ever building anything.
+SUPPORTS_INSTALL=1
 
 configure() {
     local base="$1"
@@ -142,15 +148,48 @@ configure() {
             SEED_FOREIGN="$base/config/kitty/kittens/keybindings"
             ;;
         settuings)
-            # Deliberately not traced: its installer builds a Python venv,
-            # which is slow, needs the network, and is not what this harness
-            # is guarding.
-            printf 'PACKAGE %s\nNOT-TRACED builds a venv; see lib/tests/README.md\n' "$pkg"
-            exit 0
+            # Install is not traced -- it builds a Python venv, which is slow
+            # and needs the network. Uninstall is, because it is the half that
+            # runs rm -rf on a directory the user named, and seed_installed()
+            # can fabricate its input without a venv.
+            SUPPORTS_INSTALL=0
+            SUPPORTS_DRYRUN=0
+            INSTALL_ARGS=(-y --bin-dir "$base/bin" --app-dir "$base/data/settuings" \
+                          --desktop-dir "$base/applications")
+            UNINSTALL_ARGS=(--uninstall -y --bin-dir "$base/bin" \
+                            --app-dir "$base/data/settuings" \
+                            --desktop-dir "$base/applications")
+            TRACE_DIRS=("$base/bin" "$base/data" "$base/applications")
             ;;
         *)
             printf 'no trace recipe for package: %s\n' "$pkg" >&2
             exit 2
+            ;;
+    esac
+}
+
+# Fabricate the tree an install would have left behind, for a package whose
+# install side cannot run here. The point is not fidelity to the real venv --
+# it is that every path --uninstall touches exists, with recognisable content,
+# so the golden records what survives and what does not.
+seed_installed() {
+    local base="$1"
+
+    case "$pkg" in
+        settuings)
+            local app="$base/data/settuings"
+            mkdir -p "$app/venv/bin" "$app/settuings" "$base/bin" "$base/applications"
+            printf '#!/usr/bin/env bash\nexec "%s/venv/bin/settuings" "$@"\n' "$app" \
+                > "$base/bin/settuings"
+            chmod +x "$base/bin/settuings"
+            printf '#!/usr/bin/env python3\nprint("stub")\n' > "$app/venv/bin/settuings"
+            chmod +x "$app/venv/bin/settuings"
+            printf 'pyvenv stub\n' > "$app/venv/pyvenv.cfg"
+            printf '# stub app payload\n' > "$app/settuings/cli.py"
+            printf '#!/usr/bin/env bash\necho stub uninstall helper\n' > "$app/uninstall.sh"
+            chmod +x "$app/uninstall.sh"
+            printf '[Desktop Entry]\nName=SettUings\nExec=%s/bin/settuings\n' "$base" \
+                > "$base/applications/settuings.desktop"
             ;;
     esac
 }
@@ -199,6 +238,42 @@ if [ "$SUPPORTS_DRYRUN" -eq 1 ]; then
     snapshot_all | sed 's/^/  /'
 else
     printf '  UNSUPPORTED\n'
+fi
+
+#----------------------------------------------------------------------------
+# Packages whose install side cannot run here get their own, shorter sequence:
+# uninstall against a fabricated install, then uninstall against a tree this
+# repo never touched. Those are the two cases where it deletes.
+#----------------------------------------------------------------------------
+if [ "$SUPPORTS_INSTALL" -eq 0 ]; then
+    printf '\n== INSTALL ==\n'
+    printf '  UNSUPPORTED (builds a Python venv; uninstall is traced below)\n'
+
+    printf '\n== UNINSTALL-SEEDED ==\n'
+    configure "$scratch/installed"
+    seed_installed "$scratch/installed"
+    printf '  [seeded as if installed]\n'
+    snapshot_all | sed 's/^/  /'
+    printf '  [uninstall transcript]\n'
+    transcript "${UNINSTALL_ARGS[@]}"
+    printf '  [filesystem]\n'
+    snapshot_all | sed 's/^/  /'
+
+    # The app dir is passed in by the caller, so --uninstall must cope with
+    # being pointed at a directory full of someone else's files. Nothing here
+    # was put there by this repo.
+    printf '\n== UNINSTALL-FOREIGN ==\n'
+    configure "$scratch/foreign"
+    mkdir -p "$scratch/foreign/data/settuings/notes" "$scratch/foreign/bin"
+    printf 'my own notes, not yours\n' > "$scratch/foreign/data/settuings/notes/keep.txt"
+    printf 'a binary this repo has nothing to do with\n' > "$scratch/foreign/bin/settuings"
+    printf '  [seeded]\n'
+    snapshot_all | sed 's/^/  /'
+    printf '  [uninstall transcript]\n'
+    transcript "${UNINSTALL_ARGS[@]}"
+    printf '  [filesystem -- must be unchanged from seeded]\n'
+    snapshot_all | sed 's/^/  /'
+    exit 0
 fi
 
 printf '\n== INSTALL ==\n'
