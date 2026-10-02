@@ -16,14 +16,27 @@ REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PLUGIN_SRC="$REPO/yazi-plugins"
 CONFIG_FILES=(init.lua keymap.toml yazi.toml theme.toml)
 
-mode=link
-dry=0
-uninstall=0
-target=""
+# Walk up for the shared library rather than assuming a depth, so this keeps
+# working if the package moves. Runs standalone; bootstrap is not required.
+REPO_ROOT="$REPO"
+while [ "$REPO_ROOT" != / ] && [ ! -f "$REPO_ROOT/lib/common.sh" ]; do
+	REPO_ROOT="$(dirname -- "$REPO_ROOT")"
+done
+if [ ! -f "$REPO_ROOT/lib/common.sh" ]; then
+	printf 'error: cannot find lib/common.sh above %s\n' "$REPO" >&2
+	exit 1
+fi
+# shellcheck source=../../lib/common.sh
+. "$REPO_ROOT/lib/common.sh"
 
-say()  { printf '%s\n' "$*"; }
-warn() { printf 'warning: %s\n' "$*" >&2; }
-die()  { printf 'error: %s\n' "$*" >&2; exit 1; }
+# Ownership is scoped to this package, not the whole checkout: --uninstall
+# should only ever reclaim links this package made. LIB_REPLACE_OWNED_LINKS
+# stays at its default 0, so only a link pointing at exactly the file we are
+# about to install is reclaimed and everything else is moved aside -- this
+# script does not delete anything it didn't create.
+lib_set_owner_root "$REPO"
+
+target=""
 
 usage() {
 	cat <<-EOF
@@ -40,30 +53,11 @@ usage() {
 	EOF
 }
 
-# True only for a symlink whose target sits inside this repo.
-points_into_repo() {
-	[ -L "$1" ] || return 1
-	case "$(readlink -- "$1")" in
-		"$REPO"/*) return 0 ;;
-		*) return 1 ;;
-	esac
-}
-
-# Echo every mutation, and skip it under --dry-run.
-run() {
-	if [ "$dry" -eq 1 ]; then
-		printf '  would: %s\n' "$*"
-	else
-		"$@"
-	fi
-}
+lib_parse_common_args "$@"
+set -- "${LIB_ARGS_REST[@]}"
 
 while [ $# -gt 0 ]; do
 	case "$1" in
-		--copy)      mode=copy ;;
-		--link)      mode=link ;;
-		--uninstall) uninstall=1 ;;
-		-n|--dry-run) dry=1 ;;
 		--target)    target="${2-}"; [ -n "$target" ] || die "--target needs a directory"; shift ;;
 		--target=*)  target="${1#*=}" ;;
 		-h|--help)   usage; exit 0 ;;
@@ -82,7 +76,6 @@ if [ -z "$target" ]; then
 fi
 
 plugins_dir="$target/plugins"
-stamp="$(date +%Y%m%d-%H%M%S)"
 
 [ -d "$PLUGIN_SRC" ] || die "no yazi-plugins/ next to this script — is $REPO the repo root?"
 
@@ -94,10 +87,8 @@ stamp="$(date +%Y%m%d-%H%M%S)"
 # not delete anything it didn't create.
 #==============================================================================
 
-if [ "$uninstall" -eq 1 ]; then
+if [ "$LIB_UNINSTALL" -eq 1 ]; then
 	say "Removing links into $REPO from $target"
-	removed=0
-	kept=0
 
 	for path in "$target"/* "$plugins_dir"/*; do
 		[ -e "$path" ] || [ -L "$path" ] || continue
@@ -105,7 +96,7 @@ if [ "$uninstall" -eq 1 ]; then
 		if points_into_repo "$path"; then
 			run rm -f -- "$path"
 			say "  removed $path"
-			removed=$((removed + 1))
+			lib_removed
 		fi
 	done
 
@@ -113,11 +104,11 @@ if [ "$uninstall" -eq 1 ]; then
 		path="$target/$name"
 		if [ -e "$path" ] && [ ! -L "$path" ]; then
 			warn "$path is a real file, not a link — left in place"
-			kept=$((kept + 1))
+			lib_kept
 		fi
 	done
 
-	say "Removed $removed link(s); left $kept file(s) alone."
+	say "Removed $LIB_REMOVED link(s); left $LIB_KEPT file(s) alone."
 	exit 0
 fi
 
@@ -125,36 +116,18 @@ fi
 # Install
 #==============================================================================
 
-# Move an existing destination out of the way, unless it is already our link.
-backup() {
-	local dest=$1 src=$2
-
-	if [ -L "$dest" ] && [ "$(readlink -- "$dest")" = "$src" ]; then
-		run rm -f -- "$dest"
-		return 0
-	fi
-
-	[ -e "$dest" ] || [ -L "$dest" ] || return 0
-
-	local bak="$dest.bak.$stamp"
-	say "  backing up $(basename -- "$dest") -> $(basename -- "$bak")"
-	run mv -- "$dest" "$bak"
-}
-
+# Fourteen destinations, so this prints bare names under headers rather than
+# the library's full-path lines. Placement and backup are the shared ones.
 place() {
 	local src=$1 dest=$2
 
-	backup "$dest" "$src"
-	if [ "$mode" = copy ]; then
-		run cp -R -- "$src" "$dest"
-	else
-		run ln -s -- "$src" "$dest"
-	fi
+	backup_path "$dest" "$src"
+	lib_link_or_copy "$src" "$dest"
 	say "  $(basename -- "$dest")"
 }
 
-say "Installing ahrymx.yazi ($mode) into $target"
-if [ "$dry" -eq 1 ]; then
+say "Installing ahrymx.yazi ($LIB_MODE) into $target"
+if [ "$LIB_DRY" -eq 1 ]; then
 	say "(dry run — nothing will be written)"
 fi
 
@@ -182,11 +155,11 @@ done
 # What the config expects to find on the system
 #==============================================================================
 
-command -v yazi >/dev/null 2>&1 || warn "yazi is not on \$PATH"
-command -v wl-copy >/dev/null 2>&1 || warn "wl-copy is not on \$PATH — ahrymx-wl-clipboard needs wl-clipboard"
+need_cmd yazi || true
+need_cmd wl-copy "ahrymx-wl-clipboard needs wl-clipboard" || true
 
 say
 say "Done. $count plugin(s), $found config file(s)."
-if [ "$mode" = link ]; then
+if [ "$LIB_MODE" = link ]; then
 	say "Edits in $REPO take effect immediately; no reinstall needed."
 fi

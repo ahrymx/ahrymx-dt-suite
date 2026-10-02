@@ -35,7 +35,7 @@ PACKAGE ahrymx.yazi
       would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-wl-clipboard.yazi
       ahrymx-wl-clipboard.yazi
     warning: yazi is not on $PATH
-    warning: wl-copy is not on $PATH — ahrymx-wl-clipboard needs wl-clipboard
+    warning: wl-copy is not on $PATH -- ahrymx-wl-clipboard needs wl-clipboard
     
     Done. 11 plugin(s), 3 config file(s).
     Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
@@ -62,7 +62,7 @@ PACKAGE ahrymx.yazi
       ahrymx-smart-tab.yazi
       ahrymx-wl-clipboard.yazi
     warning: yazi is not on $PATH
-    warning: wl-copy is not on $PATH — ahrymx-wl-clipboard needs wl-clipboard
+    warning: wl-copy is not on $PATH -- ahrymx-wl-clipboard needs wl-clipboard
     
     Done. 11 plugin(s), 3 config file(s).
     Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
@@ -103,7 +103,7 @@ PACKAGE ahrymx.yazi
       ahrymx-smart-tab.yazi
       ahrymx-wl-clipboard.yazi
     warning: yazi is not on $PATH
-    warning: wl-copy is not on $PATH — ahrymx-wl-clipboard needs wl-clipboard
+    warning: wl-copy is not on $PATH -- ahrymx-wl-clipboard needs wl-clipboard
     
     Done. 11 plugin(s), 3 config file(s).
     Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
@@ -153,9 +153,9 @@ PACKAGE ahrymx.yazi
   [install transcript]
     Installing ahrymx.yazi (link) into @SCRATCH@/seeded/config/yazi
     Config:
-      backing up init.lua -> init.lua.bak.@STAMP@
+      backing up existing @SCRATCH@/seeded/config/yazi/init.lua to @SCRATCH@/seeded/config/yazi/init.lua.bak.@STAMP@
       init.lua
-      backing up keymap.toml -> keymap.toml.bak.@STAMP@
+      backing up existing @SCRATCH@/seeded/config/yazi/keymap.toml to @SCRATCH@/seeded/config/yazi/keymap.toml.bak.@STAMP@
       keymap.toml
       yazi.toml
     Plugins:
@@ -171,7 +171,7 @@ PACKAGE ahrymx.yazi
       ahrymx-smart-tab.yazi
       ahrymx-wl-clipboard.yazi
     warning: yazi is not on $PATH
-    warning: wl-copy is not on $PATH — ahrymx-wl-clipboard needs wl-clipboard
+    warning: wl-copy is not on $PATH -- ahrymx-wl-clipboard needs wl-clipboard
     
     Done. 11 plugin(s), 3 config file(s).
     Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.

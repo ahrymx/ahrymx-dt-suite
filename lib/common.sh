@@ -178,7 +178,23 @@ backup_path() {
     run mv -- "$dest" "$bak"
 }
 
-# Put SRC at DEST, per LIB_MODE, backing up whatever was there.
+# The placement step on its own: no backup, no announcement. Exists so that a
+# package which prints its own progress (ahrymx.yazi lists bare names under
+# Config:/Plugins: headers, which reads far better for fourteen items) does not
+# need its own copy of the link-or-copy decision.
+#
+# cp -R because ahrymx.yazi places plugin *directories*; for a regular file it
+# is identical to plain cp.
+lib_link_or_copy() {
+    if [ "$LIB_MODE" = link ]; then
+        run ln -s -- "$1" "$2"
+    else
+        run cp -R -- "$1" "$2"
+    fi
+}
+
+# Put SRC at DEST, per LIB_MODE, backing up whatever was there, announcing
+# itself as it goes.
 install_file() {
     local src="$1" dest="$2"
 
@@ -186,11 +202,10 @@ install_file() {
 
     if [ "$LIB_MODE" = link ]; then
         say "  linking $dest -> $src"
-        run ln -s -- "$src" "$dest"
     else
         say "  copying $src -> $dest"
-        run cp -- "$src" "$dest"
     fi
+    lib_link_or_copy "$src" "$dest"
 }
 
 #==============================================================================
