@@ -185,6 +185,7 @@ configure() {
             SEED_REAL="$base/bin/devpods"
             ;;
         kitty-plugins)
+            SUPPORTS_STATUS=1
             OTHER_MODE_ARGS=(--copy)
             INSTALL_ARGS=(--target "$base/config/kitty")
             UNINSTALL_ARGS=(--uninstall --target "$base/config/kitty")

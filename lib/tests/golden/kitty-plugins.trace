@@ -52,9 +52,9 @@ PACKAGE kitty-plugins
 
 == UNINSTALL ==
     Removing kitty-plugins from @SCRATCH@/clean/config/kitty
-      removed @SCRATCH@/clean/config/kitty/kittens/keybindings
       backing up existing @SCRATCH@/clean/config/kitty/kitty.conf to @SCRATCH@/clean/config/kitty/kitty.conf.bak.@STAMP@
       removed the kitty-plugins block from @SCRATCH@/clean/config/kitty/kitty.conf
+      removed @SCRATCH@/clean/config/kitty/kittens/keybindings
     Uninstall finished: 1 removed, 0 kept.
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/kitty
@@ -63,7 +63,38 @@ PACKAGE kitty-plugins
     f @SCRATCH@/clean/config/kitty/kitty.conf.bak.@STAMP@
 
 == STATUS ==
-  UNSUPPORTED (no payload yet)
+  [before anything is installed]
+    kitty-plugins install state:
+      absent    dir    @SCRATCH@/status/config/kitty/kittens/keybindings
+      absent    block  @SCRATCH@/status/config/kitty/kitty.conf (block: kitty-plugins)
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [after a clean install]
+    kitty-plugins install state:
+      installed dir    @SCRATCH@/status/config/kitty/kittens/keybindings
+      installed block  @SCRATCH@/status/config/kitty/kitty.conf (block: kitty-plugins)
+    status: installed (2 of 2 installed)
+  [after installing again]
+    kitty-plugins install state:
+      installed dir    @SCRATCH@/status/config/kitty/kittens/keybindings
+      installed block  @SCRATCH@/status/config/kitty/kitty.conf (block: kitty-plugins)
+    status: installed (2 of 2 installed)
+  [after uninstalling]
+    kitty-plugins install state:
+      absent    dir    @SCRATCH@/status/config/kitty/kittens/keybindings
+      absent    block  @SCRATCH@/status/config/kitty/kitty.conf (block: kitty-plugins)
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [over a file of the user's at @SCRATCH@/status-modified/config/kitty/kitty.conf]
+    kitty-plugins install state:
+      absent    dir    @SCRATCH@/status-modified/config/kitty/kittens/keybindings
+      absent    block  @SCRATCH@/status-modified/config/kitty/kitty.conf (block: kitty-plugins)
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [and what it would place]
+    kitty-plugins would place:
+      dir    @SCRATCH@/status-modified/config/kitty/kittens/keybindings <- @REPO@/packages/kitty-plugins
+      block  @SCRATCH@/status-modified/config/kitty/kitty.conf (block: kitty-plugins)
 
 == PREEXISTING ==
   [seeded]
@@ -94,9 +125,9 @@ PACKAGE kitty-plugins
     @SCRATCH@/seeded/config/kitty/kittens/keybindings.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
   [uninstall transcript]
     Removing kitty-plugins from @SCRATCH@/seeded/config/kitty
-      removed @SCRATCH@/seeded/config/kitty/kittens/keybindings
       backing up existing @SCRATCH@/seeded/config/kitty/kitty.conf to @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
       removed the kitty-plugins block from @SCRATCH@/seeded/config/kitty/kitty.conf
+      removed @SCRATCH@/seeded/config/kitty/kittens/keybindings
     Uninstall finished: 1 removed, 0 kept.
   [filesystem]
     [@SCRATCH@/seeded/config]
@@ -115,8 +146,8 @@ PACKAGE kitty-plugins
     l @SCRATCH@/foreign/config/kitty/kittens/keybindings -> @SCRATCH@/foreign/elsewhere/other.conf
   [uninstall transcript]
     Removing kitty-plugins from @SCRATCH@/foreign/config/kitty
-      kept @SCRATCH@/foreign/config/kitty/kittens/keybindings (not installed by this repo, or locally modified)
       no kitty-plugins block in @SCRATCH@/foreign/config/kitty/kitty.conf
+      kept @SCRATCH@/foreign/config/kitty/kittens/keybindings (not installed by this repo, or locally modified)
     Uninstall finished: 0 removed, 1 kept.
   [filesystem -- must be unchanged from seeded]
     [@SCRATCH@/foreign/config]
@@ -197,9 +228,9 @@ PACKAGE kitty-plugins
       f @SCRATCH@/othermode/config/kitty/kitty.conf
   [uninstall transcript]
     Removing kitty-plugins from @SCRATCH@/othermode/config/kitty
-      removed @SCRATCH@/othermode/config/kitty/kittens/keybindings
       backing up existing @SCRATCH@/othermode/config/kitty/kitty.conf to @SCRATCH@/othermode/config/kitty/kitty.conf.bak.@STAMP@
       removed the kitty-plugins block from @SCRATCH@/othermode/config/kitty/kitty.conf
+      removed @SCRATCH@/othermode/config/kitty/kittens/keybindings
     Uninstall finished: 1 removed, 0 kept.
   [filesystem -- nothing of ours should be left]
     [@SCRATCH@/othermode/config]

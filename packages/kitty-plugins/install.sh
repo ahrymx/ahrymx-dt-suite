@@ -8,6 +8,8 @@
 #   ./install.sh --uninstall  remove the kitten and the kitty.conf block
 #   ./install.sh --target DIR use a kitty config dir other than the default
 #   ./install.sh --key KEY    bind a different key (default: ctrl+shift+k)
+#   ./install.sh --status     report whether each destination is installed
+#   ./install.sh --payload    list what this package would place
 #
 # kitty.conf is edited only inside a marker-delimited block, so uninstall can
 # take out exactly its own lines, and anything already in place is moved aside
@@ -52,6 +54,8 @@ usage() {
 	  ./install.sh --uninstall  remove the kitten and the kitty.conf block
 	  ./install.sh --target DIR use a kitty config dir other than the default
 	  ./install.sh --key KEY    bind a different key (default: $DEFAULT_KEY)
+	  ./install.sh --status     report whether each destination is installed
+	  ./install.sh --payload    list what this package would place
 
 	kitty.conf is edited only inside a marker-delimited block, so uninstall
 	removes exactly its own lines and nothing you wrote.
@@ -106,13 +110,29 @@ remove_legacy_mapping() {
 }
 
 # ==============================================================================
+# What this package owns
+#
+# Two destinations: a kitten directory of its own, and a marker-delimited block
+# inside kitty.conf, which is the user's file and stays the user's file.
+#
+# remove_legacy_mapping is deliberately not a row. It is not a destination this
+# package owns -- it is a text fixup inside somebody else's file, applied on both
+# install and uninstall, and the awk above is the whole of its logic.
+# ==============================================================================
+PAYLOAD=(
+    "dir|$SCRIPT_DIR|$kitten_dest"
+    "block|$BLOCK_NAME|$conf"
+)
+
+lib_payload_modes kitty-plugins
+
+# ==============================================================================
 # Uninstall
 # ==============================================================================
 if [ "$LIB_UNINSTALL" -eq 1 ]; then
     say "Removing kitty-plugins from $target"
 
-    lib_remove_dir_if_ours "$kitten_dest" "$SCRIPT_DIR"
-    lib_block_remove "$BLOCK_NAME" "$conf"
+    lib_payload_remove
     remove_legacy_mapping
 
     lib_report_removal
@@ -129,9 +149,10 @@ fi
 
 run mkdir -p -- "$kittens_dir"
 
-# The old installer used `ln -sfn`, which replaced whatever was at this path
-# without a word. install_file backs it up instead.
-install_file "$SCRIPT_DIR" "$kitten_dest"
+# Places the kitten directory; the block row is written below, because only this
+# package knows what goes in it. The old installer used `ln -sfn` here, which
+# replaced whatever was at this path without a word; install_file backs it up.
+lib_payload_install
 
 # Only if it is actually needed: this is a file in the repo, not in the target,
 # and an installer should not write to its own checkout for no reason.
