@@ -31,10 +31,22 @@ RED="\033[0;31m"
 DIM="\033[2m"
 RESET="\033[0m"
 
-log_info()    { echo -e "${BLUE}ℹ${RESET}  $*"; }
-log_success() { echo -e "${GREEN}✓${RESET}  $*"; }
-log_warn()    { echo -e "${YELLOW}⚠${RESET}  $*"; }
-log_error()   { echo -e "${RED}✗${RESET}  $*"; }
+# printf with the colour as %b and the message as %s, rather than echo -e on the
+# whole line. echo -e interprets backslash escapes everywhere, including in the
+# message -- and the messages here carry paths that came from --app-dir or from a
+# prompt, so a backslash in one was being read as an escape. Keeping the format
+# and the data apart is the fix, and it means a message is always data: the three
+# call sites that wanted emphasis build their markup with printf first.
+#
+# warn and error go to stderr, like the shared library's warn and die. A warning
+# on stdout lands in the data of anything that reads this installer's output.
+log_info()    { printf '%bℹ%b  %s\n' "$BLUE"   "$RESET" "$*"; }
+log_success() { printf '%b✓%b  %s\n' "$GREEN"  "$RESET" "$*"; }
+log_warn()    { printf '%b⚠%b  %s\n' "$YELLOW" "$RESET" "$*" >&2; }
+log_error()   { printf '%b✗%b  %s\n' "$RED"    "$RESET" "$*" >&2; }
+
+# For a message that genuinely contains markup around a value.
+emph() { printf '%b%s%b' "$BOLD" "$1" "$RESET"; }
 
 # Write stdin to a file, or say what would be written. The generated launcher
 # and desktop entry are heredocs, so they cannot go through run(), which takes
@@ -125,6 +137,7 @@ Options:
   --no-desktop            Skip creating desktop entry (.desktop file)
   -y, --yes               Non-interactive mode (accept all defaults without prompting)
   -n, --dry-run           Print what would happen and touch nothing (implies -y)
+                          Every option above also accepts --opt=VALUE
   --uninstall             Uninstall SettUings using configured/prompted paths
   --status                Report whether each destination is installed
   --payload               List what this package would place
@@ -159,31 +172,74 @@ DESKTOP_DIR=""
 TERM_EXEC=""
 INSTALL_DESKTOP="true"
 NON_INTERACTIVE="false"
-DO_UNINSTALL="false"
 
 # Check if running in a non-interactive pipe
 if [ ! -t 0 ]; then
     NON_INTERACTIVE="true"
 fi
 
-# Parse CLI arguments
+# Parse CLI arguments.
+#
+# The shared parser takes the five flags every installer in this repo spells the
+# same way -- --uninstall, --dry-run, --status, --payload and the mode pair -- and
+# leaves everything else in LIB_ARGS_REST for the loop below. DO_UNINSTALL is
+# gone with it: LIB_UNINSTALL is the one every other package already reads.
+#
+# --copy and --link are refused rather than ignored. This package builds a
+# virtualenv and writes its launcher from a heredoc, so there is nothing to
+# symlink; accepting --link silently would be a lie about what happened.
+lib_parse_common_args "$@"
+set -- "${LIB_ARGS_REST[@]}"
+
+if [ "$LIB_MODE_GIVEN" -eq 1 ]; then
+    log_error "--copy and --link mean nothing here: settuings builds a virtualenv"
+    log_error "and generates its launcher, so there is nothing to symlink."
+    exit 1
+fi
+
+# A dry run must not prompt: there is nothing to confirm when nothing will be
+# written, and it has to be usable from a script. Same for the query modes.
+if [ "$LIB_DRY" -eq 1 ] || [ "$LIB_STATUS" -eq 1 ] || [ "$LIB_PAYLOAD" -eq 1 ]; then
+    NON_INTERACTIVE="true"
+fi
+
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --bin-dir)
+            [ -n "${2-}" ] || die "--bin-dir needs a directory"
             BIN_DIR="$(expand_path "$2")"
             shift 2
             ;;
+        --bin-dir=*)
+            BIN_DIR="$(expand_path "${1#*=}")"
+            shift
+            ;;
         --app-dir)
+            [ -n "${2-}" ] || die "--app-dir needs a directory"
             APP_DIR="$(expand_path "$2")"
             shift 2
             ;;
+        --app-dir=*)
+            APP_DIR="$(expand_path "${1#*=}")"
+            shift
+            ;;
         --desktop-dir)
+            [ -n "${2-}" ] || die "--desktop-dir needs a directory"
             DESKTOP_DIR="$(expand_path "$2")"
             shift 2
             ;;
+        --desktop-dir=*)
+            DESKTOP_DIR="$(expand_path "${1#*=}")"
+            shift
+            ;;
         --terminal)
+            [ -n "${2-}" ] || die "--terminal needs a command"
             TERM_EXEC="$2"
             shift 2
+            ;;
+        --terminal=*)
+            TERM_EXEC="${1#*=}"
+            shift
             ;;
         --no-desktop)
             INSTALL_DESKTOP="false"
@@ -191,25 +247,6 @@ while [[ $# -gt 0 ]]; do
             ;;
         -y|--yes)
             NON_INTERACTIVE="true"
-            shift
-            ;;
-        -n|--dry-run)
-            # A dry run must not prompt: there is nothing to confirm when
-            # nothing will be written, and it has to be usable from a script.
-            LIB_DRY=1
-            NON_INTERACTIVE="true"
-            shift
-            ;;
-        --uninstall)
-            DO_UNINSTALL="true"
-            shift
-            ;;
-        --status)
-            LIB_STATUS=1
-            shift
-            ;;
-        --payload)
-            LIB_PAYLOAD=1
             shift
             ;;
         -h|--help)
@@ -339,7 +376,7 @@ fi
 # ------------------------------------------------------------------------------
 # UNINSTALL MODE
 # ------------------------------------------------------------------------------
-if [ "${DO_UNINSTALL}" = "true" ]; then
+if [ "$LIB_UNINSTALL" -eq 1 ]; then
     print_banner
     echo -e "${BOLD}Uninstall SettUings${RESET}"
     echo ""
@@ -417,14 +454,17 @@ if [ "${INSTALL_DESKTOP}" = "true" ]; then
 fi
 
 echo ""
-echo -e "${BOLD}Installation Summary:${RESET}"
-echo -e "  ${DIM}•${RESET} Executable Launcher:   ${CYAN}${BIN_DIR}/settuings${RESET}"
-echo -e "  ${DIM}•${RESET} Application & Venv:    ${CYAN}${APP_DIR}${RESET}"
+printf '%bInstallation Summary:%b\n' "$BOLD" "$RESET"
+# Every value on these lines came from a flag or a prompt, so it goes through %s.
+summary_row() { printf '  %b•%b %-22s %b%s%b\n' "$DIM" "$RESET" "$1" "$CYAN" "$2" "$RESET"; }
+summary_row "Executable Launcher:" "${BIN_DIR}/settuings"
+summary_row "Application & Venv:" "${APP_DIR}"
 if [ "${INSTALL_DESKTOP}" = "true" ]; then
-    echo -e "  ${DIM}•${RESET} Desktop Entry:         ${CYAN}${DESKTOP_DIR}/settuings.desktop${RESET}"
-    echo -e "  ${DIM}•${RESET} Terminal Command:      ${CYAN}${TERM_EXEC}${RESET}"
+    summary_row "Desktop Entry:" "${DESKTOP_DIR}/settuings.desktop"
+    summary_row "Terminal Command:" "${TERM_EXEC}"
 else
-    echo -e "  ${DIM}•${RESET} Desktop Entry:         ${DIM}(disabled)${RESET}"
+    printf '  %b•%b %-22s %b(disabled)%b\n' \
+        "$DIM" "$RESET" "Desktop Entry:" "$DIM" "$RESET"
 fi
 echo ""
 
@@ -649,17 +689,21 @@ fi
 # PATH check
 case ":${PATH}:" in
     *:"${BIN_DIR}":*)
-        log_info "Run '${BOLD}settuings${RESET}' from any terminal to launch."
+        log_info "Run '$(emph settuings)' from any terminal to launch."
         ;;
     *)
-        log_warn "Note: ${BOLD}${BIN_DIR}${RESET} is not in your current PATH."
-        echo -e "  Add it to your shell configuration (e.g. ${CYAN}~/.bashrc${RESET} or ${CYAN}~/.zshrc${RESET}):"
-        echo -e "    ${BOLD}export PATH=\"${BIN_DIR}:\$PATH\"${RESET}"
+        log_warn "Note: $(emph "$BIN_DIR") is not in your current PATH."
+        printf '  Add it to your shell configuration (e.g. %b~/.bashrc%b or %b~/.zshrc%b):\n' \
+            "$CYAN" "$RESET" "$CYAN" "$RESET"
+        # $PATH is literal: it is the line the user is being told to paste.
+        # shellcheck disable=SC2016
+        printf '    %bexport PATH="%s:$PATH"%b\n' "$BOLD" "${BIN_DIR}" "$RESET"
         echo ""
-        log_info "You can run it directly with: ${BOLD}${LAUNCHER_PATH}${RESET}"
+        log_info "You can run it directly with: $(emph "$LAUNCHER_PATH")"
         ;;
 esac
 
 echo ""
-echo -e "${DIM}To uninstall at any time, run:${RESET} ${CYAN}${UNINSTALL_HELPER}${RESET} or ${CYAN}./install.sh --uninstall${RESET}"
+printf '%bTo uninstall at any time, run:%b %b%s%b or %b./install.sh --uninstall%b\n' \
+    "$DIM" "$RESET" "$CYAN" "${UNINSTALL_HELPER}" "$RESET" "$CYAN" "$RESET"
 echo ""

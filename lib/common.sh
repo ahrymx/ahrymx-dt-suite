@@ -45,6 +45,12 @@ LIB_PAYLOAD="${LIB_PAYLOAD:-0}"
 # A caller that wants copy assigns LIB_MODE=copy before sourcing or after.
 LIB_MODE="${LIB_MODE:-link}"
 
+# Set when --copy or --link was given explicitly, so a package that has no such
+# distinction can refuse the flag rather than silently ignore it. settuings is
+# that package: it builds a virtualenv and generates its launcher, so there is
+# nothing to symlink and --link would be a lie rather than a no-op.
+LIB_MODE_GIVEN="${LIB_MODE_GIVEN:-0}"
+
 # One timestamp per run, so a single invocation's backups sort together.
 LIB_STAMP="${LIB_STAMP:-$(date +%Y%m%d-%H%M%S)}"
 
@@ -1055,8 +1061,8 @@ lib_parse_common_args() {
     LIB_ARGS_REST=()
     while [ $# -gt 0 ]; do
         case "$1" in
-            --copy)       LIB_MODE="copy" ;;
-            --link)       LIB_MODE="link" ;;
+            --copy)       LIB_MODE="copy"; LIB_MODE_GIVEN=1 ;;
+            --link)       LIB_MODE="link"; LIB_MODE_GIVEN=1 ;;
             --uninstall)  LIB_UNINSTALL=1 ;;
             --status)     LIB_STATUS=1 ;;
             --payload)    LIB_PAYLOAD=1 ;;
