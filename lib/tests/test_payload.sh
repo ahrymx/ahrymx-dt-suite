@@ -17,21 +17,27 @@
 # the two-statement drift it replaces: a user would read --status, run
 # --uninstall, and be told nothing happened.
 #
-# Ten mutants were run against lib/common.sh. Every one turns this file red,
+# Thirteen mutants were run against lib/common.sh. Every one turns this file red,
 # and the counts below are measured, not estimated:
 #
+#   9  drop the byte-equality arm from _lib_dest_is_ours -- a copy install
+#      becomes unremovable, which is the bug that reported "0 removed, 7 kept"
+#      and left a fully configured machine behind, and an upgrade stops
+#      reclaiming the file an older version copied under the old name
 #   7  make _lib_payload_required return 0 for app and legacy -- a clean
 #      install with no crash log then reports partial instead of installed
-#   7  drop the byte-equality arm from lib_remove_if_ours -- a copy install
-#      becomes unremovable, which is the bug that reported "0 removed, 7 kept"
-#      and left a fully configured machine behind
 #   5  have lib_payload_remove rm a block row's file instead of its block --
 #      the user's rc is deleted
 #   3  drop the proof file from lib_remove_built_dir_if_ours -- any directory
 #      at the venv path is then "ours" and gets rm -rf'd
+#   3  drop the legacy case from lib_payload_install -- upgrading leaves the
+#      old name next to the new one, which is both cpu-sensors.sh and
+#      cpu-sensors.py on the machine
 #   2  drop `grep -qF -- "$a"` from gen's status test
 #   2  remove the _lib_assert_not_query guard from run
 #   2  make lib_parse_common_args forget --status
+#   2  reclaim a legacy row without the ownership test -- the user's own file
+#      under a name we used to use is deleted
 #   1  drop `[ ! -L "$dest" ]` from lib_remove_generated_if_ours
 #   1  iterate lib_payload_remove forwards
 #   1  stop excluding __pycache__ from the dir identity diff
@@ -172,6 +178,49 @@ is "a block row is not written by lib_payload_install"  "absent" \
     "$(state "block|testpkg|$DEST/rc")"
 is "a legacy row is never written" "absent" \
     "$(state "legacy|$SRC/tool|$DEST/bin/tool.old")"
+
+# ... but one that is already there is taken away, which is the upgrade case:
+# the row names a destination an older version installed, and installing the
+# new name next to the old one is how both end up on the machine.
+reset_dest
+mkdir -p "$DEST/bin"
+cp -- "$SRC/tool" "$DEST/bin/tool.old"
+PAYLOAD=("legacy|$SRC/tool|$DEST/bin/tool.old")
+lib_payload_install > "$SCRATCH/legacy-install.log" 2>&1
+is "installing reclaims a legacy destination that is ours" "1" \
+    "$( [ -e "$DEST/bin/tool.old" ] && echo 0 || echo 1 )"
+
+# A dangling link into the checkout is the other shape an older version leaves:
+# it was installed in link mode and the source has since been renamed.
+reset_dest
+mkdir -p "$DEST/bin"
+ln -s -- "$SRC/tool.renamed-away" "$DEST/bin/tool.old"
+lib_payload_install > "$SCRATCH/legacy-install-link.log" 2>&1
+is "and one that is a dangling link into the checkout" "1" \
+    "$( [ -L "$DEST/bin/tool.old" ] && echo 0 || echo 1 )"
+
+# The user's own file under a name we used to use is not ours to delete.
+reset_dest
+mkdir -p "$DEST/bin"
+printf 'mine, not yours\n' > "$DEST/bin/tool.old"
+lib_payload_install > "$SCRATCH/legacy-install-theirs.log" 2>&1
+is "but a legacy destination that is not ours is left alone" "0" \
+    "$( [ -e "$DEST/bin/tool.old" ] && echo 0 || echo 1 )"
+is "and saying so is how the user finds out" "0" \
+    "$(grep -qi 'left .* alone' "$SCRATCH/legacy-install-theirs.log" && echo 0 || echo 1)"
+
+# Nothing to reclaim is not a reason to say anything.
+reset_dest
+mkdir -p "$DEST/bin"
+lib_payload_install > "$SCRATCH/legacy-install-absent.log" 2>&1
+is "an absent legacy destination is silent" "" \
+    "$(grep -i 'tool.old' "$SCRATCH/legacy-install-absent.log")"
+
+reset_dest
+full_payload
+mkdir -p "$DEST/bin" "$DEST/applications" "$DEST/config"
+LIB_MODE="link"
+lib_payload_install > "$SCRATCH/install.log" 2>&1
 
 # A source that is not in the checkout is a broken checkout, not a reason to
 # install less: in link mode it would otherwise become a dangling symlink.

@@ -235,6 +235,68 @@ test_installer_copy_and_path() {
     assert_contains "$(cat "$mock_home/.bashrc")" "export PATH=\"$mock_bin:\$PATH\"" "PATH export missing in .bashrc"
 }
 
+# Upgrading a machine the old installer touched.
+#
+# Versions before the managed block appended two bare lines with no name on
+# them. Those lines are what put the bin directory on $PATH, so an installer
+# that checks "is it already on $PATH" before taking them out answers yes,
+# writes no block, and leaves the install in the shape --status calls partial
+# -- on exactly the machines that have been running this the longest.
+test_installer_migrates_legacy_path_lines() {
+    local install_script="$SCRIPT_DIR/../install.sh"
+    local mock_home="$TEST_TEMP_DIR/mock_home_legacy"
+    local mock_bin="$mock_home/bin"
+    mkdir -p "$mock_home"
+    {
+        printf '# my bashrc\n'
+        printf '\n# Added by devpods installer\n'
+        # Literal on purpose: $PATH is what the line in .bashrc says, not
+        # something for this shell to expand.
+        # shellcheck disable=SC2016
+        printf 'export PATH="%s:$PATH"\n' "$mock_bin"
+    } > "$mock_home/.bashrc"
+
+    # The directory on $PATH is the whole point: it is the state a login shell
+    # that sourced those lines is in.
+    PATH="$mock_bin:$PATH" HOME="$mock_home" SHELL="/bin/bash" \
+        "$install_script" -b "$mock_bin" >/dev/null
+
+    local rc
+    rc="$(cat "$mock_home/.bashrc")"
+
+    case "$rc" in
+        *"# Added by devpods installer"*)
+            echo "the unnamed legacy PATH lines survived the upgrade" >&2; return 1 ;;
+    esac
+    assert_contains "$rc" "devpods" "no managed block after migrating the legacy lines"
+    assert_contains "$rc" "export PATH=\"$mock_bin:\$PATH\"" "PATH export lost in the migration"
+
+    # And the migration is not a licence to write it twice.
+    local exports
+    exports="$(grep -c "^export PATH=\"$mock_bin:" "$mock_home/.bashrc")"
+    assert_equal "1" "$exports" "the PATH export ended up in .bashrc more than once"
+
+    # Nothing of the user's own went with it.
+    assert_contains "$rc" "# my bashrc" "the user's own line was removed"
+}
+
+# The other half of the condition above: a directory already on $PATH for
+# somebody else's reason -- Debian's own .profile adds ~/.local/bin -- is not a
+# reason to add a block saying so again.
+test_installer_leaves_an_existing_path_alone() {
+    local install_script="$SCRIPT_DIR/../install.sh"
+    local mock_home="$TEST_TEMP_DIR/mock_home_onpath"
+    local mock_bin="$mock_home/bin"
+    mkdir -p "$mock_home"
+    printf '# my bashrc\n' > "$mock_home/.bashrc"
+
+    PATH="$mock_bin:$PATH" HOME="$mock_home" SHELL="/bin/bash" \
+        "$install_script" -b "$mock_bin" >/dev/null
+
+    assert_equal "# my bashrc" "$(cat "$mock_home/.bashrc")" \
+        ".bashrc was edited although the directory was already on \$PATH"
+}
+
 test_installer_symlink() {
     local install_script="$SCRIPT_DIR/../install.sh"
     local mock_home="$TEST_TEMP_DIR/mock_home_symlink"
@@ -277,6 +339,8 @@ run_test "Re-attach to Running Container" test_reattach_running_container
 run_test "Re-attach with Passthrough Command" test_reattach_with_passthrough_command
 run_test "Workspace Directory Auto-creation" test_workspace_directory_auto_creation
 run_test "Installer Copy & PATH Configuration" test_installer_copy_and_path
+run_test "Installer Migrates Legacy PATH Lines" test_installer_migrates_legacy_path_lines
+run_test "Installer Leaves An Existing PATH Alone" test_installer_leaves_an_existing_path_alone
 run_test "Installer Symlink Mode" test_installer_symlink
 run_test "Installer Uninstall Mode" test_installer_uninstall
 

@@ -463,20 +463,25 @@ lib_block_remove() {
 # the right test because it preserves the contract exactly -- a file the user
 # has edited is no longer identical, so it is kept, and a file we copied and
 # they never touched is ours to remove.
+# The question on its own, because the install side asks it too -- a legacy row
+# is reclaimed during an install, on exactly this test.
+_lib_dest_is_ours() {
+    local dest="$1" src="${2-}"
+
+    if points_into_repo "$dest"; then
+        return 0
+    fi
+    [ -n "$src" ] && [ ! -L "$dest" ] && [ -f "$dest" ] && [ -f "$src" ] \
+        && cmp -s -- "$src" "$dest"
+}
+
 lib_remove_if_ours() {
     local dest="$1" src="${2-}"
 
     [ -e "$dest" ] || [ -L "$dest" ] || return 0
 
     local ours=1
-    if points_into_repo "$dest"; then
-        :
-    elif [ -n "$src" ] && [ ! -L "$dest" ] && [ -f "$dest" ] && [ -f "$src" ] \
-        && cmp -s -- "$src" "$dest"; then
-        :
-    else
-        ours=0
-    fi
+    _lib_dest_is_ours "$dest" "$src" || ours=0
 
     if [ "$ours" -eq 1 ]; then
         run rm -f -- "$dest"
@@ -603,7 +608,9 @@ lib_report_removal() {
 #
 #   legacy  A=current source, B=a destination an OLDER version installed.
 #           Reclaimed on uninstall so an existing install is not orphaned by a
-#           rename, but never written and never required by --status. The
+#           rename, and reclaimed on install too, so upgrading does not leave
+#           the old name sitting next to the new one. Never written, and never
+#           required by --status. The
 #           ownership test is file's, which is why the cpu-sensors.sh reclaim
 #           works for both shapes: a copy, because its bytes still equal the
 #           renamed source, and a link, because readlink reports a path under
@@ -673,11 +680,12 @@ lib_payload_row() {
 
 # Place every row that has a generic install: file and dir.
 #
-# gen and tree are written by the package (a heredoc, a venv build), app is
-# written by the program at runtime, and legacy is never written at all. Those
-# four are skipped here and still carry their weight in the other two
-# behaviours, which is the whole point -- the destination is stated once even
-# when only one half of it can be generic.
+# gen and tree are written by the package (a heredoc, a venv build) and app is
+# written by the program at runtime, so those three are skipped here and still
+# carry their weight in the other two behaviours -- the destination is stated
+# once even when only one half of it can be generic. legacy is never written
+# either, but it is the one skipped kind with something to do on the way in:
+# an older version's file is taken away.
 # Make DEST a symlink to the literal string WANT.
 #
 # Any symlink already there is replaced without a backup: either it is ours, or
@@ -697,6 +705,29 @@ _lib_payload_install_link() {
     fi
 }
 
+# A destination an older version of this package installed, met on the way in
+# rather than on the way out.
+#
+# An install cannot write a legacy row -- there is no source for the old name
+# any more -- but leaving it is how a machine ends up holding both
+# cpu-sensors.sh and cpu-sensors.py, one of which nothing reads. So the row is
+# reclaimed here as well, on the same ownership test as the uninstall: a copy
+# whose bytes still match the renamed source, or a link into this repo.
+# Anything else is the user's own file under a name we used to use, and it is
+# named and left.
+_lib_payload_reclaim_legacy() {
+    local src="$1" dest="$2"
+
+    [ -e "$dest" ] || [ -L "$dest" ] || return 0
+
+    if _lib_dest_is_ours "$dest" "$src"; then
+        say "  reclaiming $dest, installed under that name by an older version"
+        run rm -f -- "$dest"
+    else
+        warn "left $dest alone: an older version of this package installed one there, and this is not it"
+    fi
+}
+
 lib_payload_install() {
     local i
     for ((i = 0; i < $(lib_payload_count); i++)); do
@@ -712,6 +743,7 @@ lib_payload_install() {
                 install_file "$_PL_A" "$_PL_B"
                 ;;
             link)     _lib_payload_install_link "$_PL_A" "$_PL_B" ;;
+            legacy)   _lib_payload_reclaim_legacy "$_PL_A" "$_PL_B" ;;
             *)        : ;;
         esac
     done

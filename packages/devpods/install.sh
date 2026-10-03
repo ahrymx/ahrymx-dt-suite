@@ -149,11 +149,18 @@ is_dir_in_path() {
 
 # Earlier versions appended two bare lines with no way to find them again, so
 # --uninstall could not undo them. Clean those up wherever we see them.
+#
+# Sets LEGACY_PATH_REMOVED, which the install path needs rather than wants:
+# those lines are usually the reason the install directory is already on $PATH,
+# so taking them out without putting the managed block in their place would
+# leave the directory off it at the next login.
+LEGACY_PATH_REMOVED=0
 remove_legacy_path_lines() {
     local rc="$1"
     [ -f "$rc" ] || return 0
     grep -qxF '# Added by devpods installer' "$rc" || return 0
 
+    LEGACY_PATH_REMOVED=1
     if [ "$LIB_DRY" -eq 1 ]; then
         say "  would: remove the pre-managed-block PATH lines from $rc"
         return 0
@@ -237,11 +244,20 @@ run chmod 0755 "$TARGET_BIN"
 # -----------------------------------------------------------------------------
 if [ "$manage_path" -eq 0 ]; then
     say "  leaving \$PATH alone (--no-path)"
-elif is_dir_in_path "$NORM_INSTALL_DIR"; then
-    say "  $NORM_INSTALL_DIR is already on your \$PATH"
 else
-    lib_block_install "$BLOCK_NAME" "$RC_FILE" "export PATH=\"$NORM_INSTALL_DIR:\$PATH\""
-    say "  to activate in this terminal: source $RC_FILE"
+    # Before the test below, not after it: on a machine installed by an older
+    # version those lines are what put the directory on $PATH, so the test
+    # would say "already there", write no block, and leave the install
+    # half-migrated -- the shape --status calls partial. Running this on the
+    # way in is also what the comment on the payload above promises.
+    remove_legacy_path_lines "$RC_FILE"
+
+    if [ "$LEGACY_PATH_REMOVED" -eq 0 ] && is_dir_in_path "$NORM_INSTALL_DIR"; then
+        say "  $NORM_INSTALL_DIR is already on your \$PATH"
+    else
+        lib_block_install "$BLOCK_NAME" "$RC_FILE" "export PATH=\"$NORM_INSTALL_DIR:\$PATH\""
+        say "  to activate in this terminal: source $RC_FILE"
+    fi
 fi
 
 # -----------------------------------------------------------------------------
