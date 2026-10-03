@@ -36,13 +36,15 @@ chk_parse_args "$@"
 head_ "File Integrity"
 # ------------------------------------------------------------------------------
 for f in config.jsonc style.css install.sh README.md \
-          scripts/settuings-launch.sh scripts/cpu-sensors.py; do
+          scripts/settuings-launch.sh scripts/cpu-sensors.py \
+          scripts/waybar-config.py; do
     chk_file "$f"
 done
 
 # The bar calls these by path, so a lost +x is a module that silently shows
 # nothing rather than an error anyone sees.
-for f in install.sh scripts/settuings-launch.sh scripts/cpu-sensors.py; do
+for f in install.sh scripts/settuings-launch.sh scripts/cpu-sensors.py \
+         scripts/waybar-config.py; do
     chk_exec "$f"
 done
 
@@ -101,20 +103,35 @@ try:
             print("FAIL: 'clock.format-alt' contains invalid syntax '{%', must use '{:' for strftime")
             sys.exit(1)
 
-    # Check group/hardware drawer and submodules
-    if "group/hardware" not in data:
-        print("FAIL: 'group/hardware' must be defined in config.jsonc")
+    # Every group is a drawer with children, and every name anything mentions
+    # has to resolve. This used to name group/hardware and its four children
+    # literally, so a second drawer was unchecked the day it was added -- and a
+    # drawer naming a module that does not exist just renders as a gap.
+    groups = [k for k in data if k.startswith("group/")]
+    if not groups:
+        print("FAIL: config.jsonc defines no module groups")
         sys.exit(1)
-    hw_group = data["group/hardware"]
-    if "drawer" not in hw_group:
-        print("FAIL: 'group/hardware' must have 'drawer' configuration")
-        sys.exit(1)
-    for required_mod in ("custom/cpu", "memory", "disk", "network#io"):
-        if required_mod not in hw_group.get("modules", []):
-            print(f"FAIL: 'group/hardware.modules' missing required module '{required_mod}'")
+    for group in groups:
+        if "drawer" not in data[group]:
+            print(f"FAIL: '{group}' must have 'drawer' configuration")
             sys.exit(1)
-        if required_mod not in data:
-            print(f"FAIL: Module '{required_mod}' not defined in config.jsonc")
+        children = data[group].get("modules", [])
+        if len(children) < 2:
+            print(f"FAIL: '{group}' needs a handle and at least one child")
+            sys.exit(1)
+        if "on-click" in data.get(children[0], {}):
+            print(f"FAIL: '{children[0]}' is {group}'s handle and must not be clickable")
+            sys.exit(1)
+
+    named = []
+    for key in ("modules-left", "modules-center", "modules-right"):
+        named.extend(data[key])
+    for group in groups:
+        named.extend(data[group].get("modules", []))
+    for name in named:
+        # sway/* are waybar's own built-ins and are never declared here.
+        if name not in data and not name.startswith("sway/"):
+            print(f"FAIL: module '{name}' is used but never defined in config.jsonc")
             sys.exit(1)
 
 except Exception as exc:

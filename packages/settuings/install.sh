@@ -333,7 +333,8 @@ HELPER_MARKER="Uninstalling SettUings..."
 #   gen   the three files this script writes from a heredoc, each recognised
 #         by the marker line above
 #   tree  the venv, recognised by pyvenv.cfg
-#   app   the crash log, which nothing here writes -- the app does
+#   app   the crash log, and the waybar answers file -- neither is written by
+#         this script; the app writes both while it runs
 #
 # Called once the three paths are known, which happens at a different point in
 # each mode: from flags in a query, from prompts otherwise.
@@ -355,6 +356,13 @@ build_payload() {
     if [ "$XDG_CRASH_LOG" != "${APP_DIR}/crash.log" ]; then
         PAYLOAD+=("app|-|$XDG_CRASH_LOG")
     fi
+
+    # The Waybar view writes its answers here, beside waybar's own config, and
+    # waybar's generator reads them. It is deliberately not waybar's row to
+    # claim: waybar never writes this file, and an installer that removed a
+    # file it never wrote would be the one rule in this repo nothing breaks.
+    # It is ours by the same reasoning as the crash log -- the app made it.
+    PAYLOAD+=("app|-|${XDG_CONFIG_HOME:-$HOME/.config}/waybar/settuings.jsonc")
 }
 
 # ------------------------------------------------------------------------------

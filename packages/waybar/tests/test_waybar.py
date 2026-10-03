@@ -27,14 +27,35 @@ def test_config_jsonc_valid():
     assert "modules-center" in data
     assert "modules-right" in data
 
-    # Check settuings shortcut module
+    # The settuings cog is reached through the apps drawer now, not off the
+    # top level -- it is a launcher like any other.
     assert "custom/settuings" in data
     settuings_mod = data["custom/settuings"]
     assert "settuings-launch" in settuings_mod.get("on-click", "")
+    assert "custom/settuings" not in data["modules-left"]
+    assert "custom/settuings" in data["group/apps"]["modules"]
 
-    # Check wf-record module
-    assert "custom/wf-record" in data["modules-right"]
-    assert "custom/wf-record" in data
+    # The apps drawer: a handle with nothing to misclick, and launchers inside.
+    assert "group/apps" in data["modules-left"]
+    group_apps = data["group/apps"]
+    assert group_apps["drawer"].get("transition-left-to-right") is True
+    assert group_apps["modules"][0] == "custom/apps", "the handle comes first"
+    assert "on-click" not in data["custom/apps"], \
+        "custom/apps must be non-interactable to prevent misclicks"
+
+    # The recorder is two modules on purpose. The launcher is always visible,
+    # because `wf-record-yad --waybar` prints empty text while idle and waybar
+    # hides a custom module that prints nothing -- a drawer entry you can only
+    # see once you are already recording would be useless.
+    assert "custom/wf-record-launch" in group_apps["modules"]
+    launcher = data["custom/wf-record-launch"]
+    assert "wf-record-yad" in launcher.get("on-click", "")
+    assert "exec" not in launcher, "the launcher must not depend on a status probe"
+
+    # And the status module takes the centre, ahead of the clock: the
+    # stylesheet collapses the clock with a `~` rule, which only reaches
+    # forward, so this order is load-bearing.
+    assert data["modules-center"] == ["custom/wf-record", "clock"]
     wf_mod = data["custom/wf-record"]
     assert wf_mod.get("exec") == "wf-record-yad --waybar"
     assert "wf-record-yad" in wf_mod.get("on-click", "")
@@ -71,14 +92,41 @@ def test_config_jsonc_valid():
     assert "custom/suspend" in group_power["modules"]
     assert "custom/reboot" in group_power["modules"]
 
+    # Shutdown lives inside the drawer, and last: the group opens leftward, so
+    # the last entry ends up furthest from the handle. The handle itself must
+    # not wear the shutdown glyph -- that is what made it read like a button.
+    assert group_power["modules"][-1] == "custom/shutdown"
+    assert data["custom/shutdown"]["on-click"] == "systemctl poweroff"
+    assert data["custom/power"]["format"] != data["custom/shutdown"]["format"], \
+        "the drawer handle must not look like the shutdown action"
+
     # Check drawer handle is non-interactable to prevent misclicks
     assert "custom/power" in data
     assert "on-click" not in data["custom/power"], "custom/power must be non-interactable to prevent misclicks"
 
     # Check action submodules define on-click commands
-    for submod in ("custom/quit", "custom/lock", "custom/suspend", "custom/reboot"):
+    for submod in ("custom/quit", "custom/lock", "custom/suspend", "custom/reboot", "custom/shutdown"):
         assert submod in data, f"{submod} must be defined in config"
         assert "on-click" in data[submod], f"{submod} must define an on-click action"
+
+    # Every name any list mentions must be defined somewhere. Nothing used to
+    # check this outside group/hardware, and a drawer that names a module it
+    # never defines simply renders as a gap.
+    named = []
+    for key in ("modules-left", "modules-center", "modules-right"):
+        named.extend(data[key])
+    for key, value in data.items():
+        if key.startswith("group/"):
+            named.extend(value["modules"])
+    for name in named:
+        assert name in data or name.startswith("sway/"), f"{name} is used but never defined"
+
+    # Spacing: room above and below so windows do not butt against the bar,
+    # and a thin side inset so the end pills sit out at the screen edges.
+    assert data["margin-top"] == 6
+    assert data["margin-bottom"] == 6
+    assert data["margin-left"] == 4
+    assert data["margin-right"] == 4
 
     # Check clock formatting syntax
     assert "clock" in data
@@ -104,6 +152,13 @@ def test_style_css_valid():
     assert "#custom-settuings" in css
     assert "#custom-wf-record" in css
     assert "#workspaces" in css
+    assert "#custom-apps" in css
+    assert ".apps-submodule" in css
+    assert "#custom-wf-record-launch" in css
+    assert "#custom-shutdown" in css
+    # The centre swap. Written out in full because the order of the two
+    # selectors is the part that matters.
+    assert "#custom-wf-record.recording ~ #clock" in css
 
 
 def test_scripts_executable():

@@ -163,6 +163,7 @@ PACKAGE settuings
       installed tree   @SCRATCH@/status-seeded/data/settuings/venv
       installed gen    @SCRATCH@/status-seeded/data/settuings/uninstall.sh
       absent    app    @SCRATCH@/status-seeded/data/settuings/crash.log
+      absent    app    @SCRATCH@/status-seeded/config/waybar/settuings.jsonc
     status: installed (4 of 4 installed)
   [over a binary of the user's at @SCRATCH@/status-foreign/bin/settuings]
     settuings install state:
@@ -171,6 +172,7 @@ PACKAGE settuings
       absent    tree   @SCRATCH@/status-foreign/data/settuings/venv
       absent    gen    @SCRATCH@/status-foreign/data/settuings/uninstall.sh
       absent    app    @SCRATCH@/status-foreign/data/settuings/crash.log
+      absent    app    @SCRATCH@/status-foreign/config/waybar/settuings.jsonc
     status: partial (0 of 4 installed)
     [exit 2]
   [and what it would place]
@@ -180,3 +182,4 @@ PACKAGE settuings
       tree   @SCRATCH@/status-foreign/data/settuings/venv (built; proved by pyvenv.cfg)
       gen    @SCRATCH@/status-foreign/data/settuings/uninstall.sh (generated)
       app    @SCRATCH@/status-foreign/data/settuings/crash.log (written by the program)
+      app    @SCRATCH@/status-foreign/config/waybar/settuings.jsonc (written by the program)

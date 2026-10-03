@@ -26,14 +26,17 @@ window#waybar.hidden {
     opacity: 0.2;
 }
 
-/* Screen edge margin buffers for left and right clusters */
+/* No cluster inset: the bar's own 4px margin is the whole gap to the screen
+   edge, so the first and last pills sit out at the edges where they were asked
+   to be. Splitting the inset between here and config.jsonc is what made the
+   right-hand end sit 44px in from the edge while the left sat 22px in. */
 .modules-left {
-    margin-left: 6px;
+    margin-left: 0;
 }
 
 .modules-right {
-    margin-right: 14px;
-    padding-right: 6px;
+    margin-right: 0;
+    padding-right: 0;
 }
 
 /* =============================================================================
@@ -123,6 +126,22 @@ window#waybar.hidden {
     border-color: #f7768e;
     font-weight: bold;
     animation: blink-rec 1s infinite alternate;
+}
+
+/* While a recording runs, the centre belongs to it: the clock collapses to
+   nothing rather than sharing the space. A general-sibling rule, which is why
+   custom/wf-record is listed BEFORE clock in modules-center -- `~` only reaches
+   forward. Everything is zeroed, not just opacity: an invisible clock that still
+   occupied its width would push the REC pill off centre. */
+#custom-wf-record.recording ~ #clock {
+    opacity: 0;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background-color: transparent;
+    box-shadow: none;
+    font-size: 0;
 }
 
 @keyframes blink-rec {
@@ -527,6 +546,114 @@ revealer > box {
     border-color: #ff9e64;
     color: #ffffff;
     box-shadow: 0 0 10px rgba(255, 158, 100, 0.5);
+}
+
+/* Sub-action: Shut Down.
+
+   The one destructive entry, so it is the only one that keeps the red the
+   handle used to wear, and it sits last in a drawer that opens leftward --
+   furthest from the handle, which is the point of moving it in here. */
+#custom-shutdown {
+    color: #f7768e;
+}
+
+#custom-shutdown:hover {
+    background-color: rgba(247, 118, 142, 0.45);
+    border-color: #f7768e;
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(247, 118, 142, 0.6);
+}
+
+/* =============================================================================
+   Apps Drawer
+
+   The same two-part shape as the power group: a handle that does nothing but
+   open, and launchers that only exist once it is open.
+   ============================================================================= */
+
+#apps,
+#group.apps,
+.apps,
+#group-apps {
+    padding: 1px 4px;
+    margin: 1px 4px 1px 12px;
+    border-color: rgba(122, 162, 247, 0.4);
+}
+
+#apps:hover,
+#group.apps:hover,
+.apps:hover,
+#group-apps:hover {
+    border-color: #7aa2f7;
+    box-shadow: 0 4px 14px rgba(122, 162, 247, 0.35);
+}
+
+#group-apps revealer,
+#group-apps revealer box,
+#group-apps revealer > box {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+}
+
+/* Activator handle: a visual anchor, with nothing to misclick. */
+#custom-apps {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    color: #7aa2f7;
+    font-size: 15px;
+    min-width: 22px;
+    min-height: 0;
+    padding: 1px 4px;
+    margin: 0 1px;
+    border-radius: 6px;
+    transition: all 0.2s ease-in-out;
+}
+
+#custom-apps:hover {
+    background-color: rgba(122, 162, 247, 0.15);
+    color: #9eb8ff;
+}
+
+/* The launchers themselves. */
+#custom-wf-record-launch,
+.apps-submodule {
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: none;
+    min-width: 26px;
+    min-height: 0;
+    padding: 1px 5px;
+    margin: 0 1px;
+    border-radius: 6px;
+    font-size: 14px;
+    transition: all 0.2s ease-in-out;
+}
+
+/* The cog keeps its own colour -- it is the one launcher people already know by
+   sight -- but inside the drawer it takes the submodule's size, so the row does
+   not step up and down. An id beats a class in GTK CSS as it does anywhere, so
+   this has to be said rather than inherited. */
+#group-apps #custom-settuings {
+    min-width: 26px;
+    padding: 1px 5px;
+    margin: 0 1px;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+#custom-wf-record-launch {
+    color: #e0af68;
+}
+
+#custom-wf-record-launch:hover {
+    background-color: rgba(224, 175, 104, 0.35);
+    border-color: #e0af68;
+    color: #ffffff;
+    box-shadow: 0 0 10px rgba(224, 175, 104, 0.5);
 }
 
 /* =============================================================================

@@ -3,20 +3,20 @@
     "position": "top",
     "height": 38,
     "margin-top": 6,
-    "margin-left": 16,
-    "margin-right": 24,
-    "margin-bottom": 0,
+    "margin-left": 4,
+    "margin-right": 4,
+    "margin-bottom": 6,
     "spacing": 4,
     "modules-left": [
-        "custom/settuings",
+        "group/apps",
         "sway/workspaces",
         "sway/window"
     ],
     "modules-center": [
+        "custom/wf-record",
         "clock"
     ],
     "modules-right": [
-        "custom/wf-record",
         "group/hardware",
         "network",
         "pulseaudio",
@@ -25,6 +25,25 @@
         "tray",
         "group/power"
     ],
+    "group/apps": {
+        "orientation": "inherit",
+        "drawer": {
+            "transition-duration": 500,
+            "children-class": "apps-submodule",
+            "transition-left-to-right": true
+        },
+        "spacing": 4,
+        "modules": [
+            "custom/apps",
+            "custom/settuings",
+            "custom/wf-record-launch"
+        ]
+    },
+    "custom/apps": {
+        "format": "󰀻",
+        "tooltip": true,
+        "tooltip-format": "Applications\n• Hover: open the drawer"
+    },
     "custom/settuings": {
         "format": "⚙",
         "tooltip": true,
@@ -32,15 +51,13 @@
         "on-click": "settuings-launch",
         "on-click-right": "settuings-launch --view appearance"
     },
-    "custom/wf-record": {
-        "format": "{}",
-        "return-type": "json",
-        "exec": "wf-record-yad --waybar",
-        "interval": 2,
+    "custom/wf-record-launch": {
+        "format": "󰕧",
+        "tooltip": true,
+        "tooltip-format": "Screen Recorder (wf-record-yad)\n• Left-click: Open Menu\n• Right-click: Stop\n• Middle-click: Record Window",
         "on-click": "wf-record-yad",
         "on-click-right": "wf-record-yad --stop",
-        "on-click-middle": "wf-record-yad --window",
-        "tooltip": true
+        "on-click-middle": "wf-record-yad --window"
     },
     "sway/workspaces": {
         "disable-scroll": false,
@@ -61,6 +78,16 @@
             "^$": "Desktop"
         },
         "separate-outputs": true
+    },
+    "custom/wf-record": {
+        "format": "{}",
+        "return-type": "json",
+        "exec": "wf-record-yad --waybar",
+        "interval": 2,
+        "on-click": "wf-record-yad",
+        "on-click-right": "wf-record-yad --stop",
+        "on-click-middle": "wf-record-yad --window",
+        "tooltip": true
     },
     "clock": {
         "interval": 1,
@@ -209,13 +236,14 @@
             "custom/quit",
             "custom/lock",
             "custom/suspend",
-            "custom/reboot"
+            "custom/reboot",
+            "custom/shutdown"
         ]
     },
     "custom/power": {
-        "format": "󰐥",
+        "format": "󰀄",
         "tooltip": true,
-        "tooltip-format": "Power & Session Menu"
+        "tooltip-format": "Session & Power Menu\n• Hover: open the drawer"
     },
     "custom/quit": {
         "format": "󰗼",
@@ -240,5 +268,11 @@
         "tooltip": true,
         "tooltip-format": "Reboot System\n• Click: Reboot",
         "on-click": "systemctl reboot"
+    },
+    "custom/shutdown": {
+        "format": "󰐥",
+        "tooltip": true,
+        "tooltip-format": "Shut Down\n• Click: Power Off",
+        "on-click": "systemctl poweroff"
     }
 }

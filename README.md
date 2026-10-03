@@ -139,16 +139,23 @@ install and uninstall walk. That is what stops `--status` claiming something
 installs them first — it does not install them *for* them, which it used to,
 putting a copy over the symlink `wf-record-yad`'s own installer had just made.
 
-There is one deliberate overlap. `settuings` is a settings TUI you may have
-without this checkout, and when you save a Waybar config through it, it seeds
-`style.css` and `scripts/cpu-sensors.py` next to the config it writes — each
-behind an "only if absent" guard, so it fills in only what `waybar`'s installer
-has not already placed. That is a running program and an installer sharing a
-directory, not two installers fighting over it, and both sides are held to the
-same paths by `lib/tests/test_waybar_asset_paths.sh`, which runs the plugin's
-save into a scratch directory and compares what appears against what `waybar
---payload` declares. A rename on either side fails that test; before it existed,
-a half-done rename left a file nothing would ever remove.
+There is one deliberate overlap, and it is one file. `waybar`'s config is
+generated: the package ships `config.base.jsonc` and replaces it on every
+update, `settuings` writes only your answers to
+`~/.config/waybar/settuings.jsonc` and never touches anything else in that
+directory, and `waybar-config` merges the two into the `config.jsonc` the bar
+reads. The merge may only *subtract* a module, which is what lets a module
+`settuings` has never heard of survive a Save — and what lets an update land
+without discarding a single answer.
+
+So the shared path is the answers file, and three things about it are
+cross-package: `settuings` declares it, so uninstall takes back what the
+running program wrote; `waybar` declares no row for it, so an update cannot
+overwrite it; and both sides compute the same path from the same XDG rules in
+two different languages. `lib/tests/test_waybar_asset_paths.sh` holds all three,
+end to end with no stubs — it installs `waybar` into a scratch `HOME`, saves
+through `settuings`' real service, and reads the generated config back to check
+that the drawer `settuings` knows nothing about is still on the bar.
 
 Two files are edited rather than placed — `~/.bashrc` (devpods' PATH line) and
 `kitty.conf` (kitty-plugins' key mapping). Both get a delimited block:

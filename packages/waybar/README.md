@@ -6,9 +6,16 @@ A modern, floating pill / capsule **Waybar taskbar** designed for Debian 13 (Tri
 
 ```
 +-------------------------------------------------------------------------------------------------------------------------+
-|  [ ⚙ | 1  2  3 | Window Title ]          [ 󰥔 14:30 ]          [ 󰤨 Home | 󰕾 80% | 󰂯 | 󰁹 95% | [ 󰐥 󰗼 󰌾 󰤄 󰜉 ] ]  |
+|  [ 󰀻 | 1  2  3 | Window Title ]         [ 󰥔 14:30 ]         [ 󰤨 Home | 󰕾 80% | 󰂯 | 󰁹 95% | [ 󰀄 ] ]  |
 +-------------------------------------------------------------------------------------------------------------------------+
 ```
+
+Both `󰀻` and `󰀄` are drawers: hover opens them. Apps on the left (SettUings,
+screen recorder), session on the right (log out, lock, suspend, reboot,
+shutdown). Neither handle does anything when clicked, deliberately — the
+actions live inside, where a misclick cannot reach them, and shutdown sits at
+the far end from the handle. While a recording is running the recorder's status
+takes the clock's place in the centre.
 
 ## Install
 
@@ -19,8 +26,13 @@ From this package directory:
 ```
 
 That copies the configs into `~/.config/waybar`, installs the launcher helpers
-into `~/.local/bin`, and reloads a running bar with `SIGUSR2`. Anything already
-in place is backed up to `<name>.bak.<timestamp>` first.
+into `~/.local/bin`, generates the config the bar reads, and reloads a running
+bar with `SIGUSR2`. Anything already in place is backed up to
+`<name>.bak.<timestamp>` first.
+
+Re-running it is how you update, and it keeps whatever you have set in
+SettUings — see [the generated config](#the-generated-config) below.
+`--reset-config` is the one flag that throws those answers away.
 
 Unlike the other packages in this repo, waybar **copies** by default. A bar you
 edit in the checkout and reload is the unusual case, not the normal one; pass
@@ -35,21 +47,31 @@ edit in the checkout and reload is the unusual case, not the normal one; pass
 ./install.sh --uninstall  remove files/links created by this script
 ./install.sh --target DIR install into custom directory
 ./install.sh --bin-dir DIR install launcher into custom bin dir
+./install.sh --copy       copy configs (the default; here for symmetry)
 ./install.sh --status     report whether each destination is installed
 ./install.sh --payload    list what this package would place
+./install.sh --reset-config  remove your SettUings answers, then generate
 ./install.sh -h|--help    this
 ```
 
 ## What it places
 
 ```
-~/.config/waybar/config.jsonc          the bar
+~/.config/waybar/config.base.jsonc     ours: the bar's structure. Replaced every install.
+~/.config/waybar/config.jsonc          the bar, generated from the base and your answers
 ~/.config/waybar/style.css             its styling
 ~/.config/waybar/config                -> config.jsonc (Waybar reads either name)
 ~/.config/waybar/scripts/cpu-sensors.py
+~/.config/waybar/scripts/waybar-config.py
 ~/.local/bin/settuings-launch          terminal wrapper the modules call on click
 ~/.local/bin/waybar-cpu-sensors        the same sensor script, under its old name
+~/.local/bin/waybar-config             the generator, so SettUings can call it
 ```
+
+`~/.config/waybar/settuings.jsonc` is **not** in that list and never will be: it
+is yours, and no installer here writes or removes it. SettUings writes it;
+`./install.sh --reset-config` is the only thing in this package that deletes it,
+and it says so when it does.
 
 `./install.sh --payload` prints this list for the paths you are actually using,
 and it is the same declaration install, uninstall and `--status` all read, so it
@@ -60,9 +82,9 @@ the name `waybar-cpu-sensors` across the `.sh` → `.py` rename so a bar that
 already calls it keeps working, and uninstall also reclaims the old
 `scripts/cpu-sensors.sh` name so an older install is not left orphaned.
 
-`settuings`' own Waybar plugin writes into `~/.config/waybar` as well — it is
-the one deliberate overlap in this repo, it is covered by
-`lib/tests/test_waybar_asset_paths.sh`, and the root README explains it.
+`settuings`' own Waybar plugin writes one file into this directory — the answers
+above. It is the one deliberate overlap in this repo, it is covered end to end
+by `lib/tests/test_waybar_asset_paths.sh`, and the root README explains it.
 
 ## Dependencies
 
@@ -93,11 +115,57 @@ checkout. Anything you edited is reported as kept rather than removed.
 python3 -m pytest -q tests  # the unit tests
 ```
 
-`./check.sh` parses `config.jsonc` and asserts the modules the style sheet and
-the SettUings plugin expect are actually defined. `./check` at the repo root
-runs both of these, for this package and every other.
+`./check.sh` parses `config.jsonc` and asserts that every module any list or
+drawer names is actually defined, that each drawer has something in it, and that
+no drawer handle is clickable. `./check` at the repo root runs both of these, for
+this package and every other.
 
 ---
+
+## The generated config
+
+The file Waybar reads is not shipped. It is made, on every install, out of two:
+
+```
+packages/waybar/config.jsonc   ->  ~/.config/waybar/config.base.jsonc   ours
+                                   ~/.config/waybar/settuings.jsonc     yours
+                                                  |
+                                          waybar-config generate
+                                                  v
+                                   ~/.config/waybar/config.jsonc        generated
+```
+
+The base holds the structure: which modules exist, what they do, which drawer
+they live in, and in what order. It is replaced on every update, so a new module
+or a fixed icon reaches a machine that has been running this for a year.
+
+The answers hold only what SettUings asks you: position, height, floating or
+edge-to-edge, the clock format, and which modules to leave out. They are never
+touched by an installer.
+
+The merge rule is **filter, never rebuild**. The base decides what is on the bar
+and in what order; an answer can only *subtract* a module and set those few
+values. That one rule is the whole design:
+
+- an update cannot discard your settings, because it does not write that file;
+- a Save cannot discard a module, because it cannot write the module lists —
+  so a drawer added to the base after SettUings was last touched stays on your
+  bar;
+- and nothing has to keep a second copy of the config in step with the first,
+  which is what used to drift.
+
+The generated file carries `// generated by waybar-config` as its first line.
+That marker is how `--uninstall` knows it may remove it: edit it by hand and
+uninstall reports it as kept instead. Editing it is still the wrong place to
+edit — the next install regenerates it — so change `config.base.jsonc` for
+structure, or SettUings for answers.
+
+To regenerate by hand, or after editing the base:
+
+```bash
+waybar-config generate      # merge base + answers into config.jsonc
+waybar-config reset         # discard the answers, then merge
+```
 
 ## Features
 
@@ -106,7 +174,9 @@ runs both of these, for this package and every other.
   - Subtle borders with soft glow on hover.
   - Active workspace pills with bold accent highlighting.
 - **Direct SettUings Shortcuts**:
-  - **Quick Launcher (`⚙`)**: Left-click opens SettUings; right-click jumps to Appearance & Themes.
+  - **Apps Drawer (`󰀻`)**: Non-interactable handle; hover expands the app shortcuts.
+    - **Quick Launcher (`⚙`)**: Left-click opens SettUings; right-click jumps to Appearance & Themes.
+    - **Screen Recorder (`󰕧`)**: Left-click starts `wf-record-yad`. Its status pill takes the clock's place in the centre while recording.
   - **Workspaces**: Right-click opens Window Manager settings (`settuings --view wm`).
   - **Network Indicator (`󰤨`)**: Click opens Network settings (`settuings --view network`).
   - **Volume & Audio (`󰕾`)**: Left-click toggles mute; right-click opens Audio settings (`settuings --view audio`); scroll adjusts volume.
@@ -115,15 +185,16 @@ runs both of these, for this package and every other.
   - **Clock & Calendar (`󰥔`)**: Left-click expands rich calendar; right-click opens System Diagnostics (`settuings --view system`).
   - **System Tray (`tray`)**: Generously spaced (`icon-size: 22px`, `spacing: 12px`) with hover states for background app indicators.
   - **Power & Session Group Drawer (`group/power`)**:
-    - **Drawer Activator (`󰐥`)**: Non-interactable handle to prevent misclicks; hover expands action buttons.
+    - **Drawer Activator (`󰀄`)**: Non-interactable handle to prevent misclicks; hover expands action buttons. It is a session glyph, not a power one — the handle no longer looks like the button it hides.
     - **Log Out (`󰗼`)**: Left-click exits Sway session (`swaymsg exit`).
     - **Lock Screen (`󰌾`)**: Left-click triggers screen lock (`swaylock`).
     - **Suspend (`󰤄`)**: Left-click puts system to sleep (`systemctl suspend`).
     - **Reboot (`󰜉`)**: Left-click reboots machine (`systemctl reboot`).
+    - **Shut Down (`󰐥`)**: Left-click powers off (`systemctl poweroff`). Last in the drawer, which the leftward animation puts furthest from the handle.
 - **Smart Terminal Wrapper (`settuings-launch.sh`)**:
   - Automatically launches SettUings in the user's active/preferred terminal emulator (`kitty`, `foot`, `ghostty`, `alacritty`, `gnome-terminal`).
 - **Configurable via SettUings Plugin**:
-  - Seamlessly adjust bar placement, height, floating island mode, visible modules, and clock formats directly from the SettUings TUI.
+  - Seamlessly adjust bar placement, height, floating island mode, visible modules, and clock formats directly from the SettUings TUI — and keep them across updates. See [the generated config](#the-generated-config).
 
 ## Live reloading
 

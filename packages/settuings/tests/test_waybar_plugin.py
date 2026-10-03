@@ -1,5 +1,7 @@
 """Unit tests for Waybar plugin backend service and view."""
 
+import json
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -26,95 +28,136 @@ def test_waybar_service_read_defaults(tmp_path):
     assert state.clock_format_24h is True
 
 
-def test_waybar_service_read_and_save(tmp_path):
-    cfg_file = tmp_path / "config.jsonc"
-    initial_content = """// Initial test config
-    {
-        "position": "top",
-        "height": 30,
-        "margin-top": 0,
-        "margin-left": 0,
-        "modules-left": ["custom/settuings"],
-        "modules-center": ["clock"],
-        "modules-right": ["network", "pulseaudio"],
-        "clock": {
-            "format": "󰥔 {:%I:%M %p}"
-        }
-    }
-    """
-    cfg_file.write_text(initial_content, encoding="utf-8")
-
-    service = WaybarConfigService(target_config_path=cfg_file)
-    state = service.get_state()
-
-    assert state.position == "top"
-    assert state.height == 30
-    assert state.floating is False
-    assert state.clock_format_24h is False
-    assert state.show_settuings_launcher is True
-    assert state.show_workspaces is False
-    assert state.show_hardware is False
-
-    # Modify state
-    state.position = "bottom"
-    state.height = 38
-    state.floating = True
-    state.clock_format_24h = True
-    state.show_workspaces = True
-    state.show_hardware = True
-    state.show_battery = True
-
-    ok, msg = service.save_state(state)
-    assert ok is True
-    assert "Saved configuration" in msg
-
-    # Re-read and verify persistence
-    reloaded_state = service.get_state()
-    assert reloaded_state.position == "bottom"
-    assert reloaded_state.height == 38
-    assert reloaded_state.floating is True
-    assert reloaded_state.clock_format_24h is True
-    assert reloaded_state.show_workspaces is True
-    assert reloaded_state.show_hardware is True
-    assert reloaded_state.show_battery is True
+# A stand-in for waybar's generator. settuings' job is to write the answers and
+# ask for a rebuild with the right paths; what the rebuild makes of them is
+# waybar's own suite (packages/waybar/tests/test_waybar_config_tool.py), and the
+# two halves meeting is lib/tests/test_waybar_asset_paths.sh. Keeping a real one
+# out of here is what lets this suite run on a machine with no waybar package.
+STUB_GENERATOR = """#!/usr/bin/env python3
+import json, sys
+json.dump(sys.argv[1:], open(sys.argv[0] + ".argv", "w"))
+"""
 
 
-def test_waybar_service_save_to_new_target_path(tmp_path):
-    target = tmp_path / "custom_config_dir" / "config.jsonc"
+def _stage(directory: Path, base: dict | None = None) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    if base is not None:
+        (directory / "config.base.jsonc").write_text(
+            json.dumps(base), encoding="utf-8")
+    scripts = directory / "scripts"
+    scripts.mkdir(exist_ok=True)
+    tool = scripts / "waybar-config.py"
+    tool.write_text(STUB_GENERATOR, encoding="utf-8")
+    return directory / "config.jsonc"
+
+
+def _generator_argv(target: Path) -> list[str]:
+    record = target.parent / "scripts" / "waybar-config.py.argv"
+    return json.loads(record.read_text(encoding="utf-8"))
+
+
+def test_waybar_service_writes_answers_not_the_config(tmp_path):
+    """The division of labour, which is the whole point of this design."""
+    target = _stage(tmp_path / "waybar")
     service = WaybarConfigService(target_config_path=target)
 
     state = service.get_state()
-    state.height = 36
+    state.position = "bottom"
+    state.height = 44
+    state.show_bluetooth = False
     ok, msg = service.save_state(state)
+    assert ok is True, msg
 
-    assert ok is True
-    assert str(target) in msg
-    assert target.is_file()
-    assert (tmp_path / "custom_config_dir" / "style.css").is_file()
-    assert (tmp_path / "custom_config_dir" / "scripts" / "cpu-sensors.py").is_file()
-    assert (tmp_path / "custom_config_dir" / "config").is_symlink()
+    # What settuings wrote: answers, and nothing resembling a waybar config.
+    answers = json.loads(service.answers_path.read_text(encoding="utf-8"))
+    assert answers["position"] == "bottom"
+    assert answers["height"] == 44
+    assert "bluetooth" in answers["hidden"]
+    for key in ("modules-left", "modules-center", "modules-right"):
+        assert key not in answers
+
+    # It did not write the config itself.
+    assert not target.exists()
+
+    # And it asked for one, naming all three files rather than letting the
+    # generator guess from the environment.
+    argv = _generator_argv(target)
+    assert argv[0] == "generate"
+    assert str(service.base_path) in argv
+    assert str(service.answers_path) in argv
+    assert str(target) in argv
+
+    reloaded = service.get_state()
+    assert reloaded.position == "bottom"
+    assert reloaded.height == 44
+    assert reloaded.show_bluetooth is False
 
 
-def test_waybar_service_save_breaks_symlink_to_repo(tmp_path):
-    template = tmp_path / "repo_template.jsonc"
-    template.write_text('{"height": 30}', encoding="utf-8")
-    template_mtime_before = template.stat().st_mtime
+def test_an_answer_only_ever_subtracts(tmp_path):
+    """The regression this design exists to prevent, at settuings' end of it.
 
-    user_cfg = tmp_path / "user_dir" / "config.jsonc"
-    user_cfg.parent.mkdir(parents=True, exist_ok=True)
-    user_cfg.symlink_to(template)
+    The old write rebuilt the module lists from a fixed vocabulary of names, so
+    a module added to the bar later -- the apps drawer, say -- was deleted the
+    first time anyone pressed Save on an unrelated switch. The answers file has
+    no verb for adding anything, and this is what says so.
+    """
+    target = _stage(tmp_path / "waybar")
+    service = WaybarConfigService(target_config_path=target)
 
-    service = WaybarConfigService(target_config_path=user_cfg)
     state = service.get_state()
-    state.height = 42
+    state.show_tray = False
+    assert service.save_state(state)[0] is True
 
-    ok, msg = service.save_state(state)
-    assert ok is True
-    assert str(user_cfg) in msg
-    assert user_cfg.is_file()
-    assert not user_cfg.is_symlink()
-    assert template.stat().st_mtime == template_mtime_before
+    answers = json.loads(service.answers_path.read_text(encoding="utf-8"))
+    assert answers["hidden"] == ["tray"]
+    # No key here can introduce a module, under any name.
+    assert set(answers) == {"position", "height", "floating", "clock", "hidden"}
 
+
+def test_the_recorder_switch_answers_for_both_of_its_modules(tmp_path):
+    """It is a launcher in the apps drawer and a status pill in the centre."""
+    target = _stage(tmp_path / "waybar")
+    service = WaybarConfigService(target_config_path=target)
+
+    state = service.get_state()
+    assert state.show_wf_record is True
+    state.show_wf_record = False
+    assert service.save_state(state)[0] is True
+
+    hidden = json.loads(service.answers_path.read_text(encoding="utf-8"))["hidden"]
+    assert "custom/wf-record" in hidden
+    assert "custom/wf-record-launch" in hidden
+    assert service.get_state().show_wf_record is False
+
+    state.show_wf_record = True
+    assert service.save_state(state)[0] is True
+    hidden = json.loads(service.answers_path.read_text(encoding="utf-8"))["hidden"]
+    assert "custom/wf-record" not in hidden
+    assert "custom/wf-record-launch" not in hidden
+
+
+def test_defaults_come_from_the_installed_base(tmp_path):
+    """Unanswered is not the same as answered with this file's own guess."""
+    target = _stage(tmp_path / "waybar", base={"position": "bottom", "height": 52})
+    service = WaybarConfigService(target_config_path=target)
+
+    state = service.get_state()
+    assert state.height == 52
+    assert state.position == "bottom"
+    assert state.floating is True
+
+
+def test_save_reports_when_waybar_is_not_installed(tmp_path):
+    """The answers are kept, but nothing on screen moved, and it says so."""
+    target = tmp_path / "empty" / "config.jsonc"
+    service = WaybarConfigService(target_config_path=target)
+
+    with patch.object(WaybarConfigService, "generator", return_value=None):
+        ok, msg = service.save_state(service.get_state())
+
+    assert ok is False
+    assert "waybar-config was not found" in msg
+    assert service.answers_path.is_file(), "the answers must survive being unapplied"
 
 
 def test_waybar_service_reload(monkeypatch):
@@ -163,48 +206,3 @@ async def test_waybar_view_mount(tmp_path):
         assert app.query_one("#sw-mod-hardware") is not None
         assert app.query_one("#sw-mod-wf-record") is not None
         assert app.query_one("#btn-save-reload") is not None
-
-
-def test_waybar_service_wf_record_toggle(tmp_path):
-    cfg_file = tmp_path / "config.jsonc"
-    service = WaybarConfigService(target_config_path=cfg_file)
-
-    # Defaults have show_wf_record = True
-    state = service.get_state()
-    assert state.show_wf_record is True
-
-    # Save with show_wf_record = False
-    state.show_wf_record = False
-    ok, _ = service.save_state(state)
-    assert ok is True
-
-    # Re-read and ensure custom/wf-record is absent
-    reloaded = service.get_state()
-    assert reloaded.show_wf_record is False
-    raw = service.read_raw_dict()
-    assert "custom/wf-record" not in raw.get("modules-right", [])
-
-    # Save with show_wf_record = True
-    state.show_wf_record = True
-    ok, _ = service.save_state(state)
-    assert ok is True
-
-    # Re-read and ensure custom/wf-record is present
-    reloaded2 = service.get_state()
-    assert reloaded2.show_wf_record is True
-    raw2 = service.read_raw_dict()
-    assert "custom/wf-record" in raw2.get("modules-right", [])
-    assert "custom/wf-record" in raw2
-    assert raw2["custom/wf-record"]["exec"] == "wf-record-yad --waybar"
-
-
-@pytest.mark.asyncio
-async def test_settuings_app_with_waybar_view():
-    from settuings.ui.app import SettuiApp
-
-    app = SettuiApp(preferred_wm="mock", initial_category="waybar")
-    async with app.run_test():
-        view = app.query_one(WaybarView)
-        assert view is not None
-        assert view.id == "waybar"
-

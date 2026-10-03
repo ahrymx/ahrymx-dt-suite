@@ -49,6 +49,7 @@ without building anything.
 ~/.local/share/settuings/venv/                    the virtual environment it builds
 ~/.local/share/settuings/uninstall.sh             generated, for a checkout-less removal
 ~/.local/share/settuings/crash.log                written by the program, never by install
+~/.config/waybar/settuings.jsonc                  written by the program: your Waybar answers
 ```
 
 `./install.sh --payload` prints the list for the paths you are actually using. It is the same
@@ -63,9 +64,12 @@ your Sway config. Those are your settings, written when you save them, and the d
 created by the first save rather than by the installer — `settuings --list-backends` used to
 create it merely by being asked which backends exist.
 
-This package's Waybar plugin also seeds `~/.config/waybar` the first time you save bar
-settings from the TUI. That is the one deliberate overlap between two packages in this repo;
-it is documented in the root README and asserted by
+This package's Waybar plugin writes one file in another package's directory:
+`~/.config/waybar/settuings.jsonc`, the answers `waybar`'s generator merges into the config
+the bar reads. It writes nothing else there — not the config, not the stylesheet — and the
+answers only ever *subtract* a module, so a bar module this TUI has never heard of survives
+a Save. It is declared above so uninstall takes it back, it is the one deliberate overlap
+between two packages in this repo, and both sides of it are asserted by
 `lib/tests/test_waybar_asset_paths.sh`.
 
 ## Dependencies
