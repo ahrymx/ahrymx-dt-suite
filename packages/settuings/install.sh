@@ -423,8 +423,12 @@ fi
 # ------------------------------------------------------------------------------
 print_banner
 
-echo -e "Configure target installation paths. Press ${BOLD}Enter${RESET} to accept defaults."
-echo ""
+# Nothing will ask, under -y, so do not tell them to press Enter. bootstrap
+# always passes -y, which made this the line almost everyone saw.
+if [ "${NON_INTERACTIVE}" != "true" ]; then
+    echo -e "Configure target installation paths. Press ${BOLD}Enter${RESET} to accept defaults."
+    echo ""
+fi
 
 [ -z "$BIN_DIR" ] && BIN_DIR="$(prompt_value "Install executable launcher into" "$DEFAULT_BIN_DIR")"
 [ -z "$APP_DIR" ] && APP_DIR="$(prompt_value "Install virtual environment & app data into" "$DEFAULT_APP_DIR")"

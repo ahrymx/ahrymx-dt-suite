@@ -169,8 +169,13 @@ lib_block_install "$BLOCK_NAME" "$conf" \
 # What the kitten expects to find on the system
 # ==============================================================================
 say "Dependencies:"
-need_cmd python3 "required; the kitten is a Python script" || true
-need_cmd kitty   "required to run the kitten at all" || true
+missing=0
+need_cmd python3 "required; the kitten is a Python script" || missing=$((missing + 1))
+need_cmd kitty   "required to run the kitten at all" || missing=$((missing + 1))
+# As in waybar and devpods: a header with nothing under it reads as truncated.
+if [ "$missing" -eq 0 ]; then
+    say "  all required dependencies present"
+fi
 
 say
 say "Done."

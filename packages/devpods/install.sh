@@ -154,11 +154,20 @@ is_dir_in_path() {
 # those lines are usually the reason the install directory is already on $PATH,
 # so taking them out without putting the managed block in their place would
 # leave the directory off it at the next login.
+LEGACY_PATH_MARKER='# Added by devpods installer'
+
+# The question on its own, because the payload asks it too: whether we claim a
+# block row depends on whether there is an older install to convert, and that
+# has to be answerable without writing anything.
+rc_has_legacy_path_lines() {
+    local rc="$1"
+    [ -f "$rc" ] && grep -qxF -- "$LEGACY_PATH_MARKER" "$rc"
+}
+
 LEGACY_PATH_REMOVED=0
 remove_legacy_path_lines() {
     local rc="$1"
-    [ -f "$rc" ] || return 0
-    grep -qxF '# Added by devpods installer' "$rc" || return 0
+    rc_has_legacy_path_lines "$rc" || return 0
 
     LEGACY_PATH_REMOVED=1
     if [ "$LIB_DRY" -eq 1 ]; then
@@ -168,10 +177,10 @@ remove_legacy_path_lines() {
     lib_backup_copy "$rc"
     local tmp="$rc.devpods-tmp.$$"
     awk '
-        $0 == "# Added by devpods installer" { skip = 1; next }
+        $0 == marker { skip = 1; next }
         skip && $0 ~ /^export PATH=/ { skip = 0; next }
         { skip = 0; print }
-    ' "$rc" > "$tmp"
+    ' marker="$LEGACY_PATH_MARKER" "$rc" > "$tmp"
     mv -- "$tmp" "$rc"
     say "  removed the pre-managed-block PATH lines from $rc"
 }
@@ -196,7 +205,22 @@ RC_FILE=""
 PAYLOAD=("file|$SOURCE_BIN|$TARGET_BIN")
 if [ "$manage_path" -eq 1 ]; then
     RC_FILE="$(detect_shell_rc)"
-    PAYLOAD+=("block|$BLOCK_NAME|$RC_FILE")
+    # Claimed only when there is a block to own. Debian's own ~/.profile puts
+    # ~/.local/bin on $PATH when it exists, so on a stock machine the install
+    # below correctly writes nothing -- and a row declared anyway made
+    # --status report devpods "partially installed" for a block that was never
+    # meant to exist, forever, with nothing a re-run could do about it.
+    #
+    # The three reasons to claim it: we already wrote one (so --uninstall can
+    # take it back out), an older version's unnamed lines are there to convert,
+    # or the directory is genuinely off $PATH and the install is about to put
+    # it on. Every case the install writes in is one of these, so the payload
+    # never understates what we own either.
+    if lib_block_present "$BLOCK_NAME" "$RC_FILE" \
+        || rc_has_legacy_path_lines "$RC_FILE" \
+        || ! is_dir_in_path "$NORM_INSTALL_DIR"; then
+        PAYLOAD+=("block|$BLOCK_NAME|$RC_FILE")
+    fi
 fi
 
 lib_payload_modes devpods
@@ -264,8 +288,14 @@ fi
 # Dependency Health Check
 # -----------------------------------------------------------------------------
 say "Dependencies:"
-need_cmd podman "required; see https://podman.io/docs/installation" || true
-need_cmd fzf    "required for the interactive menus; see https://github.com/junegunn/fzf#installation" || true
+missing=0
+need_cmd podman "required; see https://podman.io/docs/installation" || missing=$((missing + 1))
+need_cmd fzf    "required for the interactive menus; see https://github.com/junegunn/fzf#installation" || missing=$((missing + 1))
+# A bare "Dependencies:" with nothing under it reads as a section that got cut
+# off, not as good news. Say the good news.
+if [ "$missing" -eq 0 ]; then
+    say "  all required dependencies present"
+fi
 
 say "devpods installation complete!"
 say "Try running: devpods --help"

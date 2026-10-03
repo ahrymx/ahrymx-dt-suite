@@ -15,6 +15,15 @@ TESTS_RUN=0
 TESTS_PASSED=0
 TESTS_FAILED=0
 
+# Bash suppresses errexit throughout a function used as an `if` condition, and
+# run_test calls every test that way. So an assertion in the middle of a test
+# could fail, print its message, and be ignored: the function's exit status was
+# whatever happened to run last, usually a `case` that matched nothing. Two
+# mutants of the devpods payload predicate were measured biting NOTHING for
+# exactly this reason, with the failure text on screen. Each assertion records
+# the failure here and run_test reads it, so position stops mattering.
+TEST_FAILED=0
+
 # Formatting
 CLR_RESET="\033[0m"
 CLR_GREEN="\033[1;32m"
@@ -33,6 +42,7 @@ assert_equal() {
         echo -e "${CLR_RED}FAIL:${CLR_RESET} $message" >&2
         echo "  Expected: '$expected'" >&2
         echo "  Actual:   '$actual'" >&2
+        TEST_FAILED=1
         return 1
     fi
 }
@@ -51,6 +61,7 @@ assert_contains() {
         echo -e "${CLR_RED}FAIL:${CLR_RESET} $message" >&2
         echo "  Expected to contain: '$needle'" >&2
         echo "  Actual content:      '$clean_haystack'" >&2
+        TEST_FAILED=1
         return 1
     fi
 }
@@ -59,8 +70,9 @@ run_test() {
     local test_name="$1"
     shift
     TESTS_RUN=$((TESTS_RUN + 1))
+    TEST_FAILED=0
     echo -ne "Running ${CLR_CYAN}${test_name}${CLR_RESET}... "
-    if "$@"; then
+    if "$@" && [ "$TEST_FAILED" -eq 0 ]; then
         echo -e "${CLR_GREEN}PASS${CLR_RESET}"
         TESTS_PASSED=$((TESTS_PASSED + 1))
     else
@@ -297,6 +309,129 @@ test_installer_leaves_an_existing_path_alone() {
         ".bashrc was edited although the directory was already on \$PATH"
 }
 
+# -----------------------------------------------------------------------------
+# The three tests below cover devpods' one conditional payload row: the managed
+# $PATH block, which exists only when there is a block to own. Seven mutants
+# were applied to packages/devpods/install.sh, the suite run, and the file
+# restored -- the counts are measured, not guessed:
+#
+#   always claim the row (the shipped defect)        2 failures
+#   never claim the row                              2
+#   forget a block we already wrote                  1
+#   forget the legacy lines                          1
+#   forget that the directory is off $PATH           1
+#   legacy predicate always false                    2
+#   claim the row but never write the block          3
+#
+# The third and fourth of those bit NOTHING before
+# test_payload_claims_the_block_before_writing_it existed, and nothing again
+# until run_test stopped ignoring assertions that are not a test's last
+# command -- see TEST_FAILED at the top of this file.
+# -----------------------------------------------------------------------------
+# The install side of the case above was right all along; the payload was not.
+# A `block` row declared whether or not a block was wanted made --status report
+# "partially installed" for a file the installer had correctly decided not to
+# write -- permanently, since re-running reaches the same correct decision.
+test_status_is_installed_when_path_needs_no_block() {
+    local install_script="$SCRIPT_DIR/../install.sh"
+    local mock_home="$TEST_TEMP_DIR/mock_home_status_onpath"
+    local mock_bin="$mock_home/bin"
+    mkdir -p "$mock_home"
+    printf '# my bashrc\n' > "$mock_home/.bashrc"
+
+    PATH="$mock_bin:$PATH" HOME="$mock_home" SHELL="/bin/bash" \
+        "$install_script" -b "$mock_bin" >/dev/null
+
+    local status
+    status="$(PATH="$mock_bin:$PATH" HOME="$mock_home" SHELL="/bin/bash" \
+        "$install_script" -b "$mock_bin" --status)"
+
+    assert_contains "$status" "status: installed" \
+        "devpods reported itself short of installed with nothing left to install"
+    case "$status" in
+        *"block"*) echo "a block row was claimed although no block was wanted" >&2; return 1 ;;
+    esac
+}
+
+# The converse, and the reason the test above cannot simply drop the row: once
+# a block exists it must stay claimed, or --uninstall has nothing to remove and
+# the export outlives the package.
+test_status_claims_the_block_it_wrote() {
+    local install_script="$SCRIPT_DIR/../install.sh"
+    local mock_home="$TEST_TEMP_DIR/mock_home_status_block"
+    local mock_bin="$mock_home/bin"
+    mkdir -p "$mock_home"
+    printf '# my bashrc\n' > "$mock_home/.bashrc"
+
+    # Off $PATH, so the install writes the block.
+    PATH="/usr/bin:/bin" HOME="$mock_home" SHELL="/bin/bash" \
+        "$install_script" -b "$mock_bin" >/dev/null
+    assert_contains "$(cat "$mock_home/.bashrc")" "devpods" "no block was written"
+
+    # Now ask with the directory on $PATH -- which is what a login shell that
+    # sourced that very block looks like. The row has to survive the question.
+    local status
+    status="$(PATH="$mock_bin:$PATH" HOME="$mock_home" SHELL="/bin/bash" \
+        "$install_script" -b "$mock_bin" --status)"
+    assert_contains "$status" "block" "the block we wrote stopped being claimed"
+    assert_contains "$status" "status: installed" "devpods did not report the block as installed"
+
+    PATH="$mock_bin:$PATH" HOME="$mock_home" SHELL="/bin/bash" \
+        "$install_script" -b "$mock_bin" -u >/dev/null
+    case "$(cat "$mock_home/.bashrc")" in
+        *devpods*) echo "the block survived an uninstall" >&2; return 1 ;;
+    esac
+}
+
+# --payload is asked before anything is written, so the row has to be claimed
+# on the strength of what the install is *about* to do. Two mutants bit nothing
+# until this test existed: dropping the legacy-lines term and dropping the
+# off-$PATH term both stayed invisible, because by the time --status asks, the
+# block the install wrote is there to be found either way.
+test_payload_claims_the_block_before_writing_it() {
+    local install_script="$SCRIPT_DIR/../install.sh"
+
+    # Off $PATH: the install will write a block, so --payload must say so.
+    local off_home="$TEST_TEMP_DIR/mock_home_payload_off"
+    local off_bin="$off_home/bin"
+    mkdir -p "$off_home"
+    printf '# my bashrc\n' > "$off_home/.bashrc"
+    local payload
+    payload="$(PATH="/usr/bin:/bin" HOME="$off_home" SHELL="/bin/bash" \
+        "$install_script" -b "$off_bin" --payload)"
+    assert_contains "$payload" "block" \
+        "--payload did not name the block the install was about to write"
+
+    # On $PATH but carrying an older version's unnamed lines: the install
+    # replaces them with a block, so that too has to be in the payload.
+    local leg_home="$TEST_TEMP_DIR/mock_home_payload_legacy"
+    local leg_bin="$leg_home/bin"
+    mkdir -p "$leg_home"
+    {
+        printf '# my bashrc\n'
+        printf '\n# Added by devpods installer\n'
+        # Literal on purpose, as in the migration test above.
+        # shellcheck disable=SC2016
+        printf 'export PATH="%s:$PATH"\n' "$leg_bin"
+    } > "$leg_home/.bashrc"
+    payload="$(PATH="$leg_bin:$PATH" HOME="$leg_home" SHELL="/bin/bash" \
+        "$install_script" -b "$leg_bin" --payload)"
+    assert_contains "$payload" "block" \
+        "--payload did not name the block that replaces the legacy lines"
+
+    # And it stays quiet when there is genuinely nothing to write, which is
+    # what the whole distinction is for.
+    local ok_home="$TEST_TEMP_DIR/mock_home_payload_onpath"
+    local ok_bin="$ok_home/bin"
+    mkdir -p "$ok_home"
+    printf '# my bashrc\n' > "$ok_home/.bashrc"
+    payload="$(PATH="$ok_bin:$PATH" HOME="$ok_home" SHELL="/bin/bash" \
+        "$install_script" -b "$ok_bin" --payload)"
+    case "$payload" in
+        *block*) echo "--payload claimed a block with nothing to write" >&2; return 1 ;;
+    esac
+}
+
 test_installer_symlink() {
     local install_script="$SCRIPT_DIR/../install.sh"
     local mock_home="$TEST_TEMP_DIR/mock_home_symlink"
@@ -341,6 +476,9 @@ run_test "Workspace Directory Auto-creation" test_workspace_directory_auto_creat
 run_test "Installer Copy & PATH Configuration" test_installer_copy_and_path
 run_test "Installer Migrates Legacy PATH Lines" test_installer_migrates_legacy_path_lines
 run_test "Installer Leaves An Existing PATH Alone" test_installer_leaves_an_existing_path_alone
+run_test "Status Is Installed When PATH Needs No Block" test_status_is_installed_when_path_needs_no_block
+run_test "Status Claims The Block It Wrote" test_status_claims_the_block_it_wrote
+run_test "Payload Claims The Block Before Writing It" test_payload_claims_the_block_before_writing_it
 run_test "Installer Symlink Mode" test_installer_symlink
 run_test "Installer Uninstall Mode" test_installer_uninstall
 

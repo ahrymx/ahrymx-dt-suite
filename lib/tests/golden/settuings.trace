@@ -5,8 +5,6 @@ PACKAGE settuings
       ⚡ SettUings Installer
       Modular System Settings Control Center
     
-    Configure target installation paths. Press Enter to accept defaults.
-    
     
     Installation Summary:
       • Executable Launcher:   @SCRATCH@/clean/bin/settuings
