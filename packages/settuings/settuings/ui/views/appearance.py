@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Label, Select, Switch
 
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 from settuings.ui.widgets.value_stepper import ValueStepper
 
@@ -15,44 +16,19 @@ if TYPE_CHECKING:
     from settuings.services.appearance import AppearanceService
 
 
-class AppearanceView(VerticalScroll):
+class AppearanceView(SettuingsView):
     """Appearance and desktop themes view."""
 
-    DEFAULT_CSS = """
-    AppearanceView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    AppearanceView .field-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    AppearanceView .field-label {
-        width: 24;
-        height: 3;
-        content-align: left middle;
-        color: $text-muted;
-    }
-    AppearanceView .field-control {
-        width: 38;
-    }
-    """
+    view_title = "Appearance & Themes"
+    view_subtitle = "TUI colour theme, GTK application styles, icon packs, cursors, and fonts"
 
     def __init__(self, appearance_service: AppearanceService, id: str | None = None) -> None:
         super().__init__(id=id)
         self.service = appearance_service
         self._loaded_select_values: dict[str, Any] = {}
 
-    def compose(self) -> ComposeResult:
+    def build(self) -> ComposeResult:
         state = self.service.get_state()
-
-        with Vertical(classes="view-header"):
-            yield Label("🎨  Appearance & Desktop Themes", classes="view-heading")
-            yield Label(
-                "Customize TUI color theme, GTK application styles, icon packs, cursors, and fonts",
-                classes="view-subheading",
-            )
 
         with StatusCard("Theme & Color Scheme"):
             with Horizontal(classes="field-row"):

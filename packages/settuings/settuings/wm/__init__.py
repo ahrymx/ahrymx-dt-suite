@@ -1,25 +1,8 @@
-"""Window Manager Backends and Interfaces."""
+"""Window manager backends, and the registry that finds them.
 
-from settuings.wm.base import (
-    WMBackend,
-    WMInputsManager,
-    WMOutputsManager,
-    WMWorkspaceManager,
-)
-from settuings.wm.registry import (
-    detect_backend,
-    get_backend,
-    list_registered_backends,
-    register_backend,
-)
+Deliberately empty of imports, for the reason given in
+`settuings/services/__init__.py`. A backend is imported when it is asked for
+by name, not on the way past.
 
-__all__ = [
-    "WMBackend",
-    "WMInputsManager",
-    "WMOutputsManager",
-    "WMWorkspaceManager",
-    "detect_backend",
-    "get_backend",
-    "list_registered_backends",
-    "register_backend",
-]
+Import from `settuings.wm.base` or `settuings.wm.registry`.
+"""

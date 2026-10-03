@@ -3,55 +3,20 @@
 from __future__ import annotations
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Input, Label, Static
 
 from settuings.services.shortcuts import DesktopEntry, ShortcutManager
 from settuings.ui.dialogs.shortcut_dialog import ShortcutDialog
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 
 
-class ShortcutsView(VerticalScroll):
+class ShortcutsView(SettuingsView):
     """View for managing .desktop application launchers and user overrides."""
 
-    DEFAULT_CSS = """
-    ShortcutsView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    ShortcutsView .field-hint {
-        color: $text-muted;
-        margin-bottom: 1;
-    }
-    ShortcutsView #search-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    ShortcutsView #input-search-shortcuts {
-        width: 1fr;
-        height: 3;
-    }
-    ShortcutsView #table-shortcuts {
-        height: 12;
-        min-height: 8;
-        margin-bottom: 1;
-    }
-    ShortcutsView #actions-row-shortcuts {
-        height: 3;
-        margin-top: 1;
-        align: left middle;
-    }
-    ShortcutsView #actions-row-shortcuts Button {
-        margin-right: 2;
-    }
-    ShortcutsView #detail-box {
-        padding: 1;
-        background: $surface;
-        border: round $surface-lighten-1;
-        margin-bottom: 1;
-    }
-    """
+    view_title = "Application Shortcuts"
+    view_subtitle = "Desktop launchers and the user overrides on top of them"
 
     def __init__(
         self,
@@ -64,38 +29,36 @@ class ShortcutsView(VerticalScroll):
         self._filtered_entries: list[DesktopEntry] = []
         self._search_term = ""
 
-    def compose(self) -> ComposeResult:
-        with Vertical(classes="view-header"):
-            yield Label("📱  Application Shortcuts", classes="view-heading")
-            yield Label(
-                "Create, edit, and manage .desktop application launchers and user overrides",
-                classes="view-subheading",
-            )
-
+    def build(self) -> ComposeResult:
         with StatusCard("Installed Application Launchers"):
             yield Label(
                 "User launchers are located in ~/.local/share/applications. "
                 "System launchers can be customized by saving a user-local override.",
                 classes="field-hint",
             )
-            with Horizontal(id="search-row"):
+            with Horizontal(classes="filter-row"):
                 yield Input(
                     placeholder="Search applications by name, executable, or category...",
+                    value=self._search_term,
                     id="input-search-shortcuts",
                 )
 
             yield DataTable(id="table-shortcuts", cursor_type="row")
 
-            with Horizontal(id="actions-row-shortcuts"):
+            with Horizontal(classes="actions-row"):
                 yield Button("+ New Launcher", variant="success", id="btn-sc-add")
                 yield Button("Edit / Override", variant="primary", id="btn-sc-edit")
                 yield Button("Delete Launcher", variant="error", id="btn-sc-delete")
                 yield Button("Refresh", id="btn-sc-refresh")
 
         with StatusCard("Selected Launcher Details"):
-            yield Static("Select an application from the table above to view details.", id="detail-box")
+            yield Static(
+                "Select an application from the table above to view details.",
+                id="detail-box",
+                classes="info-panel",
+            )
 
-    def on_mount(self) -> None:
+    def after_build(self) -> None:
         table = self.query_one("#table-shortcuts", DataTable)
         table.add_columns("Application", "Exec Command", "Categories", "Source")
         self._refresh_list()

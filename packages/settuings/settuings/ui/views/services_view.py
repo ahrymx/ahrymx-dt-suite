@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Input, Label, Select
 
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 
 if TYPE_CHECKING:
@@ -36,56 +37,11 @@ STARTUP_OPTIONS = [
 ]
 
 
-class ServicesView(VerticalScroll):
+class ServicesView(SettuingsView):
     """User services, timers, sockets, and background daemons view with advanced filtering."""
 
-    DEFAULT_CSS = """
-    ServicesView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    ServicesView #services-filter-row {
-        height: 3;
-        margin-bottom: 1;
-        align: left middle;
-    }
-    ServicesView #input-services-search {
-        width: 1fr;
-        min-width: 18;
-        height: 3;
-        margin-right: 1;
-    }
-    ServicesView #select-services-type,
-    ServicesView #select-services-state,
-    ServicesView #select-services-startup {
-        width: 18;
-        height: 3;
-        margin-right: 1;
-    }
-    ServicesView #btn-services-reset-filters {
-        min-width: 8;
-        height: 3;
-    }
-    ServicesView #services-actions-row {
-        height: 3;
-        margin-bottom: 1;
-        align: left middle;
-    }
-    ServicesView #services-actions-row Button {
-        margin-right: 1;
-    }
-    ServicesView #services-count-label {
-        height: 1;
-        margin-bottom: 1;
-        color: $text-muted;
-        text-style: italic;
-    }
-    ServicesView #table-services {
-        height: auto;
-        min-height: 14;
-        margin-bottom: 1;
-    }
-    """
+    view_title = "Services & Daemons"
+    view_subtitle = "Systemd user units: inspect, filter, and control"
 
     def __init__(self, services_manager: UserServicesManager, id: str | None = None) -> None:
         super().__init__(id=id)
@@ -95,23 +51,31 @@ class ServicesView(VerticalScroll):
         self._state_filter: str = ""
         self._startup_filter: str = ""
 
-    def compose(self) -> ComposeResult:
-        with Vertical(classes="view-header"):
-            yield Label("⚙   Session Services & Daemons", classes="view-heading")
-            yield Label(
-                "Inspect, filter, and control systemd user units, background daemons, timers, and sockets",
-                classes="view-subheading",
-            )
-
+    def build(self) -> ComposeResult:
         with StatusCard("Systemd User Units", id="card-services"):
-            with Horizontal(id="services-filter-row"):
-                yield Input(placeholder="🔍 Search unit or description…", id="input-services-search")
-                yield Select(TYPE_OPTIONS, value="", id="select-services-type", allow_blank=False)
-                yield Select(STATE_OPTIONS, value="", id="select-services-state", allow_blank=False)
-                yield Select(STARTUP_OPTIONS, value="", id="select-services-startup", allow_blank=False)
+            with Horizontal(classes="filter-row"):
+                # Drawn from the view's own filter state, not from blank: a
+                # rebuild re-reads the units, not the person's filters.
+                yield Input(
+                    placeholder="Search unit or description…",
+                    value=self._search_text,
+                    id="input-services-search",
+                )
+                yield Select(
+                    TYPE_OPTIONS, value=self._type_filter, id="select-services-type", allow_blank=False
+                )
+                yield Select(
+                    STATE_OPTIONS, value=self._state_filter, id="select-services-state", allow_blank=False
+                )
+                yield Select(
+                    STARTUP_OPTIONS,
+                    value=self._startup_filter,
+                    id="select-services-startup",
+                    allow_blank=False,
+                )
                 yield Button("Reset", id="btn-services-reset-filters")
 
-            with Horizontal(id="services-actions-row", classes="action-row"):
+            with Horizontal(classes="actions-row"):
                 yield Button("Start", variant="success", id="btn-srv-start")
                 yield Button("Stop", variant="error", id="btn-srv-stop")
                 yield Button("Restart", variant="warning", id="btn-srv-restart")
@@ -127,7 +91,7 @@ class ServicesView(VerticalScroll):
             table.zebra_stripes = True
             yield table
 
-    def on_mount(self) -> None:
+    def after_build(self) -> None:
         self._refresh_table()
 
     def _refresh_table(self) -> None:

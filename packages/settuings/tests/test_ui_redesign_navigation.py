@@ -2,6 +2,7 @@
 
 import pytest
 from textual.widgets import Button, ContentSwitcher
+from ui_helpers import enter_view, wait_built
 
 from settuings.ui.app import SettuiApp
 from settuings.ui.widgets.status_card import StatusCard
@@ -16,7 +17,7 @@ async def test_merged_domain_navigation():
     app = SettuiApp(wm_backend=backend, initial_category="displays")
 
     async with app.run_test(size=(120, 40)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
 
         # Check initial domain is hardware and subcategory is displays
         switcher = app.query_one("#main-content", ContentSwitcher)
@@ -35,8 +36,7 @@ async def test_merged_domain_navigation():
         assert ribbon._current_subcat == "inputs"
 
         # Navigate to Desktop domain
-        app.action_nav("desktop")
-        await pilot.pause()
+        await enter_view(app, pilot, "desktop")
         assert switcher.current == "appearance"
         assert ribbon._current_domain == "desktop"
 
@@ -47,14 +47,12 @@ async def test_merged_domain_navigation():
         assert switcher.current == "wm"
 
         # Navigate to Power/Network domain
-        app.action_nav("power_net")
-        await pilot.pause()
+        await enter_view(app, pilot, "power_net")
         assert switcher.current == "network"
         assert ribbon._current_domain == "power_net"
 
         # Navigate to Workflows domain
-        app.action_nav("workflows")
-        await pilot.pause()
+        await enter_view(app, pilot, "workflows")
         assert switcher.current == "startup"
         assert ribbon._current_domain == "workflows"
 
@@ -67,8 +65,7 @@ async def test_merged_domain_navigation():
         assert ribbon._current_subcat == "default_apps"
 
         # Navigate to System domain
-        app.action_nav("system_ops")
-        await pilot.pause()
+        await enter_view(app, pilot, "system_ops")
         assert switcher.current == "services"
         assert ribbon._current_domain == "system_ops"
 
@@ -80,7 +77,7 @@ async def test_subcat_bracket_keybindings():
     app = SettuiApp(wm_backend=backend, initial_category="displays")
 
     async with app.run_test(size=(120, 40)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         switcher = app.query_one("#main-content", ContentSwitcher)
         assert switcher.current == "displays"
 
@@ -107,7 +104,7 @@ async def test_collapsible_cards_and_toggle_all():
     app = SettuiApp(wm_backend=backend, initial_category="wm")
 
     async with app.run_test(size=(120, 40)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         wm_view = app.query_one("#wm")
         cards = list(wm_view.query(StatusCard))
         assert len(cards) >= 3
@@ -139,7 +136,7 @@ async def test_ribbon_buttons_not_cropped_and_cards_not_duplicated():
     app = SettuiApp(wm_backend=backend, initial_category="displays")
 
     async with app.run_test(size=(140, 40)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
 
         ribbon = app.query_one("#subcat-ribbon", SubCategoryRibbon)
         assert ribbon.region.height >= 4

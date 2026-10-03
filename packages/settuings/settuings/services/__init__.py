@@ -1,21 +1,11 @@
-"""System services for audio, network, power, appearance, and system diagnostics."""
+"""System services: audio, network, power, appearance, system diagnostics.
 
-from settuings.services.appearance import AppearanceService
-from settuings.services.audio import AudioService
-from settuings.services.bluetooth import BluetoothService
-from settuings.services.network import NetworkService
-from settuings.services.power import PowerService
-from settuings.services.services import UserService, UserServicesManager
-from settuings.services.system import SystemService
+Deliberately empty of imports. Re-exporting the services here made
+`import settuings.services.audio` import all seven of them, and with them the
+pydantic models behind them -- about 120ms, before the app had drawn anything,
+on the way to one service. That is the opposite of what the app wants: a
+service is built the first time a view asks for it, so opening Displays should
+cost nothing for Bluetooth.
 
-__all__ = [
-    "AppearanceService",
-    "AudioService",
-    "BluetoothService",
-    "NetworkService",
-    "PowerService",
-    "SystemService",
-    "UserService",
-    "UserServicesManager",
-]
-
+Import a service from its own module.
+"""

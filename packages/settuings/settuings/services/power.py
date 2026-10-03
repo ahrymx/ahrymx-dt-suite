@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import os
 import shutil
@@ -10,14 +9,18 @@ import subprocess
 from pathlib import Path
 
 from settuings.core.models import PowerProfile, PowerState
+from settuings.core.settings_file import read_setting, update_settings
+from settuings.services.lazy import LazyState
 
 logger = logging.getLogger(__name__)
-
-_APP_SETTINGS_JSON = Path("~/.config/settuings/settings.json").expanduser()
 
 
 class PowerService:
     """Manages power profiles and battery state."""
+
+    # Reading the state walks /sys/class/power_supply, reads the saved timeouts
+    # and probes for an idle daemon; deferred to the first read (services/lazy.py).
+    _state = LazyState()
 
     def __init__(
         self,
@@ -38,15 +41,14 @@ class PowerService:
             screen_off_timeout_min=10,
             suspend_timeout_min=30,
         )
-        if _APP_SETTINGS_JSON.exists():
-            try:
-                data = json.loads(_APP_SETTINGS_JSON.read_text(encoding="utf-8"))
-                if "screen_off_timeout_min" in data:
-                    self._state.screen_off_timeout_min = int(data["screen_off_timeout_min"])
-                if "suspend_timeout_min" in data:
-                    self._state.suspend_timeout_min = int(data["suspend_timeout_min"])
-            except Exception as e:
-                logger.debug("Failed reading power settings from settings.json: %s", e)
+
+    def _load_state(self) -> None:
+        # The timeouts are a preference of ours; the battery and the idle
+        # daemon are facts about the machine. Both are read here, once.
+        for field in ("screen_off_timeout_min", "suspend_timeout_min"):
+            saved = read_setting(field, expect=int)
+            if saved is not None:
+                setattr(self._state, field, saved)
         self._check_hardware()
         self._check_idle_backend()
 
@@ -200,19 +202,12 @@ class PowerService:
         return True
 
     def _save_timeouts(self) -> None:
-        try:
-            _APP_SETTINGS_JSON.parent.mkdir(parents=True, exist_ok=True)
-            existing: dict[str, object] = {}
-            if _APP_SETTINGS_JSON.exists():
-                try:
-                    existing = json.loads(_APP_SETTINGS_JSON.read_text(encoding="utf-8"))
-                except Exception:
-                    existing = {}
-            existing["screen_off_timeout_min"] = self._state.screen_off_timeout_min
-            existing["suspend_timeout_min"] = self._state.suspend_timeout_min
-            _APP_SETTINGS_JSON.write_text(json.dumps(existing, indent=2), encoding="utf-8")
-        except Exception as e:
-            logger.debug("Failed saving power timeouts to settings.json: %s", e)
+        update_settings(
+            {
+                "screen_off_timeout_min": self._state.screen_off_timeout_min,
+                "suspend_timeout_min": self._state.suspend_timeout_min,
+            }
+        )
 
     def _apply_idle_config(self) -> None:
         """Update idle configuration script/file if an idle management backend is installed."""

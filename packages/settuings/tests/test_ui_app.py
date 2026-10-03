@@ -2,6 +2,7 @@
 
 import pytest
 from textual.widgets import ContentSwitcher, Switch
+from ui_helpers import enter_view, wait_built
 
 from settuings.ui.app import SettuiApp
 from settuings.ui.widgets.display_canvas import DisplayLayoutCanvas
@@ -15,6 +16,10 @@ async def test_app_lifecycle_and_switching():
     app = SettuiApp(wm_backend=backend, initial_category="displays")
 
     async with app.run_test() as pilot:
+        await wait_built(app, pilot)
+        # A view paints its header, then reads the system on the next refresh,
+        # so its contents are one pause away rather than there on arrival.
+        await pilot.pause()
         assert app.title == "settuings"
         switcher = app.query_one("#main-content", ContentSwitcher)
         assert switcher.current == "displays"
@@ -29,8 +34,7 @@ async def test_app_lifecycle_and_switching():
         assert canvas.selected_name == "DP-1"
 
         # Navigate to Window Manager view
-        app.action_nav("wm")
-        await pilot.pause()
+        await enter_view(app, pilot, "wm")
         assert switcher.current == "wm"
 
         # Test stepper interaction in WM view
@@ -41,13 +45,11 @@ async def test_app_lifecycle_and_switching():
         assert backend.workspaces.get_gaps().inner == int(old_val + 2)
 
         # Navigate to Inputs view
-        app.action_nav("inputs")
-        await pilot.pause()
+        await enter_view(app, pilot, "inputs")
         assert switcher.current == "inputs"
 
         # Navigate to Audio view
-        app.action_nav("audio")
-        await pilot.pause()
+        await enter_view(app, pilot, "audio")
         assert switcher.current == "audio"
 
         # Toggle mute
@@ -57,28 +59,23 @@ async def test_app_lifecycle_and_switching():
         assert app.audio_service.get_state().is_muted == sw_mute.value
 
         # Navigate to Network view
-        app.action_nav("network")
-        await pilot.pause()
+        await enter_view(app, pilot, "network")
         assert switcher.current == "network"
 
         # Navigate to Bluetooth view
-        app.action_nav("bluetooth")
-        await pilot.pause()
+        await enter_view(app, pilot, "bluetooth")
         assert switcher.current == "bluetooth"
 
         # Navigate to Power view
-        app.action_nav("power")
-        await pilot.pause()
+        await enter_view(app, pilot, "power")
         assert switcher.current == "power"
 
         # Navigate to Appearance view
-        app.action_nav("appearance")
-        await pilot.pause()
+        await enter_view(app, pilot, "appearance")
         assert switcher.current == "appearance"
 
         # Navigate to System view
-        app.action_nav("system")
-        await pilot.pause()
+        await enter_view(app, pilot, "system")
         assert switcher.current == "system"
 
         # Test reload action
@@ -92,26 +89,22 @@ async def test_app_lifecycle_and_switching():
         await pilot.pause()
 
         # Test navigate back to displays and apply changes
-        app.action_nav("displays")
-        await pilot.pause()
+        await enter_view(app, pilot, "displays")
         app.query_one("#btn-apply-display", Button).press()
         await pilot.pause()
 
         # Test navigate to wm view and apply changes
-        app.action_nav("wm")
-        await pilot.pause()
+        await enter_view(app, pilot, "wm")
         app.query_one("#btn-wm-apply", Button).press()
         await pilot.pause()
 
         # Test navigate to audio and click test sound
-        app.action_nav("audio")
-        await pilot.pause()
+        await enter_view(app, pilot, "audio")
         app.query_one("#btn-test-sound", Button).press()
         await pilot.pause()
 
         # Test navigate to network and scan
-        app.action_nav("network")
-        await pilot.pause()
+        await enter_view(app, pilot, "network")
         app.query_one("#btn-scan-wifi", Button).press()
         await pilot.pause()
 
@@ -122,15 +115,13 @@ async def test_app_lifecycle_and_switching():
         assert switcher.current == "network"
 
         # Test navigate to services view and refresh
-        app.action_nav("services")
-        await pilot.pause()
+        await enter_view(app, pilot, "services")
         assert switcher.current == "services"
         app.query_one("#btn-srv-refresh", Button).press()
         await pilot.pause()
 
         # Test navigate to wm view and refresh keybindings
-        app.action_nav("wm")
-        await pilot.pause()
+        await enter_view(app, pilot, "wm")
         app.query_one("#btn-kb-refresh", Button).press()
         await pilot.pause()
 
@@ -142,9 +133,12 @@ async def test_keybindings_view_layout():
     app = SettuiApp(wm_backend=backend, initial_category="wm")
 
     async with app.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
-        kb_row = app.query_one("#kb-actions-row")
+        await wait_built(app, pilot)
         btn_toggle = app.query_one("#btn-kb-toggle")
+        # The row is whatever holds the buttons. It used to be found by an id
+        # that existed only so the stylesheet could name it; the stylesheet
+        # names a class now, and a test should not be the reason an id stays.
+        kb_row = btn_toggle.parent
         btn_refresh = app.query_one("#btn-kb-refresh")
         table = app.query_one("#table-keybindings")
 
@@ -161,7 +155,7 @@ async def test_appearance_theme_switching():
     app = SettuiApp(wm_backend=backend, initial_category="appearance", theme="tokyo-night")
 
     async with app.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         assert app.theme == "tokyo-night"
 
         from textual.widgets import Select
@@ -183,7 +177,7 @@ async def test_button_and_preset_borders():
     app = SettuiApp(wm_backend=backend, initial_category="displays")
 
     async with app.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
 
         # 1. Selected monitor button on display canvas (primary)
         btn_mon = app.query_one("#mon-btn-eDP-1", Button)
@@ -217,8 +211,7 @@ async def test_button_and_preset_borders():
         assert preset_seg.style.color != preset_seg.style.bgcolor
 
         # 5. Navigate to WM view: Primary toggle and Warning reload
-        app.action_nav("wm")
-        await pilot.pause()
+        await enter_view(app, pilot, "wm")
         btn_toggle = app.query_one("#btn-kb-toggle", Button)
         lines_toggle = btn_toggle.render_lines(btn_toggle.region.at_offset((0, 0)))
         assert len(lines_toggle) == 3
@@ -230,8 +223,7 @@ async def test_button_and_preset_borders():
         assert "╰" in lines_reload[2].text and "╯" in lines_reload[2].text
 
         # 6. Navigate to Services view: Error stop button
-        app.action_nav("services")
-        await pilot.pause()
+        await enter_view(app, pilot, "services")
         btn_stop = app.query_one("#btn-srv-stop", Button)
         lines_stop = btn_stop.render_lines(btn_stop.region.at_offset((0, 0)))
         assert len(lines_stop) == 3
@@ -284,7 +276,7 @@ async def test_inputs_view_repeat_persistence_across_app_launches(tmp_path):
 
     app1 = SettuiApp(wm_backend=backend, initial_category="inputs")
     async with app1.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
+        await wait_built(app1, pilot)
         delay_stepper = app1.query_one("#stepper-kbd-delay", ValueStepper)
         rate_stepper = app1.query_one("#stepper-kbd-rate", ValueStepper)
         assert delay_stepper.value == 400.0
@@ -317,7 +309,7 @@ async def test_inputs_view_repeat_persistence_across_app_launches(tmp_path):
 
     app2 = SettuiApp(wm_backend=backend2, initial_category="inputs")
     async with app2.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
+        await wait_built(app2, pilot)
         delay_stepper2 = app2.query_one("#stepper-kbd-delay", ValueStepper)
         rate_stepper2 = app2.query_one("#stepper-kbd-rate", ValueStepper)
         assert delay_stepper2.value == 250.0
@@ -333,7 +325,7 @@ async def test_inputs_view_keyboard_layout_selection():
     app = SettuiApp(wm_backend=backend, initial_category="inputs")
 
     async with app.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         sel_layout = app.query_one("#sel-kbd-layout", Select)
         assert sel_layout.value == "us"
 
@@ -350,7 +342,7 @@ async def test_keybindings_hide_defaults_toggle():
     app = SettuiApp(wm_backend=backend, initial_category="wm")
 
     async with app.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         from textual.widgets import DataTable, Label, Switch
 
         table = app.query_one("#table-keybindings", DataTable)
@@ -381,7 +373,7 @@ async def test_keybindings_add_dialog():
     app = SettuiApp(wm_backend=backend, initial_category="wm")
 
     async with app.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         from textual.widgets import Button, DataTable, Input
 
         from settuings.ui.dialogs.keybinding_dialog import KeybindingDialog
@@ -419,7 +411,7 @@ async def test_keybindings_edit_and_delete_dialog():
     app = SettuiApp(wm_backend=backend, initial_category="wm")
 
     async with app.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         from textual.widgets import Button, DataTable, Input
 
         from settuings.ui.dialogs.keybinding_dialog import KeybindingDialog
@@ -463,7 +455,7 @@ async def test_keybindings_system_default_restrictions():
     app = SettuiApp(wm_backend=backend, initial_category="wm")
 
     async with app.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         from textual.widgets import Button, DataTable, Input, Switch
 
         from settuings.ui.dialogs.keybinding_dialog import KeybindingDialog
@@ -508,13 +500,15 @@ async def test_new_views_navigation_and_interactions():
     app = SettuiApp(wm_backend=backend, initial_category="displays")
 
     async with app.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         from textual.widgets import Button, DataTable, Input, Select
 
         from settuings.ui.dialogs.startup_dialog import StartupCommandDialog
 
         # 1. Navigate to Startup view
-        app.action_nav("startup")
+        await enter_view(app, pilot, "startup")
+        # Entering a view for the first time mounts it and then reads the
+        # system on the refresh after that, which is two turns, not one.
         await pilot.pause()
 
         sway_table = app.query_one("#table-sway-startup", DataTable)
@@ -532,8 +526,7 @@ async def test_new_views_navigation_and_interactions():
         assert any(e.cmd == "kitty --hold" for e in backend.startup.read_config())
 
         # 2. Navigate to Default Applications view
-        app.action_nav("default_apps")
-        await pilot.pause()
+        await enter_view(app, pilot, "default_apps")
 
         sel_browser = app.query_one("#sel-role-browser", Select)
         assert sel_browser is not None
@@ -544,8 +537,7 @@ async def test_new_views_navigation_and_interactions():
         await pilot.pause()
 
         # 3. Navigate to Shortcuts view
-        app.action_nav("shortcuts")
-        await pilot.pause()
+        await enter_view(app, pilot, "shortcuts")
 
         table_sc = app.query_one("#table-shortcuts", DataTable)
         assert table_sc is not None
@@ -568,7 +560,7 @@ async def test_bluetooth_view():
     app.bluetooth_service = BluetoothService(mock=True)
 
     async with app.run_test(size=(120, 50)) as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         from textual.widgets import Button, DataTable, Switch
 
         switcher = app.query_one("#main-content", ContentSwitcher)
@@ -649,7 +641,7 @@ async def test_console_log_pane_standalone():
 
     app = ConsoleTestApp()
     async with app.run_test() as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         pane = app.query_one("#test-console", ConsoleLogPane)
         rich_log = pane.query_one("#console-rich-log", RichLog)
 
@@ -712,7 +704,7 @@ async def test_startup_emits_no_notifications():
     backend = MockWMBackend()
     app = SettuiApp(wm_backend=backend)
     async with app.run_test() as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         assert len(app._notifications) == 0, f"Expected 0 notifications on launch, got: {[n.message for n in app._notifications]}"
 
 
@@ -723,7 +715,7 @@ async def test_audio_view_interaction():
     backend = MockWMBackend()
     app = SettuiApp(wm_backend=backend, initial_category="audio")
     async with app.run_test() as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
         select_sink = app.query_one("#sel-audio-sink", Select)
         stepper_vol = app.query_one("#stepper-master-vol", ValueStepper)
 
@@ -752,7 +744,7 @@ async def test_displays_view_hdr_controls():
     backend = MockWMBackend()
     app = SettuiApp(wm_backend=backend, initial_category="displays")
     async with app.run_test() as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
 
         status = app.query_one("#lbl-display-hdr-status")
         sw_hdr = app.query_one("#sw-display-hdr", Switch)
@@ -797,7 +789,7 @@ async def test_displays_view_hdr_advisory_keeps_control_usable():
     backend = MockWMBackend()
     app = SettuiApp(wm_backend=backend, initial_category="displays")
     async with app.run_test() as pilot:
-        await pilot.pause()
+        await wait_built(app, pilot)
 
         # Stand in for Sway 1.10.1, which may not accept the hdr directive.
         backend.outputs.hdr_advisory = lambda: "may need Sway 1.11+ (running 1.10.1)"

@@ -4,6 +4,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from textual.app import App, ComposeResult
+from ui_helpers import wait_built
 
 from settuings.plugins.waybar import WaybarPlugin
 from settuings.plugins.waybar.service import WaybarConfigService
@@ -151,7 +152,9 @@ async def test_waybar_view_mount(tmp_path):
             yield WaybarView(service=service)
 
     app = TestApp()
-    async with app.run_test():
+    async with app.run_test() as pilot:
+        await wait_built(app, pilot)
+        await pilot.pause()  # the view reads its config on the refresh after mount
         view = app.query_one(WaybarView)
         assert view is not None
         assert app.query_one("#sel-position") is not None

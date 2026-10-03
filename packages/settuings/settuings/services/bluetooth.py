@@ -12,6 +12,7 @@ import time
 from typing import Callable
 
 from settuings.core.models import BluetoothDevice, BluetoothState
+from settuings.services.lazy import LazyState
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +87,10 @@ _MOCK_DISCOVERED_DEVICES: list[BluetoothDevice] = [
 class BluetoothService:
     """Manages Bluetooth controllers, pairing, and peripherals using bluetoothctl."""
 
+    # Reading the state walks /sys/class/bluetooth and /sys/class/rfkill, and
+    # then calls bluetoothctl; deferred to the first read (services/lazy.py).
+    _state = LazyState()
+
     def __init__(
         self,
         sys_bluetooth_dir: str = "/sys/class/bluetooth",
@@ -104,11 +109,13 @@ class BluetoothService:
             self._state = self._init_mock_state()
         else:
             self._state = BluetoothState()
-            self._check_hardware()
 
+    def _load_state(self) -> None:
+        if self._mock:
+            return
+        self._check_hardware()
         logger.info(
-            "BluetoothService ready (mock=%s, bluetoothctl=%s, adapter=%s)",
-            self._mock,
+            "BluetoothService probed (bluetoothctl=%s, adapter=%s)",
             self._has_bluetoothctl,
             self._state.has_adapter,
         )
@@ -701,7 +708,7 @@ class BluetoothService:
                         "Troubleshooting for Keychron / Bluetooth keyboards:\n"
                         "  1. Put keyboard in ACTIVE pairing mode: Hold Fn + 1 (or 2/3) for 4s until indicator blinks RAPIDLY (not slow blinking).\n"
                         "  2. Reset keyboard Bluetooth slot: Hold Fn + Z + J for 4s to reset Keychron memory.\n"
-                        "  3. In SettUings, click 'Clear Stale Cache 🗑' to purge old BlueZ device entries."
+                        "  3. In SettUings, click 'Clear Stale Cache' to purge old BlueZ device entries."
                     )
                     success = False
                     reason = "AuthenticationFailed"

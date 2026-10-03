@@ -5,10 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Label, Select, Switch
 
 from settuings.core.models import InputDevice
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 from settuings.ui.widgets.value_stepper import ValueStepper
 
@@ -44,29 +45,11 @@ def _resolve_active_layout(active_name: str | None) -> str:
     return name_clean
 
 
-class InputsView(VerticalScroll):
+class InputsView(SettuingsView):
     """Input devices configuration view."""
 
-    DEFAULT_CSS = """
-    InputsView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    InputsView .field-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    InputsView .field-label {
-        width: 24;
-        height: 3;
-        content-align: left middle;
-        color: $text-muted;
-    }
-    InputsView .field-control {
-        width: 38;
-    }
-    """
+    view_title = "Input Devices"
+    view_subtitle = "Keyboard repeat, touchpad gestures, and pointer speed"
 
     def __init__(self, wm_backend: WMBackend, id: str | None = None) -> None:
         super().__init__(id=id)
@@ -76,7 +59,7 @@ class InputsView(VerticalScroll):
         self._pointer: InputDevice | None = None
         self._loaded_select_values: dict[str, Any] = {}
 
-    def compose(self) -> ComposeResult:
+    def build(self) -> ComposeResult:
         devices = self.wm.inputs.get_inputs()
         for d in devices:
             if d.type == "touchpad" and not self._touchpad:
@@ -93,13 +76,6 @@ class InputsView(VerticalScroll):
                 type="keyboard",
                 repeat_delay=400,
                 repeat_rate=30,
-            )
-
-        with Vertical(classes="view-header"):
-            yield Label("⌨   Input Devices & Peripherals", classes="view-heading")
-            yield Label(
-                "Configure keyboard repeat rates, touchpad gestures, and mouse speed",
-                classes="view-subheading",
             )
 
         # Touchpad Card
@@ -262,5 +238,6 @@ class InputsView(VerticalScroll):
             self.app.notify(f"Keyboard layout set to {event.value}")
 
     def update_wm_backend(self, new_wm: WMBackend) -> None:
-        """Update active WM backend."""
+        """Take a different backend and read the whole view from it again."""
         self.wm = new_wm
+        self.rebuild()

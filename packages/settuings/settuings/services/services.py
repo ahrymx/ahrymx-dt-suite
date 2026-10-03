@@ -49,7 +49,6 @@ class UserServicesManager:
     """Manages systemd user services and XDG autostart."""
 
     def __init__(self):
-        self._has_systemctl = self._check_systemd_user_available()
         self._mock_services = [
             UserService(
                 "pipewire.service", "active", "running", "enabled", "PipeWire Multimedia Service"
@@ -124,6 +123,19 @@ class UserServicesManager:
                 "sway-session.target", "active", "active", "static", "Sway Compositor Session Target"
             ),
         ]
+
+    @property
+    def _has_systemctl(self) -> bool:
+        """Whether `systemctl --user` works here, probed once, on first use.
+
+        The probe is itself a process spawn, so it waits until somebody asks
+        about services rather than running while the app is still starting.
+        """
+        cached = self.__dict__.get("_has_systemctl_cached")
+        if cached is None:
+            cached = self._check_systemd_user_available()
+            self.__dict__["_has_systemctl_cached"] = cached
+        return cached
 
     def _check_systemd_user_available(self) -> bool:
         """Check if systemctl --user is reachable in this environment."""

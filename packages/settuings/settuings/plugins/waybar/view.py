@@ -2,47 +2,26 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Button, Label, Select, Static, Switch
 
 from settuings.plugins.waybar.service import WaybarConfigService, WaybarState
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 from settuings.ui.widgets.value_stepper import ValueStepper
 
-if TYPE_CHECKING:
-    pass
 
-
-class WaybarView(VerticalScroll):
+class WaybarView(SettuingsView):
     """Waybar main taskbar settings and customization view."""
 
+    view_title = "Waybar"
+    view_subtitle = "Taskbar layout, shortcut links, placement, and active modules"
+
+    # Only what is this plugin's own. The row, label and control widths, the
+    # card and the header all come from the app stylesheet, the same as every
+    # built-in view -- a plugin that restated them would drift from them.
     DEFAULT_CSS = """
-    WaybarView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    WaybarView .field-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    WaybarView .field-label {
-        width: 26;
-        height: 3;
-        content-align: left middle;
-        color: $text-muted;
-    }
-    WaybarView .field-control {
-        width: 38;
-    }
-    WaybarView #waybar-status-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
     WaybarView #status-pill {
         padding: 0 2;
         height: 1;
@@ -50,27 +29,15 @@ class WaybarView(VerticalScroll):
         text-style: bold;
     }
     WaybarView .status-active {
-        background: $success 25%;
+        background: $success 20%;
         color: $success;
-        border: round $success;
     }
     WaybarView .status-inactive {
-        background: $warning 20%;
+        background: $warning 18%;
         color: $warning;
-        border: round $warning;
-    }
-    WaybarView #waybar-actions-row {
-        height: 3;
-        margin-top: 1;
-        margin-bottom: 1;
-        align: left middle;
-    }
-    WaybarView #waybar-actions-row Button {
-        margin-right: 2;
     }
     WaybarView #feedback-msg {
         color: $primary-lighten-1;
-        margin-top: 1;
         height: auto;
     }
     """
@@ -82,19 +49,23 @@ class WaybarView(VerticalScroll):
     ) -> None:
         super().__init__(id=id)
         self.service = service or WaybarConfigService()
-        self._state: WaybarState = self.service.get_state()
+        # Parsed in build(), not here: reading the config is the expensive part
+        # of this screen, and __init__ runs while the user is still waiting for
+        # it to appear. Until then this is the defaults, and nothing reads it.
+        self._state: WaybarState = WaybarState()
 
-    def compose(self) -> ComposeResult:
-        with Vertical(classes="view-header"):
-            yield Label("📊  Waybar Taskbar Configuration", classes="view-heading")
-            yield Label(
-                "Configure desktop taskbar layout, shortcut links, placement, and active modules",
-                classes="view-subheading",
-            )
+    def build(self) -> ComposeResult:
+        # Every entry re-parses the config, the same as every other view
+        # re-reads its service: a bar someone changed from the file, or a
+        # daemon that has since stopped, should not be reported from memory.
+        # The cost of that is the switches you flipped without saving, which
+        # are gone when you come back -- the same bargain the rest of the app
+        # makes.
+        self._state = self.service.get_state()
 
         # Status & Overview Card
         with StatusCard("Waybar Process & Status"):
-            with Horizontal(id="waybar-status-row"):
+            with Horizontal(classes="value-row"):
                 yield Label("Daemon Status:", classes="field-label")
                 if self._state.is_running:
                     yield Static("● Active / Running", id="status-pill", classes="status-active")
@@ -131,7 +102,7 @@ class WaybarView(VerticalScroll):
         # Active Modules & Shortcuts
         with StatusCard("Taskbar Modules & Shortcut Links"):
             with Horizontal(classes="field-row"):
-                yield Label("SettUings Launcher (⚙):", classes="field-label")
+                yield Label("SettUings Launcher:", classes="field-label")
                 yield Switch(value=self._state.show_settuings_launcher, id="sw-mod-settuings")
 
             with Horizontal(classes="field-row"):
@@ -190,9 +161,9 @@ class WaybarView(VerticalScroll):
 
         # Actions & Persistence
         with StatusCard("Actions & Live Reload"):
-            with Horizontal(id="waybar-actions-row"):
-                yield Button("💾 Save & Reload Waybar", variant="primary", id="btn-save-reload")
-                yield Button("🔄 Restart Waybar Service", id="btn-restart-service")
+            with Horizontal(classes="actions-row"):
+                yield Button("Save & Reload Waybar", variant="primary", id="btn-save-reload")
+                yield Button("Restart Waybar Service", id="btn-restart-service")
             yield Label("", id="feedback-msg")
 
     def on_switch_changed(self, event: Switch.Changed) -> None:

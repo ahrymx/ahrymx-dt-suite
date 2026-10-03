@@ -1,5 +1,7 @@
 """Unit tests for UserServicesManager."""
 
+from ui_helpers import wait_built
+
 from settuings.services.services import UserServicesManager
 
 
@@ -90,7 +92,7 @@ def test_services_view_ui_filters():
     async def run():
         app = SettuiApp(wm_backend=MockWMBackend(), initial_category="services")
         async with app.run_test(size=(140, 40)) as pilot:
-            await pilot.pause()
+            await wait_built(app, pilot)
 
             table = app.query_one("#table-services", DataTable)
             initial_count = table.row_count

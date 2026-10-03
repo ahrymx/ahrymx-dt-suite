@@ -10,20 +10,20 @@ Features adapted from SwayDesk:
 from __future__ import annotations
 
 import configparser
-import json
 import logging
 import shutil
 import subprocess
 from pathlib import Path
 
 from settuings.core.models import AppearanceState
+from settuings.core.settings_file import read_setting, update_settings
+from settuings.services.lazy import LazyState
 
 logger = logging.getLogger(__name__)
 
 _GTK3_SETTINGS = Path("~/.config/gtk-3.0/settings.ini").expanduser()
 _GTK4_SETTINGS = Path("~/.config/gtk-4.0/settings.ini").expanduser()
 _GTK_SECTION = "Settings"
-_APP_SETTINGS_JSON = Path("~/.config/settuings/settings.json").expanduser()
 
 _THEME_DIRS = [
     Path("/usr/share/themes"),
@@ -45,6 +45,10 @@ _ICON_DIRS = [
 class AppearanceService:
     """Manages visual preferences, GTK themes, and fonts with filesystem discovery."""
 
+    # Reading the state reads two ini files and asks gsettings; see
+    # settuings/services/lazy.py for why that waits until it is asked.
+    _state = LazyState()
+
     def __init__(self):
         self._has_gsettings = shutil.which("gsettings") is not None
         self._state = AppearanceState(
@@ -56,6 +60,8 @@ class AppearanceService:
             font_name="JetBrains Mono",
             font_size=11.0,
         )
+
+    def _load_state(self) -> None:
         self._load_from_disk_or_gsettings()
 
     def _load_from_disk_or_gsettings(self) -> None:
@@ -103,14 +109,10 @@ class AppearanceService:
             except Exception:
                 pass
 
-        # Load persisted TUI theme if saved
-        if _APP_SETTINGS_JSON.exists():
-            try:
-                data = json.loads(_APP_SETTINGS_JSON.read_text(encoding="utf-8"))
-                if "tui_theme" in data and isinstance(data["tui_theme"], str):
-                    self._state.tui_theme = data["tui_theme"]
-            except Exception as e:
-                logger.debug("Failed reading settings.json for tui_theme: %s", e)
+        # The TUI theme is ours, not the system's, so it comes from our own file.
+        self._state.tui_theme = read_setting(
+            "tui_theme", self._state.tui_theme, expect=str
+        )
 
     def get_state(self) -> AppearanceState:
         return self._state
@@ -212,18 +214,7 @@ class AppearanceService:
 
     def set_tui_theme(self, theme: str) -> None:
         self._state.tui_theme = theme
-        try:
-            _APP_SETTINGS_JSON.parent.mkdir(parents=True, exist_ok=True)
-            existing: dict[str, object] = {}
-            if _APP_SETTINGS_JSON.exists():
-                try:
-                    existing = json.loads(_APP_SETTINGS_JSON.read_text(encoding="utf-8"))
-                except Exception:
-                    existing = {}
-            existing["tui_theme"] = theme
-            _APP_SETTINGS_JSON.write_text(json.dumps(existing, indent=2), encoding="utf-8")
-        except Exception as e:
-            logger.debug("Failed saving tui_theme to settings.json: %s", e)
+        update_settings({"tui_theme": theme})
 
     def set_gtk_theme(self, theme: str) -> None:
         self._state.gtk_theme = theme

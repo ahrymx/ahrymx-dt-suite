@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Button, Label, ProgressBar, Select, Static
 
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 from settuings.ui.widgets.value_stepper import ValueStepper
 
@@ -15,105 +16,58 @@ if TYPE_CHECKING:
     from settuings.services.power import PowerService
 
 
-class PowerView(VerticalScroll):
+class PowerView(SettuingsView):
     """Power and battery settings view."""
 
-    DEFAULT_CSS = """
-    PowerView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    PowerView .field-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    PowerView .field-label {
-        width: 24;
-        height: 3;
-        content-align: left middle;
-        color: $text-muted;
-    }
-    PowerView .field-control {
-        width: 38;
-    }
-    PowerView #bat-meter {
-        width: 32;
-        margin-right: 2;
-    }
-    PowerView #power-actions-row {
-        height: 3;
-        margin-top: 1;
-        margin-bottom: 1;
-        align: left middle;
-    }
-    PowerView #power-actions-row Button {
-        margin-right: 2;
-    }
-    PowerView .idle-backend-notice {
-        height: auto;
-        margin-bottom: 1;
-    }
-    PowerView .idle-backend-warning {
-        color: $warning;
-    }
-    PowerView .idle-backend-info {
-        color: $text-muted;
-    }
-    """
+    view_title = "Power & Battery"
+    view_subtitle = "Power profiles, display sleep, and idle timeouts"
 
     def __init__(self, power_service: PowerService, id: str | None = None) -> None:
         super().__init__(id=id)
         self.service = power_service
         self._loaded_select_values: dict[str, str] = {}
 
-    def compose(self) -> ComposeResult:
+    def build(self) -> ComposeResult:
         state = self.service.get_state()
-
-        with Vertical(classes="view-header"):
-            heading = (
-                "🔋  Power & Battery Settings" if state.battery_present else "⚡  Power Management"
-            )
-            yield Label(heading, classes="view-heading")
-            yield Label(
-                "Configure power profiles, display sleep timers, and idle timeout behavior",
-                classes="view-subheading",
-            )
 
         if state.battery_present:
             with StatusCard("Battery Status"):
-                with Horizontal(classes="field-row"):
+                with Horizontal(classes="value-row"):
                     yield Label("Battery Charge:", classes="field-label")
                     yield ProgressBar(total=100, show_eta=False, id="bat-meter")
-                    chg_str = "⚡ Charging" if state.is_charging else "🔋 On Battery"
-                    yield Static(f"{state.battery_percent}% ({chg_str})", id="lbl-bat-info")
+                    chg_str = "Charging" if state.is_charging else "On battery"
+                    yield Static(
+                        f"{state.battery_percent}% ({chg_str})",
+                        id="lbl-bat-info",
+                        classes="field-value",
+                    )
 
-                with Horizontal(classes="field-row"):
+                with Horizontal(classes="value-row"):
                     yield Label("Time Remaining:", classes="field-label")
                     yield Static(
                         state.time_remaining or "Calculating...",
                         id="lbl-bat-time",
-                        classes="field-control",
+                        classes="field-value",
                     )
         else:
             with StatusCard("Power Source"):
-                with Horizontal(classes="field-row"):
+                with Horizontal(classes="value-row"):
                     yield Label("Power Source:", classes="field-label")
                     yield Static(
-                        "🔌 AC Mains Power (Continuous / Desktop PC)", classes="field-control"
+                        "AC mains (desktop, no battery)", classes="field-value"
                     )
 
-                with Horizontal(classes="field-row"):
+                with Horizontal(classes="value-row"):
                     yield Label("Battery Status:", classes="field-label")
-                    yield Static("No internal battery detected", classes="field-control")
+                    yield Static("No internal battery detected", classes="field-value")
 
         with StatusCard("Performance & Energy Profile"):
             with Horizontal(classes="field-row"):
                 yield Label("Power Profile:", classes="field-label")
                 profiles = [
-                    ("⚡ Performance (Maximum speed)", "performance"),
-                    ("⚖  Balanced (Standard)", "balanced"),
-                    ("🍃 Power Saver (Extend battery)", "power-saver"),
+                    ("Performance (maximum speed)", "performance"),
+                    ("Balanced (standard)", "balanced"),
+                    ("Power saver (extends battery)", "power-saver"),
                 ]
                 self._loaded_select_values["sel-power-profile"] = state.current_profile
                 yield Select(
@@ -124,23 +78,23 @@ class PowerView(VerticalScroll):
                 )
 
         with StatusCard("Display & Sleep Timeouts"):
-            with Horizontal(classes="field-row"):
+            with Horizontal(classes="value-row"):
                 yield Label("Idle Backend:", classes="field-label")
                 if state.idle_backend_installed:
                     backend_desc = f"[bold green]● {state.idle_backend}[/]"
                     if state.idle_backend_path:
                         backend_desc += f" [dim]({state.idle_backend_path})[/]"
-                    yield Static(backend_desc, id="lbl-idle-backend", classes="field-control")
+                    yield Static(backend_desc, id="lbl-idle-backend", classes="field-value")
                 else:
                     yield Static(
                         "[bold red]⚠ Not Installed[/] [dim yellow](swayidle / hypridle)[/]",
                         id="lbl-idle-backend",
-                        classes="field-control",
+                        classes="field-value",
                     )
 
             if not state.idle_backend_installed:
                 yield Label(
-                    "⚠️  No idle management backend installed (neither 'swayidle' nor 'hypridle' found in PATH).\n"
+                    "No idle management backend installed (neither 'swayidle' nor 'hypridle' found in PATH).\n"
                     "   Timeout values will be saved to your settuings profile, but an idle daemon must be installed to enforce them.",
                     classes="idle-backend-notice idle-backend-warning",
                 )
@@ -174,10 +128,10 @@ class PowerView(VerticalScroll):
                 id="stepper-suspend-timeout",
             )
 
-        with Horizontal(id="power-actions-row"):
+        with Horizontal(classes="actions-row"):
             yield Button("Save Power Settings", variant="success", id="btn-save-power")
 
-    def on_mount(self) -> None:
+    def after_build(self) -> None:
         state = self.service.get_state()
         if state.battery_present:
             try:

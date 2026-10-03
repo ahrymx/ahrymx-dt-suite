@@ -52,7 +52,7 @@ class StatusCard(Collapsible):
         clean_title = title.lstrip("◈▪◆● ").strip()
         super().__init__(
             *children,
-            title=f"◈ {clean_title}",
+            title=clean_title,
             collapsed=collapsed,
             id=id,
             classes=classes,

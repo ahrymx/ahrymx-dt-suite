@@ -254,16 +254,31 @@ SubCategoryRibbon Button#btn-toggle-collapse:hover {
     border: round $primary;
 }
 
-/* View Headers */
+/* =============================================================================
+   Views
+
+   One rule per thing, for every view. These used to be restated in each view's
+   DEFAULT_CSS -- thirteen copies of the same field row, with the label 24 wide
+   in ten of them and the control 38 in some and 44 in others -- and an app
+   stylesheet outranks a widget's DEFAULT_CSS whatever the selectors say, so
+   most of those copies were already dead. The widths matter: a column only
+   lines up down a screen, and across screens, if it is declared once.
+   ============================================================================= */
+
+SettuingsView {
+    padding: 1 1 1 2;
+    height: 1fr;
+}
+
+.view-body {
+    height: auto;
+}
+
 .view-header {
     height: auto;
     margin-bottom: 1;
-    padding: 1 2;
-    background: $surface-darken-1;
+    padding: 0 1;
     border-left: thick $primary;
-    border-top: solid $surface-lighten-1 20%;
-    border-right: solid $surface-lighten-1 20%;
-    border-bottom: solid $surface-lighten-1 20%;
 }
 
 .view-heading {
@@ -274,22 +289,42 @@ SubCategoryRibbon Button#btn-toggle-collapse:hover {
 
 .view-subheading {
     color: $text-muted;
-    text-style: italic;
     height: 1;
 }
 
-/* Status Cards (Collapsible) */
+.view-placeholder {
+    color: $text-muted;
+    padding: 0 1;
+    height: 1;
+}
+
+/* What a view shows instead of itself when its probe raised. */
+.view-error {
+    height: auto;
+    padding: 1;
+    margin-bottom: 1;
+    background: $error 12%;
+    border-left: thick $error;
+    color: $text;
+}
+
+/* Status cards (collapsible)
+
+   Flat: a left rule and a shade of surface, rather than a rounded box drawn
+   around every group. A screen holds five or six of these, and six boxes
+   inside a box is most of what made the old layout feel busy. */
 StatusCard {
     background: $surface;
-    border: round $primary 35%;
-    padding: 0 1 1 1;
+    border: none;
+    border-left: thick $primary 30%;
+    padding: 0 1 0 1;
     margin-bottom: 1;
     height: auto;
 }
 
 StatusCard:focus-within {
-    border: round $primary;
-    background: $surface-lighten-1 6%;
+    border-left: thick $primary;
+    background: $surface-lighten-1 8%;
 }
 
 StatusCard > CollapsibleTitle {
@@ -306,29 +341,72 @@ StatusCard > CollapsibleTitle:hover {
 }
 
 StatusCard > Contents {
-    padding: 1 1 0 1;
+    padding: 0 1 1 2;
 }
 
 StatusCard .card-title {
     display: none;
 }
 
-/* Field Rows & Controls */
+/* The form grid
+
+   Two columns, one width each, no gap between rows: a label column of 26 and a
+   control column of 40, so the controls line up down a card and from one view
+   to the next. The blank line that used to sit under every row cost a third of
+   the vertical space on a screen of eight settings. */
 .field-row {
     height: 3;
     align: left middle;
-    margin-bottom: 1;
+    margin-bottom: 0;
 }
 
 .field-label {
-    width: 24;
+    width: 26;
     height: 3;
     content-align: left middle;
     color: $text-muted;
 }
 
 .field-control {
-    width: 38;
+    width: 40;
+}
+
+/* A row with nothing to operate: a label and the machine's answer.
+
+   The same two columns, but one line tall instead of three. A `Static` fills
+   from its top, so a value in a 3-high row sat on the first line while its
+   label sat on the second -- the label looked like a caption under someone
+   else's text. Nothing in these rows can be clicked, so the two spare lines
+   bought nothing. */
+.value-row {
+    height: 1;
+    align: left middle;
+    margin-bottom: 0;
+}
+
+.value-row .field-label {
+    height: 1;
+}
+
+.field-value {
+    width: 1fr;
+    height: 1;
+    color: $text;
+}
+
+.field-hint {
+    color: $text-muted;
+    height: auto;
+    margin-bottom: 1;
+}
+
+/* A read-only box of detail: portal status, the selected shortcut. */
+.info-panel {
+    height: auto;
+    padding: 0 1;
+    margin-bottom: 1;
+    background: $surface-darken-1;
+    border-left: solid $primary 30%;
 }
 
 /* ValueStepper */
@@ -514,51 +592,40 @@ Button.-error:focus {
     border: round $error-lighten-1;
 }
 
-/* Action Rows */
-.action-row,
-#kb-actions-row,
-#wm-actions-row,
-#display-actions-row,
-#services-actions-row,
-#sys-actions-row,
-#power-actions-row {
+/* Rows of buttons, and rows that filter a table
+
+   Both were a list of seven ids, one per view, each with the same two
+   declarations. They are a class now, and the ids are gone: nothing in the
+   Python looked them up, they existed only to be named here. */
+.actions-row {
     height: 3;
     align: left middle;
 }
 
-.action-row Button,
-#kb-actions-row Button,
-#wm-actions-row Button,
-#display-actions-row Button,
-#services-actions-row Button,
-#sys-actions-row Button,
-#power-actions-row Button {
-    margin-right: 2;
+.actions-row Button {
+    margin-right: 1;
 }
 
-/* Services Filter Bar */
-#services-filter-row {
+.filter-row {
     height: 3;
     margin-bottom: 1;
     align: left middle;
 }
 
-#services-filter-row #input-services-search {
+.filter-row Input {
     width: 1fr;
     min-width: 18;
     height: 3;
     margin-right: 1;
 }
 
-#services-filter-row #select-services-type,
-#services-filter-row #select-services-state,
-#services-filter-row #select-services-startup {
+.filter-row Select {
     width: 18;
     height: 3;
     margin-right: 1;
 }
 
-#services-filter-row #btn-services-reset-filters {
+.filter-row Button {
     min-width: 8;
     height: 3;
 }
@@ -567,7 +634,6 @@ Button.-error:focus {
     height: 1;
     margin-bottom: 1;
     color: $text-muted;
-    text-style: italic;
 }
 
 /* Data Tables */
@@ -638,4 +704,100 @@ SelectOverlay > .option-list--option-highlighted {
     background: $primary 25%;
     color: $primary-lighten-2;
     text-style: bold;
+}
+
+/* =============================================================================
+   Per-view exceptions
+
+   Everything above applies to every view. What follows is the short list of
+   places where one view genuinely differs -- a table that wants a fixed number
+   of rows, a meter, a warning that is not a field. They live here rather than
+   in the view's own DEFAULT_CSS because this file outranks that one: a height
+   declared there and a height declared here is not a cascade, it is a rule
+   that silently never applies.
+   ============================================================================= */
+
+/* Tables. The default is to grow with its contents; these are the ones that
+   would push everything else off the screen if they did. */
+SettuingsView DataTable {
+    height: auto;
+    min-height: 6;
+    margin-bottom: 1;
+}
+
+#table-services {
+    min-height: 14;
+}
+
+#table-keybindings {
+    height: 11;
+    min-height: 8;
+}
+
+#table-shortcuts {
+    height: 12;
+    min-height: 8;
+}
+
+#table-sway-startup,
+#table-xdg-autostart {
+    height: 9;
+}
+
+#table-workspaces {
+    max-height: 8;
+    min-height: 5;
+}
+
+#table-wifis {
+    min-height: 8;
+}
+
+/* Meters sit beside a label, so they take a width rather than the row. */
+#bat-meter {
+    width: 32;
+    margin-right: 2;
+}
+
+#ram-bar {
+    width: 28;
+    margin-right: 2;
+}
+
+/* Notices: a sentence about the state of the machine, not a field. */
+.bt-notice,
+.wifi-notice,
+.idle-backend-notice {
+    height: auto;
+    margin-bottom: 1;
+    color: $text-muted;
+}
+
+.bt-warning,
+.idle-backend-warning {
+    color: $warning;
+}
+
+.idle-backend-info {
+    color: $text-muted;
+}
+
+/* Displays reports HDR capability in a line that can run long. */
+#lbl-display-hdr-status {
+    width: 1fr;
+    height: 3;
+    content-align: left middle;
+}
+
+/* The WM view's command log, and the count beside its filter. */
+#log-command-history {
+    height: auto;
+    min-height: 5;
+    background: $surface-darken-1;
+    padding: 0 1;
+}
+
+#kb-count-label {
+    color: $text-muted;
+    margin-left: 2;
 }

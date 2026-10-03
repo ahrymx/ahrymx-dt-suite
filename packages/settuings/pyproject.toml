@@ -35,7 +35,7 @@ testpaths = ["tests"]
 # sys.path and plain `pytest` does not. Bare `pytest -q tests` gave 19
 # collection errors. Same one-line fix as packages/kitty-plugins, and the
 # same reason: which suites pass should not depend on how they were invoked.
-pythonpath = ["."]
+pythonpath = [".", "tests"]  # "tests" so a test can import ui_helpers
 
 [tool.ruff]
 line-length = 100

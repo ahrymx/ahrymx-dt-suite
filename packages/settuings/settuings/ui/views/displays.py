@@ -5,10 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Button, Label, Select, Static, Switch
 
 from settuings.core.models import Output, OutputApplyConfig, RenderBitDepth
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.display_canvas import DisplayLayoutCanvas
 from settuings.ui.widgets.status_card import StatusCard
 from settuings.ui.widgets.value_stepper import ValueStepper
@@ -17,42 +18,12 @@ if TYPE_CHECKING:
     from settuings.wm.base import WMBackend
 
 
-class DisplaysView(VerticalScroll):
+class DisplaysView(SettuingsView):
     """Display and monitor configuration view."""
 
-    DEFAULT_CSS = """
-    DisplaysView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    DisplaysView .field-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    DisplaysView .field-label {
-        width: 24;
-        height: 3;
-        content-align: left middle;
-        color: $text-muted;
-    }
-    DisplaysView .field-control {
-        width: 38;
-    }
-    DisplaysView #lbl-display-hdr-status {
-        width: 1fr;
-        height: 3;
-        content-align: left middle;
-    }
-    DisplaysView #display-actions-row {
-        height: 3;
-        margin-top: 1;
-        align: left middle;
-    }
-    DisplaysView #display-actions-row Button {
-        margin-right: 2;
-    }
-    """
+    view_title = "Displays & Output Layout"
+    view_subtitle = "Monitor arrangement, resolution, refresh rate, and scaling"
+
 
     BIT_DEPTH_OPTIONS: list[tuple[str, str]] = [
         ("8-bit (SDR)", "8"),
@@ -65,17 +36,11 @@ class DisplaysView(VerticalScroll):
         self._outputs: list[Output] = []
         self._selected_output: Output | None = None
 
-    def compose(self) -> ComposeResult:
+    def build(self) -> ComposeResult:
         self._outputs = self.wm.outputs.get_outputs()
         if self._outputs:
             self._selected_output = self._outputs[0]
 
-        with Vertical(classes="view-header"):
-            yield Label("🖥   Displays & Output Layout", classes="view-heading")
-            yield Label(
-                "Arrange monitors, resolution, refresh rates, and display scaling",
-                classes="view-subheading",
-            )
         yield DisplayLayoutCanvas(
             outputs=self._outputs,
             selected_name=self._selected_output.name if self._selected_output else None,
@@ -83,12 +48,12 @@ class DisplaysView(VerticalScroll):
         )
 
         with StatusCard("Selected Display Settings", id="card-display-settings"):
-            with Horizontal(classes="field-row"):
+            with Horizontal(classes="value-row"):
                 yield Label("Output Name:", classes="field-label")
                 yield Static(
                     self._selected_output.display_title if self._selected_output else "None",
                     id="lbl-display-name",
-                    classes="field-control",
+                    classes="field-value",
                 )
 
             with Horizontal(classes="field-row"):
@@ -131,12 +96,12 @@ class DisplaysView(VerticalScroll):
                     transforms, value=cur_tf, id="sel-display-transform", classes="field-control"
                 )
 
-            with Horizontal(classes="field-row"):
+            with Horizontal(classes="value-row"):
                 yield Label("HDR Status:", classes="field-label")
                 yield Static(
                     self._selected_output.hdr_label if self._selected_output else "Unknown",
                     id="lbl-display-hdr-status",
-                    classes="field-control",
+                    classes="field-value",
                 )
 
             with Horizontal(classes="field-row"):
@@ -155,13 +120,14 @@ class DisplaysView(VerticalScroll):
                     classes="field-control",
                 )
 
-            with Horizontal(id="display-actions-row"):
+            with Horizontal(classes="actions-row"):
                 yield Button("Apply Changes", variant="success", id="btn-apply-display")
                 yield Button("Reset", variant="default", id="btn-reset-display")
 
-    def on_mount(self) -> None:
-        # Reflect backend HDR capability once the card contents are mounted.
-        self.call_after_refresh(self._update_hdr_controls)
+    def after_build(self) -> None:
+        # The card contents are mounted by the time this runs, so the HDR
+        # controls can be brought in line with the backend straight away.
+        self._update_hdr_controls()
 
     def _get_mode_options(self) -> list[tuple[str, str]]:
         if not self._selected_output:
@@ -344,6 +310,6 @@ class DisplaysView(VerticalScroll):
         self._update_controls_for_selected()
 
     def update_wm_backend(self, new_wm: WMBackend) -> None:
-        """Update active WM backend and reload outputs."""
+        """Take a different backend and read the whole view from it again."""
         self.wm = new_wm
-        self._reload_outputs()
+        self.rebuild()

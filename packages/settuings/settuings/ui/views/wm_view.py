@@ -5,10 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Label, Select, Static, Switch
 
 from settuings.ui.dialogs.keybinding_dialog import KeybindingDialog
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 from settuings.ui.widgets.value_stepper import ValueStepper
 
@@ -16,90 +17,21 @@ if TYPE_CHECKING:
     from settuings.wm.base import WMBackend
 
 
-class WMView(VerticalScroll):
+class WMView(SettuingsView):
     """Compositor behavior and window manager view."""
 
-    DEFAULT_CSS = """
-    WMView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    WMView .field-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    WMView .field-label {
-        width: 24;
-        height: 3;
-        content-align: left middle;
-        color: $text-muted;
-    }
-    WMView .field-control {
-        width: 38;
-    }
-    WMView #wm-actions-row {
-        height: 3;
-        margin-top: 1;
-        align: left middle;
-    }
-    WMView #wm-actions-row Button {
-        margin-right: 2;
-    }
-    WMView #kb-actions-row {
-        height: 3;
-        margin-bottom: 1;
-        align: left middle;
-    }
-    WMView #kb-actions-row Button {
-        margin-right: 2;
-    }
-    WMView #table-workspaces {
-        height: auto;
-        min-height: 5;
-        max-height: 8;
-        margin-bottom: 1;
-    }
-    WMView #table-keybindings {
-        height: 11;
-        min-height: 8;
-        margin-bottom: 1;
-    }
-    WMView #kb-filter-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    WMView #kb-filter-row .field-label {
-        width: auto;
-        margin-right: 1;
-    }
-    WMView #kb-filter-row #kb-count-label {
-        color: $text-muted;
-        margin-left: 2;
-    }
-    WMView #log-command-history {
-        height: auto;
-        min-height: 5;
-        background: $surface;
-        border: round $surface-lighten-1;
-        padding: 0 1;
-    }
-    """
+    view_title = "Window Manager"
+    view_subtitle = "Gaps, borders, focus policy, and keyboard shortcuts"
 
     def __init__(self, wm_backend: WMBackend, id: str | None = None) -> None:
         super().__init__(id=id)
         self.wm = wm_backend
         self._loaded_select_values: dict[str, str] = {}
+        # The user's filter, not the compositor's: it survives a rebuild, and
+        # build() draws the switch from it.
+        self._hide_defaults = False
 
-    def compose(self) -> ComposeResult:
-        with Vertical(classes="view-header"):
-            yield Label("🪟  Window Manager Settings", classes="view-heading")
-            yield Label(
-                "Tweak window gaps, borders, focus policy, and keyboard shortcuts",
-                classes="view-subheading",
-            )
-
+    def build(self) -> ComposeResult:
         gaps = self.wm.workspaces.get_gaps()
         borders = self.wm.workspaces.get_borders()
         focus = self.wm.workspaces.get_focus_follows_mouse()
@@ -166,13 +98,13 @@ class WMView(VerticalScroll):
                 )
 
         with StatusCard("Compositor Actions & IPC Log"):
-            with Horizontal(id="wm-actions-row", classes="action-row"):
+            with Horizontal(classes="actions-row"):
                 yield Button("Reload WM Config", variant="warning", id="btn-wm-reload")
                 yield Button("Apply All Settings", variant="success", id="btn-wm-apply")
             yield Static("Recent IPC commands executed will appear here.", id="log-command-history")
 
         with StatusCard("Keybindings & Shortcuts"):
-            with Horizontal(id="kb-actions-row", classes="action-row"):
+            with Horizontal(classes="actions-row"):
                 yield Button("Add Shortcut", variant="success", id="btn-kb-add")
                 yield Button("Edit Shortcut", variant="primary", id="btn-kb-edit")
                 yield Button(
@@ -180,9 +112,9 @@ class WMView(VerticalScroll):
                 )
                 yield Button("Delete Shortcut", variant="error", id="btn-kb-delete")
                 yield Button("Refresh Shortcuts", variant="default", id="btn-kb-refresh")
-            with Horizontal(id="kb-filter-row"):
-                yield Label("Hide Defaults (sway config):", classes="field-label")
-                yield Switch(value=False, id="sw-hide-defaults")
+            with Horizontal(classes="field-row"):
+                yield Label("Hide sway defaults:", classes="field-label")
+                yield Switch(value=self._hide_defaults, id="sw-hide-defaults")
                 yield Label("", id="kb-count-label")
             kb_table = DataTable(id="table-keybindings")
             kb_table.cursor_type = "row"
@@ -195,7 +127,7 @@ class WMView(VerticalScroll):
             table.zebra_stripes = True
             yield table
 
-    def on_mount(self) -> None:
+    def after_build(self) -> None:
         self._refresh_workspaces_table()
         self._refresh_keybindings_table()
         self._update_log_history()
@@ -226,11 +158,7 @@ class WMView(VerticalScroll):
             table.clear(columns=True)
             table.add_columns("Key Combo", "Action", "Category", "Source", "Status", "Description")
 
-            hide_defaults = False
-            try:
-                hide_defaults = self.query_one("#sw-hide-defaults", Switch).value
-            except Exception:
-                pass
+            hide_defaults = self._hide_defaults
 
             if self.wm.keybindings:
                 all_bindings = self.wm.keybindings.read_keybindings()
@@ -437,6 +365,7 @@ class WMView(VerticalScroll):
 
     def on_switch_changed(self, event: Switch.Changed) -> None:
         if event.switch.id == "sw-hide-defaults":
+            self._hide_defaults = event.value
             self._refresh_keybindings_table()
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
@@ -512,12 +441,11 @@ class WMView(VerticalScroll):
             self._update_log_history()
 
     def update_wm_backend(self, new_wm: WMBackend) -> None:
-        """Update active WM backend and refresh view widgets."""
+        """Take a different backend and read the whole view from it again.
+
+        A backend swap changes every answer on this screen -- the badge, the
+        workspaces, the keybindings, the command log -- so it is the one case
+        where redrawing the lot is also the simplest thing to do.
+        """
         self.wm = new_wm
-        try:
-            self.query_one(".wm-badge", Static).update(f"[{self.wm.display_name}]")
-            self._refresh_workspaces_table()
-            self._refresh_keybindings_table()
-            self._update_log_history()
-        except Exception:
-            pass
+        self.rebuild()

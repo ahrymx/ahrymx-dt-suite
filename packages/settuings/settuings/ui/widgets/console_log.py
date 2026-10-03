@@ -6,7 +6,6 @@ import logging
 import shutil
 import subprocess
 import time
-from typing import TYPE_CHECKING
 
 from rich.markup import escape
 from textual.app import ComposeResult
@@ -14,9 +13,6 @@ from textual.containers import Horizontal
 from textual.message import Message
 from textual.widget import Widget
 from textual.widgets import Button, Label, RichLog, Static
-
-if TYPE_CHECKING:
-    pass
 
 logger = logging.getLogger(__name__)
 

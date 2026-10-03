@@ -5,64 +5,28 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Label, Static, Switch
 
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 
 if TYPE_CHECKING:
     from settuings.services.network import NetworkService
 
 
-class NetworkView(VerticalScroll):
+class NetworkView(SettuingsView):
     """Network connection and Wi-Fi view."""
 
-    DEFAULT_CSS = """
-    NetworkView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    NetworkView .field-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    NetworkView .field-label {
-        width: 24;
-        height: 3;
-        content-align: left middle;
-        color: $text-muted;
-    }
-    NetworkView .field-control {
-        width: 44;
-    }
-    NetworkView .wifi-notice {
-        margin-bottom: 1;
-        color: $text-muted;
-    }
-    NetworkView #table-wifis {
-        height: auto;
-        min-height: 8;
-        margin-bottom: 1;
-    }
-    """
+    view_title = "Network & Wi-Fi"
+    view_subtitle = "Interfaces, access points, and the current IP configuration"
 
     def __init__(self, network_service: NetworkService, id: str | None = None) -> None:
         super().__init__(id=id)
         self.service = network_service
 
-    def compose(self) -> ComposeResult:
+    def build(self) -> ComposeResult:
         state = self.service.get_state()
-
-        with Vertical(classes="view-header"):
-            heading = "📶  Network & Wi-Fi Settings" if state.has_wifi else "🌐  Network Settings"
-            yield Label(heading, classes="view-heading")
-            subheading = (
-                "Manage wireless interfaces, scan access points, and review network configuration"
-                if state.has_wifi
-                else "Review wired Ethernet interface, connection status, and IP configuration"
-            )
-            yield Label(subheading, classes="view-subheading")
 
         status_card_title = (
             "Wireless Radio & Connection Status" if state.has_wifi else "Network Connection Status"
@@ -73,40 +37,40 @@ class NetworkView(VerticalScroll):
                     yield Label("Wi-Fi Radio:", classes="field-label")
                     yield Switch(value=state.wifi_enabled, id="sw-wifi-radio")
             else:
-                with Horizontal(classes="field-row"):
+                with Horizontal(classes="value-row"):
                     yield Label("Wi-Fi Hardware:", classes="field-label")
                     yield Static(
                         "[dim yellow]Not Detected (Wired Ethernet only)[/]",
-                        classes="field-control",
+                        classes="field-value",
                     )
 
-            with Horizontal(classes="field-row"):
+            with Horizontal(classes="value-row"):
                 yield Label("Active Connection:", classes="field-label")
                 conn_name = state.connection_label
                 yield Static(
                     f"[bold green]{conn_name}[/]" if state.connected else "[dim]Disconnected[/]",
                     id="lbl-active-conn",
-                    classes="field-control",
+                    classes="field-value",
                 )
 
             if state.interface_name:
-                with Horizontal(classes="field-row"):
+                with Horizontal(classes="value-row"):
                     yield Label("Interface:", classes="field-label")
-                    yield Static(state.interface_name, id="lbl-iface", classes="field-control")
+                    yield Static(state.interface_name, id="lbl-iface", classes="field-value")
 
-            with Horizontal(classes="field-row"):
+            with Horizontal(classes="value-row"):
                 yield Label("IPv4 Address:", classes="field-label")
-                yield Static(state.ip_address or "N/A", id="lbl-ip-addr", classes="field-control")
+                yield Static(state.ip_address or "N/A", id="lbl-ip-addr", classes="field-value")
 
-            with Horizontal(classes="field-row"):
+            with Horizontal(classes="value-row"):
                 yield Label("Default Gateway:", classes="field-label")
-                yield Static(state.gateway or "N/A", id="lbl-gateway", classes="field-control")
+                yield Static(state.gateway or "N/A", id="lbl-gateway", classes="field-value")
 
             if state.dns_servers:
-                with Horizontal(classes="field-row"):
+                with Horizontal(classes="value-row"):
                     yield Label("DNS Servers:", classes="field-label")
                     dns_text = ", ".join(state.dns_servers)
-                    yield Static(dns_text, id="lbl-dns", classes="field-control")
+                    yield Static(dns_text, id="lbl-dns", classes="field-value")
 
         wifi_card_title = "Available Wi-Fi Networks" if state.has_wifi else "Wi-Fi Configuration"
         with StatusCard(wifi_card_title):
@@ -116,9 +80,9 @@ class NetworkView(VerticalScroll):
                     "Connection is active via wired Ethernet.",
                     classes="wifi-notice",
                 )
-            with Horizontal(classes="field-row"):
+            with Horizontal(classes="actions-row"):
                 yield Button(
-                    "Scan Networks 🔄",
+                    "Scan Networks",
                     id="btn-scan-wifi",
                     variant="primary",
                     disabled=not state.has_wifi,
@@ -135,7 +99,7 @@ class NetworkView(VerticalScroll):
             table.zebra_stripes = True
             yield table
 
-    def on_mount(self) -> None:
+    def after_build(self) -> None:
         self._refresh_wifi_table()
 
     def _refresh_wifi_table(self) -> None:

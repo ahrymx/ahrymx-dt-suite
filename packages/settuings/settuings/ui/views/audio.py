@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Button, Label, Select, Switch
 
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 from settuings.ui.widgets.value_stepper import ValueStepper
 
@@ -15,44 +16,19 @@ if TYPE_CHECKING:
     from settuings.services.audio import AudioService
 
 
-class AudioView(VerticalScroll):
+class AudioView(SettuingsView):
     """Audio output and input configuration view."""
 
-    DEFAULT_CSS = """
-    AudioView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    AudioView .field-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    AudioView .field-label {
-        width: 24;
-        height: 3;
-        content-align: left middle;
-        color: $text-muted;
-    }
-    AudioView .field-control {
-        width: 38;
-    }
-    """
+    view_title = "Audio & Sound"
+    view_subtitle = "Master volume, microphone levels, and the active devices"
 
     def __init__(self, audio_service: AudioService, id: str | None = None) -> None:
         super().__init__(id=id)
         self.service = audio_service
         self._loaded_select_values: dict[str, str] = {}
 
-    def compose(self) -> ComposeResult:
+    def build(self) -> ComposeResult:
         state = self.service.get_state()
-
-        with Vertical(classes="view-header"):
-            yield Label("🔊  Audio & Sound Settings", classes="view-heading")
-            yield Label(
-                "Manage master volume, microphone input levels, and active audio devices",
-                classes="view-subheading",
-            )
 
         with StatusCard("Output Volume & Device"):
             with Horizontal(classes="field-row"):
@@ -85,8 +61,8 @@ class AudioView(VerticalScroll):
                 yield Label("Mute Output:", classes="field-label")
                 yield Switch(value=state.is_muted, id="sw-master-mute")
 
-            with Horizontal(classes="field-row"):
-                yield Button("Test Sound 🔔", variant="primary", id="btn-test-sound")
+            with Horizontal(classes="actions-row"):
+                yield Button("Test Sound", variant="primary", id="btn-test-sound")
 
         with StatusCard("Input (Microphone)"):
             with Horizontal(classes="field-row"):
@@ -171,4 +147,4 @@ class AudioView(VerticalScroll):
         if event.button.id == "btn-test-sound":
             self.app.bell()
             self.service.play_test_sound()
-            self.app.notify("Playing test chime 🔔", severity="information")
+            self.app.notify("Playing test chime", severity="information")

@@ -7,8 +7,10 @@ import os
 import shutil
 import socket
 import subprocess
+import time
 
 from settuings.core.models import NetworkState, WifiNetwork
+from settuings.services.lazy import LazyState
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +61,10 @@ _MOCK_AVAILABLE_WIFIS: list[WifiNetwork] = [
 class NetworkService:
     """Network configuration service supporting sysfs/procfs auto-detection and nmcli."""
 
+    # Reading the state walks /sys/class/net and may call nmcli; deferred to the
+    # first read, as in services/lazy.py.
+    _state = LazyState()
+
     def __init__(
         self,
         sys_net_dir: str = "/sys/class/net",
@@ -78,7 +84,14 @@ class NetworkService:
             self._state = self._init_mock_state()
         else:
             self._state = NetworkState()
-            self._detect_system_network()
+
+    def _load_state(self) -> None:
+        if self._mock:
+            return
+        self._detect_system_network()
+        if self._has_nmcli:
+            self._update_from_nmcli()
+        self._last_update = time.monotonic()
 
     def _init_mock_state(self) -> NetworkState:
         return NetworkState(
@@ -96,8 +109,6 @@ class NetworkService:
 
     def get_state(self, force_refresh: bool = False) -> NetworkState:
         if not self._mock:
-            import time
-
             now = time.monotonic()
             if force_refresh or (now - self._last_update > 3.0):
                 self._detect_system_network()

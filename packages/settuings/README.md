@@ -161,6 +161,7 @@ An interactive standalone HTML mockup demonstrating the modernized 5-domain navi
 ```
 settuings/
 ├── core/                   # Pydantic data models & exceptions
+│   └── settings_file.py    # The one reader and writer of ~/.config/settuings/settings.json
 ├── wm/                     # Pluggable Window Manager Abstraction Layer
 │   ├── base.py             # ABCs: WMBackend, WMOutputsManager, WMInputsManager, WMWorkspaceManager
 │   ├── registry.py         # Dynamic backend discovery and auto-detection
@@ -174,6 +175,7 @@ settuings/
 │   │   └── keybindings.py  # Keybinding parser, categories, and 'nop' disable overrides
 │   └── mock/               # In-memory simulated Sway environment for non-Sway systems
 ├── services/               # Generic Linux system services (WM-agnostic)
+│   ├── lazy.py             # LazyState: a service's first probe waits for its first read
 │   ├── appearance.py       # On-disk theme/icon discovery + GTK3/4 INI & gsettings sync
 │   ├── edid.py             # DRM EDID parsing: HDR static metadata & BT.2020 colorimetry
 │   ├── audio.py            # PipeWire (wpctl) / PulseAudio (pactl)
@@ -186,7 +188,35 @@ settuings/
     ├── styles/             # Textual CSS styles (settuings.tcss)
     ├── widgets/            # DisplayLayoutCanvas, ValueStepper, Sidebar, StatusCard
     └── views/              # Displays, WM, Inputs, Audio, Network, Power, Appearance, Services, System
+        └── base.py         # SettuingsView: the header, the deferred load, the error panel
 ```
+
+### How a menu loads
+
+Every screen in the app is a `SettuingsView`, and the one thing that class is
+for is the order in which a menu appears:
+
+1. `compose()` yields the heading and an empty body. It asks no service, so the
+   frame goes out immediately.
+2. On the next refresh, the subclass's `build()` runs and its widgets are
+   mounted into that body. `build()` is where the `wpctl`, `nmcli` or
+   `/usr/share/applications` work happens, which is why it happens second.
+3. `after_build()` fills in what `build()` yielded -- a `DataTable`'s rows, a
+   `ProgressBar`'s value. It runs after each rebuild, which is why it is not
+   `on_mount()`: that fires once, while the body is still empty.
+
+Entering a view runs `build()` again, and forgets what its services read first,
+so a screen never shows you the volume from the last time you looked. The
+consequence for a subclass is that anything the *user* chose -- a search term,
+a filter, a selected row -- lives on the view and is drawn from there, while
+anything the *machine* said is read fresh.
+
+Services and views are both built on first use (`_SERVICE_SPECS` and
+`_VIEW_SPECS` in [`app.py`](settuings/ui/app.py) name them as strings, so
+starting the app imports neither), and a service's first probe waits for the
+first read of its state ([`lazy.py`](settuings/services/lazy.py)). Together
+that is the difference between a cold start that runs ten subprocesses before
+drawing anything and one that runs none.
 
 ## Features Adapted from SwayDesk
 

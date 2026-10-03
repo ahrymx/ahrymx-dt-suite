@@ -6,9 +6,10 @@ import logging
 from typing import TYPE_CHECKING
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Label, Static, Switch
 
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 
 if TYPE_CHECKING:
@@ -17,69 +18,23 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-class BluetoothView(VerticalScroll):
+class BluetoothView(SettuingsView):
     """Bluetooth connection, discovery, and peripheral management view."""
 
-    DEFAULT_CSS = """
-    BluetoothView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    BluetoothView .field-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    BluetoothView .field-label {
-        width: 24;
-        height: 3;
-        content-align: left middle;
-        color: $text-muted;
-    }
-    BluetoothView .field-control {
-        width: 44;
-    }
-    BluetoothView .bt-notice {
-        height: auto;
-        margin-bottom: 1;
-        color: $text-muted;
-    }
-    BluetoothView .bt-warning {
-        color: $warning;
-    }
-    BluetoothView .action-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    BluetoothView .action-row Button {
-        margin-right: 1;
-    }
-    BluetoothView #table-paired-devices, BluetoothView #table-discovered-devices {
-        height: auto;
-        min-height: 6;
-        margin-bottom: 1;
-    }
-    """
+    view_title = "Bluetooth"
+    view_subtitle = "Controllers, pairing, and connected audio and input devices"
 
     def __init__(self, bluetooth_service: BluetoothService, id: str | None = None) -> None:
         super().__init__(id=id)
         self.service = bluetooth_service
 
-    def compose(self) -> ComposeResult:
+    def build(self) -> ComposeResult:
         state = self.service.get_state()
-
-        with Vertical(classes="view-header"):
-            yield Label("ᛒ  Bluetooth Settings", classes="view-heading")
-            yield Label(
-                "Manage Bluetooth controllers, pair accessories, and connect audio and input devices",
-                classes="view-subheading",
-            )
 
         with StatusCard("Bluetooth Controller & Radio"):
             if not state.backend_installed:
                 yield Label(
-                    "⚠️  bluetoothctl (BlueZ) is not installed in PATH. "
+                    "bluetoothctl (BlueZ) is not installed in PATH. "
                     "Install the bluez package to manage Bluetooth devices.",
                     classes="bt-notice bt-warning",
                 )
@@ -89,23 +44,23 @@ class BluetoothView(VerticalScroll):
                     classes="bt-notice",
                 )
 
-            with Horizontal(classes="field-row"):
+            with Horizontal(classes="value-row"):
                 yield Label("Adapter Controller:", classes="field-label")
                 if state.has_adapter:
                     dev_str = state.adapter_name or "hci0"
                     if state.adapter_mac:
                         dev_str += f" ({state.adapter_mac})"
-                    yield Static(f"[bold green]{dev_str}[/]", id="lbl-bt-adapter", classes="field-control")
+                    yield Static(f"[bold green]{dev_str}[/]", id="lbl-bt-adapter", classes="field-value")
                 else:
-                    yield Static("[dim]No adapter detected[/]", id="lbl-bt-adapter", classes="field-control")
+                    yield Static("[dim]No adapter detected[/]", id="lbl-bt-adapter", classes="field-value")
 
-            with Horizontal(classes="field-row"):
+            with Horizontal(classes="value-row"):
                 yield Label("Backend Utility:", classes="field-label")
                 if state.backend_installed:
                     path_str = f" ({state.backend_path})" if state.backend_path else ""
-                    yield Static(f"[bold green]● bluetoothctl{path_str}[/]", id="lbl-bt-backend", classes="field-control")
+                    yield Static(f"[bold green]● bluetoothctl{path_str}[/]", id="lbl-bt-backend", classes="field-value")
                 else:
-                    yield Static("[bold red]⚠ bluetoothctl not found[/]", id="lbl-bt-backend", classes="field-control")
+                    yield Static("[bold red]⚠ bluetoothctl not found[/]", id="lbl-bt-backend", classes="field-value")
 
             with Horizontal(classes="field-row"):
                 yield Label("Bluetooth Radio:", classes="field-label")
@@ -132,12 +87,12 @@ class BluetoothView(VerticalScroll):
                 )
 
         with StatusCard("Paired & Connected Devices"):
-            with Horizontal(classes="action-row"):
+            with Horizontal(classes="actions-row"):
                 yield Button("Connect", id="btn-bt-connect", variant="success", disabled=not state.powered)
                 yield Button("Disconnect", id="btn-bt-disconnect", variant="warning", disabled=not state.powered)
                 yield Button("Remove / Unpair", id="btn-bt-remove", variant="error", disabled=not state.powered)
                 yield Button("Trust Device", id="btn-bt-trust", variant="primary", disabled=not state.powered)
-                yield Button("Refresh 🔄", id="btn-bt-refresh-paired", variant="default", disabled=not state.powered)
+                yield Button("Refresh", id="btn-bt-refresh-paired", variant="default", disabled=not state.powered)
 
             table_paired = DataTable(id="table-paired-devices")
             table_paired.cursor_type = "row"
@@ -145,19 +100,19 @@ class BluetoothView(VerticalScroll):
             yield table_paired
 
         with StatusCard("Available & Discovered Devices"):
-            with Horizontal(classes="action-row"):
-                yield Button("Scan for Devices 🔄", id="btn-bt-scan", variant="primary", disabled=not state.powered)
+            with Horizontal(classes="actions-row"):
+                yield Button("Scan for Devices", id="btn-bt-scan", variant="primary", disabled=not state.powered)
                 yield Button("Pair & Connect", id="btn-bt-pair", variant="success", disabled=not state.powered)
                 yield Button("Connect", id="btn-bt-connect-disc", variant="default", disabled=not state.powered)
-                yield Button("Remove / Forget ✕", id="btn-bt-remove-disc", variant="error", disabled=not state.powered)
-                yield Button("Clear Stale Cache 🗑", id="btn-bt-clear-stale", variant="default", disabled=not state.powered)
+                yield Button("Remove / Forget", id="btn-bt-remove-disc", variant="error", disabled=not state.powered)
+                yield Button("Clear Stale Cache", id="btn-bt-clear-stale", variant="default", disabled=not state.powered)
 
             table_discovered = DataTable(id="table-discovered-devices")
             table_discovered.cursor_type = "row"
             table_discovered.zebra_stripes = True
             yield table_discovered
 
-    def on_mount(self) -> None:
+    def after_build(self) -> None:
         logger.info("Bluetooth manager view loaded.")
         self._refresh_tables()
 

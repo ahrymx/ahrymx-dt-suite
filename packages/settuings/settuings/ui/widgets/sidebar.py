@@ -133,6 +133,10 @@ class Sidebar(Widget):
         self._current_category = current_category
         self._has_battery = has_battery
         self._wm_name = wm_name
+        self._active_domain: str | None = None
+        # How many highlight changes this widget made itself and is still
+        # waiting to hear about. See _move_highlight.
+        self._echoes = 0
 
     @staticmethod
     def _parse_wm_name(wm_name: str) -> tuple[str, str]:
@@ -173,32 +177,37 @@ class Sidebar(Widget):
 
     def on_mount(self) -> None:
         self._mounted_ready = False
-        try:
-            ol = self.query_one("#sidebar-list", OptionList)
-            domain_id, _ = resolve_domain_and_subcat(self._current_category)
-            self._active_domain = domain_id
-            for idx, domain in enumerate(DOMAINS):
-                if domain.id == domain_id:
-                    ol.highlighted = idx
-                    break
-        except Exception:
-            pass
+        self._move_highlight(self._current_category)
         self._mounted_ready = True
 
     def select_category(self, cat_id: str) -> None:
         """Update highlighted option when category changes externally."""
+        self._move_highlight(cat_id)
+
+    def _move_highlight(self, cat_id: str) -> None:
+        """Point the list at `cat_id`'s domain without reporting it back.
+
+        Moving the highlight makes the OptionList announce a highlight, and
+        announcing one is how this widget asks the app to navigate. Left
+        unchecked that is a loop: the app navigates, tells the sidebar where it
+        went, the sidebar announces it as a fresh choice, and the app navigates
+        again -- which it did, forever, between whichever two domains were in
+        flight. Each move this widget makes itself is counted, and the
+        announcement it causes is swallowed.
+        """
         self._current_category = cat_id
+        domain_id, _ = resolve_domain_and_subcat(cat_id)
+        self._active_domain = domain_id
         try:
             ol = self.query_one("#sidebar-list", OptionList)
-            domain_id, _ = resolve_domain_and_subcat(cat_id)
-            self._active_domain = domain_id
-            for idx, domain in enumerate(DOMAINS):
-                if domain.id == domain_id:
-                    if ol.highlighted != idx:
-                        ol.highlighted = idx
-                    break
         except Exception:
-            pass
+            return
+        for idx, domain in enumerate(DOMAINS):
+            if domain.id == domain_id:
+                if ol.highlighted != idx:
+                    self._echoes += 1
+                    ol.highlighted = idx
+                break
 
     def on_option_list_option_selected(self, event: OptionList.OptionSelected) -> None:
         cat_id = str(event.option.id)
@@ -207,10 +216,13 @@ class Sidebar(Widget):
         self.post_message(self.CategorySelected(cat_id))
 
     def on_option_list_option_highlighted(self, event: OptionList.OptionHighlighted) -> None:
+        if self._echoes > 0:
+            self._echoes -= 1
+            return
         if not getattr(self, "_mounted_ready", False):
             return
         cat_id = str(event.option.id)
-        if cat_id == getattr(self, "_active_domain", None):
+        if cat_id == self._active_domain:
             return
         self._active_domain = cat_id
         self._current_category = cat_id

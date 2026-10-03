@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Button, Input, Label, Select, Static
 
 from settuings.services.xdg_mime import (
@@ -11,65 +11,15 @@ from settuings.services.xdg_mime import (
     PortalManager,
     UserDirsManager,
 )
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 
 
-class DefaultAppsView(VerticalScroll):
+class DefaultAppsView(SettuingsView):
     """View for configuring default applications, XDG user dirs, and desktop portals."""
 
-    DEFAULT_CSS = """
-    DefaultAppsView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    DefaultAppsView .field-hint {
-        color: $text-muted;
-        margin-bottom: 1;
-    }
-    DefaultAppsView .role-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    DefaultAppsView .role-label {
-        width: 22;
-        color: $text;
-        text-style: bold;
-    }
-    DefaultAppsView .role-select {
-        width: 44;
-    }
-    DefaultAppsView .dir-row {
-        height: 3;
-        align: left middle;
-        margin-bottom: 1;
-    }
-    DefaultAppsView .dir-label {
-        width: 22;
-        color: $text-muted;
-    }
-    DefaultAppsView .dir-input {
-        width: 50;
-        height: 3;
-    }
-    DefaultAppsView #actions-user-dirs {
-        height: 3;
-        margin-top: 1;
-        align: left middle;
-    }
-    DefaultAppsView #portal-status-box {
-        height: auto;
-        margin-bottom: 1;
-        padding: 1;
-        background: $surface;
-        border: round $surface-lighten-1;
-    }
-    DefaultAppsView #actions-portal {
-        height: 3;
-        margin-top: 1;
-        align: left middle;
-    }
-    """
+    view_title = "Default Applications"
+    view_subtitle = "Default handlers, user directories, and Wayland desktop portals"
 
     def __init__(
         self,
@@ -84,14 +34,7 @@ class DefaultAppsView(VerticalScroll):
         self.portal_mgr = portal_manager or PortalManager()
         self._loaded_defaults: dict[str, str] = {}
 
-    def compose(self) -> ComposeResult:
-        with Vertical(classes="view-header"):
-            yield Label("⭐  Default Applications & XDG", classes="view-heading")
-            yield Label(
-                "Configure default system applications, user directories, and Wayland desktop portals",
-                classes="view-subheading",
-            )
-
+    def build(self) -> ComposeResult:
         with StatusCard("Default Applications"):
             yield Label(
                 "Assign standard default applications for common tasks via xdg-mime.",
@@ -99,9 +42,9 @@ class DefaultAppsView(VerticalScroll):
             )
             for role in self.mime_mgr.roles():
                 label_text = self.mime_mgr.role_label(role)
-                with Horizontal(classes="role-row", id=f"row-role-{role}"):
-                    yield Label(f"{label_text}:", classes="role-label")
-                    yield Select([], id=f"sel-role-{role}", classes="role-select", allow_blank=True)
+                with Horizontal(classes="field-row"):
+                    yield Label(f"{label_text}:", classes="field-label")
+                    yield Select([], id=f"sel-role-{role}", classes="field-control", allow_blank=True)
 
         with StatusCard("XDG User Directories"):
             yield Label(
@@ -117,11 +60,11 @@ class DefaultAppsView(VerticalScroll):
                 ("XDG_VIDEOS_DIR", "Videos:"),
             ]
             for key, label_str in dir_fields:
-                with Horizontal(classes="dir-row"):
-                    yield Label(label_str, classes="dir-label")
-                    yield Input(id=f"input-dir-{key}", classes="dir-input")
+                with Horizontal(classes="field-row"):
+                    yield Label(label_str, classes="field-label")
+                    yield Input(id=f"input-dir-{key}", classes="field-control")
 
-            with Horizontal(id="actions-user-dirs"):
+            with Horizontal(classes="actions-row"):
                 yield Button("Save Directories", variant="primary", id="btn-save-user-dirs")
 
         with StatusCard("Desktop Portals Integration"):
@@ -130,12 +73,12 @@ class DefaultAppsView(VerticalScroll):
                 "share screens, and open file choosers.",
                 classes="field-hint",
             )
-            yield Static(id="portal-status-box")
-            with Horizontal(id="actions-portal"):
+            yield Static(id="portal-status-box", classes="info-panel")
+            with Horizontal(classes="actions-row"):
                 yield Button("Fix / Repair Portals", variant="warning", id="btn-fix-portals")
                 yield Button("Refresh Status", id="btn-refresh-portals")
 
-    def on_mount(self) -> None:
+    def after_build(self) -> None:
         self._refresh_default_apps()
         self._refresh_user_dirs()
         self._refresh_portals_status()

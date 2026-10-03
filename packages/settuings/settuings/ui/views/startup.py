@@ -5,11 +5,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from textual.app import ComposeResult
-from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Label
 
 from settuings.services.autostart import XdgAutostartEntry, XdgAutostartManager
 from settuings.ui.dialogs.startup_dialog import StartupCommandDialog, XdgAutostartDialog
+from settuings.ui.views.base import SettuingsView
 from settuings.ui.widgets.status_card import StatusCard
 from settuings.wm.sway.startup import StartupEntry
 
@@ -17,37 +18,11 @@ if TYPE_CHECKING:
     from settuings.wm.base import WMBackend
 
 
-class StartupView(VerticalScroll):
+class StartupView(SettuingsView):
     """Configuration view for Sway startup directives and XDG desktop autostart."""
 
-    DEFAULT_CSS = """
-    StartupView {
-        padding: 1 2;
-        height: 1fr;
-    }
-    StartupView .field-hint {
-        color: $text-muted;
-        margin-bottom: 1;
-    }
-    StartupView .actions-row {
-        height: 3;
-        margin-top: 1;
-        align: left middle;
-    }
-    StartupView .actions-row Button {
-        margin-right: 2;
-    }
-    StartupView #table-sway-startup {
-        height: 9;
-        min-height: 6;
-        margin-bottom: 1;
-    }
-    StartupView #table-xdg-autostart {
-        height: 9;
-        min-height: 6;
-        margin-bottom: 1;
-    }
-    """
+    view_title = "Startup & Autostart"
+    view_subtitle = "Programs and scripts launched with your session"
 
     def __init__(
         self,
@@ -62,17 +37,11 @@ class StartupView(VerticalScroll):
         self._xdg_entries: list[XdgAutostartEntry] = []
 
     def update_wm_backend(self, wm_backend: WMBackend) -> None:
+        """Take a different backend and read the whole view from it again."""
         self.wm = wm_backend
-        self._refresh_sway_table()
+        self.rebuild()
 
-    def compose(self) -> ComposeResult:
-        with Vertical(classes="view-header"):
-            yield Label("🚀  Startup & Autostart", classes="view-heading")
-            yield Label(
-                "Manage programs and scripts launched automatically when Sway or your desktop session starts",
-                classes="view-subheading",
-            )
-
+    def build(self) -> ComposeResult:
         with StatusCard("Sway Startup Directives"):
             yield Label(
                 "Commands managed in settuings-startup.conf. "
@@ -80,7 +49,7 @@ class StartupView(VerticalScroll):
                 classes="field-hint",
             )
             yield DataTable(id="table-sway-startup", cursor_type="row")
-            with Horizontal(classes="actions-row", id="sway-actions-row"):
+            with Horizontal(classes="actions-row"):
                 yield Button("+ Add Command", variant="success", id="btn-sway-add")
                 yield Button("Edit", variant="primary", id="btn-sway-edit")
                 yield Button("Delete", variant="error", id="btn-sway-delete")
@@ -95,13 +64,13 @@ class StartupView(VerticalScroll):
                 classes="field-hint",
             )
             yield DataTable(id="table-xdg-autostart", cursor_type="row")
-            with Horizontal(classes="actions-row", id="xdg-actions-row"):
+            with Horizontal(classes="actions-row"):
                 yield Button("+ Add App", variant="success", id="btn-xdg-add")
                 yield Button("Toggle Enabled", variant="primary", id="btn-xdg-toggle")
                 yield Button("Delete / Disable", variant="error", id="btn-xdg-delete")
                 yield Button("Refresh", id="btn-xdg-refresh")
 
-    def on_mount(self) -> None:
+    def after_build(self) -> None:
         table_sway = self.query_one("#table-sway-startup", DataTable)
         table_sway.add_columns("#", "Type", "Command")
 

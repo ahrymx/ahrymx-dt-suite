@@ -320,14 +320,14 @@ def test_sway_border_runtime_error_handling(tmp_path: Path):
 
 
 def test_appearance_and_power_settings_json_persistence(tmp_path: Path, monkeypatch):
-    import settuings.services.appearance as app_mod
-    import settuings.services.power as pwr_mod
+    import settuings.core.settings_file as settings_mod
     from settuings.services.appearance import AppearanceService
     from settuings.services.power import PowerService
 
+    # One patch, because there is one path: both services read and write the
+    # same file through settuings.core.settings_file.
     settings_file = tmp_path / "settings.json"
-    monkeypatch.setattr(app_mod, "_APP_SETTINGS_JSON", settings_file)
-    monkeypatch.setattr(pwr_mod, "_APP_SETTINGS_JSON", settings_file)
+    monkeypatch.setattr(settings_mod, "SETTINGS_PATH", settings_file)
 
     app_svc = AppearanceService()
     app_svc.set_tui_theme("catppuccin-latte")

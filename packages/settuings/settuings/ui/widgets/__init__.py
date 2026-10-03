@@ -1,18 +1,9 @@
-"""Custom widgets for settuings UI."""
+"""Custom widgets for the settuings UI.
 
-from settuings.ui.widgets.console_log import ConsoleLogPane, TextualLogHandler
-from settuings.ui.widgets.display_canvas import DisplayLayoutCanvas
-from settuings.ui.widgets.sidebar import Sidebar
-from settuings.ui.widgets.status_card import StatusCard
-from settuings.ui.widgets.subcat_ribbon import SubCategoryRibbon
-from settuings.ui.widgets.value_stepper import ValueStepper
+Deliberately empty of imports, for the reason given in
+`settuings/services/__init__.py`: the display canvas and the value stepper
+belong to two views each, and re-exporting them here imported both before the
+first frame of every other view.
 
-__all__ = [
-    "ConsoleLogPane",
-    "DisplayLayoutCanvas",
-    "Sidebar",
-    "StatusCard",
-    "SubCategoryRibbon",
-    "TextualLogHandler",
-    "ValueStepper",
-]
+Import a widget from its own module.
+"""

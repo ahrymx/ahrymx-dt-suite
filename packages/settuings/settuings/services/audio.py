@@ -11,6 +11,7 @@ import subprocess
 import time
 
 from settuings.core.models import AudioDevice, AudioState
+from settuings.services.lazy import LazyState
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +70,10 @@ _MOCK_INPUT_DEVICES: list[AudioDevice] = [
 class AudioService:
     """Manages audio volume and endpoints using pactl, wpctl, or simulated fallback."""
 
+    # The first read runs pactl or wpctl -- six processes on a PipeWire box.
+    # Nothing here does that until something asks; see services/lazy.py.
+    _state = LazyState()
+
     def __init__(self, mock: bool = False):
         self._mock = mock
         self._backend_type = "mock" if mock else self._detect_backend()
@@ -87,9 +92,17 @@ class AudioService:
                 active_output_id="",
                 active_input_id="",
             )
-            self.get_state(force_refresh=True)
-            if not self._state.output_devices:
-                self._state = self._init_mock_state()
+
+    def _load_state(self) -> None:
+        if self._mock:
+            return
+        self._refresh_from_backend()
+        # A machine with a sound server that reports no sinks at all is more
+        # usefully shown as the demo device list than as an empty screen, which
+        # is what the constructor used to decide.
+        if not self._state.output_devices:
+            self._state = self._init_mock_state()
+            self._backend_type = "mock"
 
     def _init_mock_state(self) -> AudioState:
         outputs = [d.model_copy() for d in _MOCK_OUTPUT_DEVICES]
@@ -125,7 +138,12 @@ class AudioService:
         if not force_refresh and (now - self._last_update < 1.0):
             return self._state
 
-        self._last_update = now
+        self._refresh_from_backend()
+        return self._state
+
+    def _refresh_from_backend(self) -> None:
+        """Ask the sound server, falling back to the other client if one fails."""
+        self._last_update = time.time()
 
         if self._backend_type == "pactl":
             success = self._update_from_pactl()
@@ -137,8 +155,6 @@ class AudioService:
             if not success and shutil.which("pactl"):
                 self._backend_type = "pactl"
                 self._update_from_pactl()
-
-        return self._state
 
     def _update_from_pactl(self) -> bool:
         try:
