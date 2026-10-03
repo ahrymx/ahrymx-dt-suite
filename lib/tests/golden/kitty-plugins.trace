@@ -172,26 +172,11 @@ PACKAGE kitty-plugins
       d @SCRATCH@/othermode/config/kitty
       d @SCRATCH@/othermode/config/kitty/kittens
       d @SCRATCH@/othermode/config/kitty/kittens/keybindings
-      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache
-      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/v
-      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/v/cache
-      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache
-      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/0.16.6
       d @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples
       d @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples/presets
       d @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings
       d @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets
       d @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/.gitignore
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/CACHEDIR.TAG
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/README.md
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/v/cache/lastfailed
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.pytest_cache/v/cache/nodeids
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/.gitignore
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/0.16.6/10039379516043161406
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/0.16.6/3286032883980466032
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/0.16.6/4656776314151017054
-      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/.ruff_cache/CACHEDIR.TAG
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/LICENSE
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/README.md
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/check.sh

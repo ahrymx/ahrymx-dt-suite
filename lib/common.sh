@@ -245,26 +245,50 @@ lib_link_or_copy() {
     fi
 }
 
-# Byte-compiled Python is not part of any package's payload.
+# A developer tool's cache is not part of any package's payload.
 #
-# lib_remove_dir_if_ours already excludes __pycache__ and *.pyc from the
-# identity test it uses to decide whether an installed tree is ours, so the
-# two halves of this library disagreed: the copy put caches in, the removal
-# refused to look at them. kitty-plugins is the package that shows it -- a
-# --copy install placed 27 cache entries in the user's kitty config, named
-# after the interpreter AND the test runner that produced them
-# (__pycache__/test_cli.cpython-313-pytest-9.1.1.pyc), so what landed there
-# depended on whether the suite had been run and under which pytest. An
-# installed tree should not have that property, and a golden trace recording
-# it is a false CI failure waiting for the first clean clone.
+# lib_remove_dir_if_ours already excludes these from the identity test it uses
+# to decide whether an installed tree is ours, so the two halves of this
+# library disagreed: the copy put caches in, the removal refused to look at
+# them. kitty-plugins is the package that shows it -- its `dir` row copies the
+# whole package directory, so a --copy install placed 27 cache entries in the
+# user's kitty config, named after the interpreter AND the test runner that
+# produced them (__pycache__/test_cli.cpython-313-pytest-9.1.1.pyc), so what
+# landed there depended on whether the suite had been run and under which
+# pytest. An installed tree should not have that property, and a golden trace
+# recording it is a false CI failure waiting for the first clean clone.
 #
+# That failure then happened anyway, for .pytest_cache and .ruff_cache: the
+# list was written out twice as literal `find` predicates and twice more as
+# literal `--exclude=` flags, and the two newer names were added to none of
+# the four. So the names live here once, and the three places that must agree
+# about them read this array instead of spelling it out. A `dir` row copying a
+# package root -- which is where a tool drops its cache -- is the normal case,
+# not kitty-plugins being unusual.
+#
+# Directory names only: *.pyc is handled separately below, because a glob is
+# not a directory name and `find -name` needs it as -type f.
+LIB_CACHE_DIRS=(__pycache__ .pytest_cache .ruff_cache .mypy_cache)
+
+# The same list as the `--exclude=` flags diff wants, so a caller can compare
+# two trees by the same rule the copy places them by. Printed one per line
+# because that is what "$(...)" word splitting wants and none of the names
+# contain whitespace.
+lib_cache_excludes() {
+    local name
+    for name in "${LIB_CACHE_DIRS[@]}"; do
+        printf -- '--exclude=%s\n' "$name"
+    done
+    printf -- '--exclude=%s\n' '*.pyc'
+}
+
 # The prune is after the copy because cp has no --exclude and rsync is not
 # installed on a bare Debian; find and rm are essential packages, so this
 # needs no dependency decision. In link mode there is nothing to do -- the
 # symlink does not duplicate the caches, and they stay regenerable in the
 # checkout where they belong.
 lib_prune_caches() {
-    local dest="$1"
+    local dest="$1" name
 
     # A dry run copied nothing, so there is nothing to prune and nothing to
     # say about it. Returning before the `find` also keeps the dry-run
@@ -272,7 +296,9 @@ lib_prune_caches() {
     [ "$LIB_DRY" -eq 1 ] && return 0
     [ -d "$dest" ] || return 0
 
-    find "$dest" -depth -type d -name __pycache__ -exec rm -r -f -- '{}' + 2>/dev/null || true
+    for name in "${LIB_CACHE_DIRS[@]}"; do
+        find "$dest" -depth -type d -name "$name" -exec rm -r -f -- '{}' + 2>/dev/null || true
+    done
     find "$dest" -type f -name '*.pyc' -delete 2>/dev/null || true
 }
 
@@ -504,9 +530,9 @@ lib_remove_if_ours() {
 # habit. The guard is a full tree comparison, so a single edited byte anywhere
 # in the tree means it is kept.
 #
-# __pycache__ is excluded because running a Python kitten creates it inside the
-# installed copy; without that, a tree we did install would never compare equal
-# once it had been used.
+# The caches lib_prune_caches names are excluded because running a Python
+# kitten creates one inside the installed copy; without that, a tree we did
+# install would never compare equal once it had been used.
 lib_remove_dir_if_ours() {
     local dest="$1" src="$2"
 
@@ -518,7 +544,9 @@ lib_remove_dir_if_ours() {
         return 0
     fi
 
-    if [ -d "$src" ] && diff -rq --exclude=__pycache__ --exclude='*.pyc' \
+    local excludes
+    mapfile -t excludes < <(lib_cache_excludes)
+    if [ -d "$src" ] && diff -rq "${excludes[@]}" \
         -- "$src" "$dest" >/dev/null 2>&1; then
         run rm -r -f -- "$dest"
         say "  removed $dest"
@@ -860,6 +888,12 @@ lib_payload_remove() {
 _lib_payload_state() {
     local kind="$1" a="$2" b="$3"
 
+    # Only the dir arm reads this, but it is built here so that arm stays a
+    # single condition. Not named _PL_* : that prefix belongs to the globals
+    # _lib_payload_split writes, and this is a local.
+    local excludes=()
+    mapfile -t excludes < <(lib_cache_excludes)
+
     case "$kind" in
         file|legacy)
             if [ ! -e "$b" ] && [ ! -L "$b" ]; then
@@ -891,7 +925,7 @@ _lib_payload_state() {
                     printf 'modified'
                 fi
             elif [ -d "$a" ] && [ -d "$b" ] \
-                && diff -rq --exclude=__pycache__ --exclude='*.pyc' \
+                && diff -rq "${excludes[@]}" \
                     -- "$a" "$b" >/dev/null 2>&1; then
                 printf 'installed'
             else

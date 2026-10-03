@@ -160,7 +160,27 @@ def test_save_reports_when_waybar_is_not_installed(tmp_path):
     assert service.answers_path.is_file(), "the answers must survive being unapplied"
 
 
+# Mocking subprocess.run is not enough on its own: every call in the service is
+# gated behind shutil.which, so on a machine without pkill/pgrep/systemctl the
+# method returns before the mock is ever consulted. These two passed on a
+# developer box and failed in CI for exactly that reason -- they took a
+# `monkeypatch` fixture and never used it, which is the shape of the bug. The
+# tool list is stated by the test now, per test_bluetooth.py and
+# test_xdg_mime.py, so what is asserted does not depend on the host.
+#
+# Mutants run against service.py, measured:
+#
+#    1  drop the pkill guard from reload_waybar
+#    1  drop the systemctl guard from is_running
+#
+# The second measured ZERO until the test stopped checking only the return
+# value -- see its docstring. Asserting that nothing was run is what catches a
+# missing guard; asserting the result cannot, because the unguarded command
+# gives the right answer by accident.
+
+
 def test_waybar_service_reload(monkeypatch):
+    monkeypatch.setattr("shutil.which", lambda cmd: f"/usr/bin/{cmd}")
     service = WaybarConfigService()
 
     with patch("subprocess.run") as mock_run:
@@ -170,12 +190,43 @@ def test_waybar_service_reload(monkeypatch):
         assert "SIGUSR2" in msg
 
 
+def test_waybar_service_reload_without_the_tools(monkeypatch):
+    """No pkill and no systemctl: it reports failure rather than claiming one."""
+    monkeypatch.setattr("shutil.which", lambda cmd: None)
+    service = WaybarConfigService()
+
+    with patch("subprocess.run") as mock_run:
+        ok, msg = service.reload_waybar()
+
+    assert ok is False
+    assert "not found" in msg
+    # Nothing to run, so nothing should have been run.
+    mock_run.assert_not_called()
+
+
 def test_waybar_service_is_running(monkeypatch):
+    monkeypatch.setattr("shutil.which", lambda cmd: f"/usr/bin/{cmd}")
     service = WaybarConfigService()
 
     with patch("subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0, stdout="active\n")
         assert service.is_running() is True
+
+
+def test_waybar_service_is_not_running_without_the_tools(monkeypatch):
+    """Nothing to ask means not running, and nothing is asked.
+
+    The assert_not_called is the part that bites. Checking only the False
+    return measured ZERO against a dropped shutil.which guard: the real
+    systemctl then ran, said something other than "active" on a box with no
+    user session, and the test passed for a reason it was not testing.
+    """
+    monkeypatch.setattr("shutil.which", lambda cmd: None)
+
+    with patch("subprocess.run") as mock_run:
+        assert WaybarConfigService().is_running() is False
+
+    mock_run.assert_not_called()
 
 
 def test_waybar_plugin_instance():

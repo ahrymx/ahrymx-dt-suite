@@ -17,8 +17,8 @@
 # the two-statement drift it replaces: a user would read --status, run
 # --uninstall, and be told nothing happened.
 #
-# Thirteen mutants were run against lib/common.sh. Every one turns this file red,
-# and the counts below are measured, not estimated:
+# Seventeen mutants were run against lib/common.sh. Every one turns this file
+# red, and the counts below are measured, not estimated:
 #
 #   9  drop the byte-equality arm from _lib_dest_is_ours -- a copy install
 #      becomes unremovable, which is the bug that reported "0 removed, 7 kept"
@@ -26,13 +26,20 @@
 #      reclaiming the file an older version copied under the old name
 #   7  make _lib_payload_required return 0 for app and legacy -- a clean
 #      install with no crash log then reports partial instead of installed
+#   6  drop .pytest_cache and .ruff_cache from LIB_CACHE_DIRS -- the state CI
+#      actually failed in, with both landing in the user's kitty config
 #   5  have lib_payload_remove rm a block row's file instead of its block --
 #      the user's rc is deleted
+#   5  stop pruning caches after a copy -- what a --copy install places then
+#      depends on whether the test suite had been run first
 #   3  drop the proof file from lib_remove_built_dir_if_ours -- any directory
 #      at the venv path is then "ours" and gets rm -rf'd
 #   3  drop the legacy case from lib_payload_install -- upgrading leaves the
 #      old name next to the new one, which is both cpu-sensors.sh and
 #      cpu-sensors.py on the machine
+#   3  drop the directory excludes from lib_cache_excludes -- a tree we
+#      installed stops comparing equal the moment anything runs in it
+#   3  drop the *.pyc exclude from lib_cache_excludes
 #   2  drop `grep -qF -- "$a"` from gen's status test
 #   2  remove the _lib_assert_not_query guard from run
 #   2  make lib_parse_common_args forget --status
@@ -40,13 +47,21 @@
 #      under a name we used to use is deleted
 #   1  drop `[ ! -L "$dest" ]` from lib_remove_generated_if_ours
 #   1  iterate lib_payload_remove forwards
-#   1  stop excluding __pycache__ from the dir identity diff
+#   1  prune in link mode as well -- the library deletes a cache out of the
+#      user's own checkout, which is not its to touch
 #
 # Two of those were written first and bit nothing: the marker mutant and the
 # symlink mutant. Both are status/removal disagreements, and the per-behaviour
 # checks could not see either, because each half was only ever compared against
 # the filesystem. That is why the round-trip sweep at the bottom exists, and
 # why it is the part of this file to extend rather than the sections above.
+#
+# A third bit nothing on the first attempt: the LIB_CACHE_DIRS mutant above,
+# which is the one that had already reached CI. The cache checks looped over
+# "${LIB_CACHE_DIRS[@]}", so removing a name removed it from the expectations
+# too and four checks quietly became one. It measures 6 now because the names
+# are written out in the test. Any check that asks the library what to expect
+# is worth re-reading for the same fault.
 #
 # Deliberately no `set -e`: every check runs, so one failure does not hide the
 # rest.
@@ -263,6 +278,92 @@ is "status calls a present app file installed" "installed" \
     "$(state "app|-|$DEST/app/crash.log")"
 
 #============================================================================
+# A developer tool's cache is not payload
+#============================================================================
+# The identity diff has excluded __pycache__ since the 27-cache-file incident,
+# but nothing ever checked the other half -- that the copy does not place one.
+# So .pytest_cache and .ruff_cache were absent from all four literal lists and
+# landed in the user's kitty config for a year, and the golden trace recorded
+# them, so CI passed on a box that had run the suite and failed on a clean
+# clone. Both halves now read LIB_CACHE_DIRS, and both halves are checked here.
+#
+# Seeded and cleaned up in place: every other dir check in this file compares
+# $SRC/tree against a copy of itself, and a cache left behind would make them
+# pass for a reason they are not testing.
+#
+# The names are written out here rather than read from LIB_CACHE_DIRS. Reading
+# the list measured ZERO against the mutant that matters -- deleting a name
+# from the library also deleted it from the loop, so the suite tested four
+# names, then one, and passed both times. A test that asks the code under test
+# what to expect cannot catch the code under test forgetting something. So the
+# list is stated twice on purpose, and the check below is what keeps the two
+# copies honest.
+cache_names=(__pycache__ .pytest_cache .ruff_cache .mypy_cache)
+
+for _cache in "${cache_names[@]}"; do
+    is "the library's cache list names $_cache" "0" \
+        "$( printf '%s\n' "${LIB_CACHE_DIRS[@]}" | grep -qxF -- "$_cache" && echo 0 || echo 1 )"
+done
+for _cache in "${cache_names[@]}"; do
+    mkdir -p "$SRC/tree/$_cache/inner"
+    printf 'a tool wrote this\n' > "$SRC/tree/$_cache/CACHEDIR.TAG"
+    printf 'and this\n'          > "$SRC/tree/$_cache/inner/entry"
+done
+printf 'bytecode\n' > "$SRC/tree/one.cpython-313.pyc"
+
+reset_dest
+mkdir -p "$DEST/config"
+PAYLOAD=("dir|$SRC/tree|$DEST/config/tree")
+LIB_MODE="copy"
+lib_payload_install > "$SCRATCH/install-caches.log" 2>&1
+
+for _cache in "${cache_names[@]}"; do
+    is "a copy install does not place $_cache" "1" \
+        "$( [ -e "$DEST/config/tree/$_cache" ] && echo 0 || echo 1 )"
+done
+is "a copy install does not place a .pyc" "" \
+    "$(find "$DEST/config/tree" -name '*.pyc' -print -quit)"
+
+# The guard against passing by installing nothing at all.
+is "and the tree itself still arrives" "one" \
+    "$(cat "$DEST/config/tree/one")"
+is "including what is nested in it" "two" \
+    "$(cat "$DEST/config/tree/nested/two")"
+
+# The two halves agreeing is the point: the source has the caches, the
+# destination does not, and that difference must not make the tree foreign.
+is "a tree installed without the caches still reads installed" "installed" \
+    "$(state "dir|$SRC/tree|$DEST/config/tree")"
+lib_payload_remove > "$SCRATCH/remove-caches.log" 2>&1
+is "and removal agrees it is ours" "1" \
+    "$( [ -e "$DEST/config/tree" ] && echo 0 || echo 1 )"
+
+# Link mode prunes nothing, because the only thing it could reach is the
+# user's own checkout -- deleting a cache out of the repo being installed from
+# would be this library reaching somewhere it has no business.
+reset_dest
+mkdir -p "$DEST/config"
+LIB_MODE="link"
+lib_payload_install > "$SCRATCH/install-caches-link.log" 2>&1
+is "a link install leaves the checkout's caches alone" "0" \
+    "$( [ -d "$SRC/tree/__pycache__" ] && echo 0 || echo 1 )"
+
+for _cache in "${cache_names[@]}"; do
+    rm -rf "$SRC/tree/$_cache"
+done
+rm -f "$SRC/tree/one.cpython-313.pyc"
+
+# Put back the fully-installed destination the next section inherits, rather
+# than leaving it holding this section's one-row payload.
+reset_dest
+full_payload
+mkdir -p "$DEST/bin" "$DEST/applications" "$DEST/config"
+LIB_MODE="copy"
+lib_payload_install > "$SCRATCH/install-copy-again.log" 2>&1
+place_nongeneric > /dev/null 2>&1
+printf 'crashed\n' > "$DEST/app/crash.log"
+
+#============================================================================
 # Verdicts
 #============================================================================
 
@@ -449,13 +550,18 @@ reset_dest; mkdir -p "$DEST/config"
 cp -R -- "$SRC/tree" "$DEST/config/tree"
 rt "dir, copied"       installed "dir|$SRC/tree|$DEST/config/tree"
 
-# Byte-compiled Python appears inside a tree we installed as soon as anything
-# runs it, and must not make the tree look foreign; that disagreement put 27
-# cache files into a user's kitty config and would have left the tree behind.
+# A cache appears inside a tree we installed as soon as anything runs or lints
+# it, and must not make the tree look foreign; that disagreement put 27 cache
+# files into a user's kitty config and would have left the tree behind. Every
+# name in the list, not just __pycache__: the list grew twice without these
+# checks noticing, because __pycache__ was the only one spelled out.
 reset_dest; mkdir -p "$DEST/config"
 cp -R -- "$SRC/tree" "$DEST/config/tree"
-mkdir -p "$DEST/config/tree/__pycache__"
-printf 'bytecode\n' > "$DEST/config/tree/__pycache__/one.cpython-313.pyc"
+for _cache in "${LIB_CACHE_DIRS[@]}"; do
+    mkdir -p "$DEST/config/tree/$_cache"
+    printf 'a tool wrote this\n' > "$DEST/config/tree/$_cache/entry"
+done
+printf 'bytecode\n' > "$DEST/config/tree/one.cpython-313.pyc"
 rt "dir, copied then used" installed "dir|$SRC/tree|$DEST/config/tree"
 
 reset_dest; mkdir -p "$DEST/config/tree"
