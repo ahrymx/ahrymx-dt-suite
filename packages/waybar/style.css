@@ -1,7 +1,49 @@
 /* =============================================================================
    SettUings Waybar Stylesheet
-   Modern Floating Pill & Capsule Theme (Tokyo Night / Catppuccin Inspired)
+   Squared cards · mono foreground · one accent · colour only for state
+
+   Three rules hold this whole sheet together, and every section below is
+   downstream of them:
+
+   1. A module is a CARD: 2px radius, one hairline border, a flat surface.
+      No capsule, no drop shadow, no coloured glow -- the previous sheet put a
+      `0 4px 10px` shadow under all eleven of them and lit each one a different
+      colour on hover, which is the "bubble" look this replaces.
+   2. The FOREGROUND IS MONOCHROME. A module does not own a colour. The accent
+      marks what is active; everything else is @fg, or @fg-dim when it is
+      secondary (a window title), or @fg-off when it is switched off (muted,
+      disconnected, disabled).
+   3. COLOUR MEANS STATE. @warn and @alarm appear when something wants
+      attention -- charging, low, critical, recording, destructive -- and
+      nowhere else. If every module is coloured, none of them is.
+
+   Adding a module? Give it the card rule and no colour. It earns a colour the
+   day it has a state worth interrupting someone for.
    ============================================================================= */
+
+/* -----------------------------------------------------------------------------
+   The palette, in one place
+
+   @define-color is GTK's own, and the reason it is used here rather than
+   repeating hexes: rule 2 above is only true as long as there is one
+   foreground to point at. A module that wants its own colour has to come here
+   and justify it, which is the point.
+   ----------------------------------------------------------------------------- */
+@define-color bg        rgba(24, 25, 35, 0.92);   /* a card at rest           */
+@define-color bg-hi     rgba(38, 41, 56, 0.96);   /* a card under the pointer */
+@define-color line      rgba(255, 255, 255, 0.09); /* every card's hairline   */
+@define-color line-hi   rgba(255, 255, 255, 0.2);  /* ... under the pointer   */
+@define-color fill      rgba(255, 255, 255, 0.07); /* a flat child, hovered   */
+
+@define-color fg        #c4cbe0;   /* the one foreground            */
+@define-color fg-hi     #e7ecff;   /* the clock, and active text    */
+@define-color fg-dim    #868fa9;   /* secondary: the window title   */
+@define-color fg-off    #636c87;   /* muted, disconnected, disabled */
+@define-color on-fill   #14151e;   /* text on an accent/alarm fill  */
+
+@define-color accent    #7aa2f7;   /* active, and only active */
+@define-color warn      #e0af68;   /* wants attention soon    */
+@define-color alarm     #f7768e;   /* wants attention now, or is destructive */
 
 /* Universal font and reset */
 * {
@@ -9,14 +51,14 @@
     border-radius: 0;
     font-family: "JetBrains Mono", "Fira Code", "Noto Sans", monospace;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 500;
     min-height: 0;
 }
 
-/* Waybar root window - transparent to allow floating pill capsules */
+/* Waybar root window - transparent, so the cards are the only surfaces */
 window#waybar {
     background-color: transparent;
-    color: #c0caf5;
+    color: @fg;
     transition-property: background-color;
     transition-duration: 0.2s;
 }
@@ -27,7 +69,7 @@ window#waybar.hidden {
 }
 
 /* No cluster inset: the bar's own 4px margin is the whole gap to the screen
-   edge, so the first and last pills sit out at the edges where they were asked
+   edge, so the first and last cards sit out at the edges where they were asked
    to be. Splitting the inset between here and config.jsonc is what made the
    right-hand end sit 44px in from the edge while the left sat 22px in. */
 .modules-left {
@@ -40,9 +82,13 @@ window#waybar.hidden {
 }
 
 /* =============================================================================
-   Base Module Styling & Pill Containers
-   ============================================================================= */
+   The card
 
+   One rule for every module, stated once. The variants on each group id
+   (#power, #group.power, .power, #group-power) are not belt-and-braces: waybar
+   has named group widgets differently across versions, and all four forms are
+   kept so the sheet works on whichever one is installed.
+   ============================================================================= */
 #custom-settuings,
 #custom-wf-record,
 #workspaces,
@@ -60,18 +106,22 @@ window#waybar.hidden {
 #hardware,
 #group.hardware,
 .hardware,
-#group-hardware {
-    background-color: rgba(26, 27, 38, 0.88);
-    color: #c0caf5;
+#group-hardware,
+#apps,
+#group.apps,
+.apps,
+#group-apps {
+    background-color: @bg;
+    color: @fg;
     padding: 2px 10px;
-    margin: 1px 3px;
-    border-radius: 12px;
-    border: 1px solid rgba(122, 162, 247, 0.22);
-    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
-    transition: all 0.2s ease-in-out;
+    margin: 0 2px;
+    border: 1px solid @line;
+    border-radius: 2px;
+    transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
 }
 
-/* Hover effects for interactive pills */
+/* Hover: one step lighter, one step brighter hairline. That is the entire
+   interaction vocabulary -- no glow, no lift, no colour. */
 #custom-settuings:hover,
 #custom-wf-record:hover,
 #clock:hover,
@@ -86,45 +136,204 @@ window#waybar.hidden {
 #hardware:hover,
 #group.hardware:hover,
 .hardware:hover,
-#group-hardware:hover {
-    background-color: rgba(36, 40, 59, 0.95);
-    border-color: rgba(122, 162, 247, 0.6);
-    box-shadow: 0 4px 12px rgba(122, 162, 247, 0.25);
+#group-hardware:hover,
+#apps:hover,
+#group.apps:hover,
+.apps:hover,
+#group-apps:hover {
+    background-color: @bg-hi;
+    border-color: @line-hi;
+}
+
+/* A card that only holds other cards' worth of buttons -- the three drawers
+   and the workspace strip -- carries the border and lets its children be flat
+   inside it, so a drawer reads as one object and not as a row of boxes. */
+#workspaces,
+#power,
+#group.power,
+.power,
+#group-power,
+#hardware,
+#group.hardware,
+.hardware,
+#group-hardware,
+#apps,
+#group.apps,
+.apps,
+#group-apps {
+    padding: 2px 3px;
+}
+
+/* Every flat child of such a card: the drawer handles, the drawer actions, the
+   sensor readouts. Transparent until hovered, and the transparent border is
+   there so hovering does not change the widget's size. */
+#custom-apps,
+#custom-power,
+#custom-cpu,
+#custom-quit,
+#custom-lock,
+#custom-suspend,
+#custom-reboot,
+#custom-shutdown,
+#custom-wf-record-launch,
+#memory,
+#disk,
+#network.io,
+#network-io,
+.power-submodule,
+.apps-submodule:not(box),
+.hardware-submodule:not(box) {
+    background-color: transparent;
+    color: @fg;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    padding: 1px 6px;
+    margin: 0 1px;
+    min-width: 22px;
+    min-height: 0;
+    transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
+}
+
+#custom-apps:hover,
+#custom-power:hover,
+#custom-cpu:hover,
+#custom-quit:hover,
+#custom-lock:hover,
+#custom-suspend:hover,
+#custom-reboot:hover,
+#custom-wf-record-launch:hover,
+#memory:hover,
+#disk:hover,
+#network.io:hover,
+#network-io:hover {
+    background-color: @fill;
+    border-color: @line-hi;
+    color: @fg-hi;
+}
+
+/* Drawer revealers and their inner boxes must not draw anything of their own,
+   or the card gets a second border inside itself as the drawer opens. */
+#group-hardware revealer,
+#group-hardware revealer box,
+#group-hardware revealer > box,
+#hardware revealer,
+#hardware revealer box,
+#hardware revealer > box,
+#group-power revealer,
+#group-power revealer box,
+#group-power revealer > box,
+#group-apps revealer,
+#group-apps revealer box,
+#group-apps revealer > box,
+revealer,
+revealer > box {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
 }
 
 /* =============================================================================
-   Left Modules: SettUings Launcher & Workspaces
+   Left: the apps drawer, workspaces, the window title
    ============================================================================= */
 
-/* SettUings Quick Launcher Button */
-#custom-settuings {
-    color: #7aa2f7;
+/* The apps handle. No colour of its own -- it is a door, not a state -- and
+   deliberately no :active, because config.jsonc gives it no on-click. */
+#custom-apps {
     font-size: 15px;
-    padding: 2px 10px;
-    border-color: rgba(122, 162, 247, 0.4);
 }
 
-#custom-settuings:hover {
-    color: #7dcfff;
-    background-color: rgba(122, 162, 247, 0.2);
-}
-
-/* Screen Recorder Pill */
-#custom-wf-record {
-    color: #e0af68;
+/* The cog, inside the drawer. It keeps the handle's metrics rather than the
+   card's, because inside a drawer it is a flat child like the others; an id
+   beats a class in GTK CSS as it does anywhere, so this has to be said. */
+#group-apps #custom-settuings {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    padding: 1px 6px;
+    margin: 0 1px;
+    min-width: 22px;
     font-size: 14px;
 }
 
-#custom-wf-record:hover {
-    color: #ff9e3b;
-    border-color: rgba(224, 175, 104, 0.6);
+#group-apps #custom-settuings:hover {
+    background-color: @fill;
+    border-color: @line-hi;
+    color: @fg-hi;
+}
+
+/* The settuings launcher when it is NOT in the drawer -- it is still a
+   top-level module on a bar whose answers hid the drawer. */
+#custom-settuings {
+    font-size: 15px;
+}
+
+#custom-wf-record-launch {
+    font-size: 14px;
+}
+
+/* Workspaces: the active one is the only filled thing on the whole bar. That
+   is what the accent is for, and why nothing else uses it. */
+#workspaces button {
+    padding: 1px 9px;
+    margin: 0 1px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    color: @fg-dim;
+    background-color: transparent;
+    transition: background-color 0.15s ease-out, color 0.15s ease-out;
+}
+
+#workspaces button:hover {
+    background-color: @fill;
+    color: @fg-hi;
+}
+
+#workspaces button.focused,
+#workspaces button.active {
+    background-color: @accent;
+    color: @on-fill;
+    font-weight: 700;
+}
+
+#workspaces button.urgent {
+    background-color: @alarm;
+    color: @on-fill;
+    font-weight: 700;
+    animation: alarm-blink 1.2s infinite alternate;
+}
+
+/* The window title is context, not something you act on: dimmed, and no longer
+   italic -- a second type style for one module was part of the clutter. It
+   keeps its card, because rule 1 has no exceptions; a title that lost its box
+   while its neighbours kept theirs read as a gap in the bar. */
+#window {
+    color: @fg-dim;
+}
+
+/* =============================================================================
+   Centre: the clock, and the recording that displaces it
+   ============================================================================= */
+
+#clock {
+    color: @fg-hi;
+    font-weight: 700;
+    padding: 2px 14px;
+}
+
+/* A recording is an alarm, so it is the one module that fills itself. Squared
+   like everything else, and it blinks by changing colour rather than by
+   pulsing a shadow, because this sheet has no shadows to pulse. */
+#custom-wf-record {
+    color: @fg;
 }
 
 #custom-wf-record.recording {
-    background-color: #f7768e;
-    color: #1a1b26;
-    border-color: #f7768e;
-    font-weight: bold;
+    background-color: @alarm;
+    color: @on-fill;
+    border-color: @alarm;
+    font-weight: 700;
     animation: blink-rec 1s infinite alternate;
 }
 
@@ -132,7 +341,7 @@ window#waybar.hidden {
    nothing rather than sharing the space. A general-sibling rule, which is why
    custom/wf-record is listed BEFORE clock in modules-center -- `~` only reaches
    forward. Everything is zeroed, not just opacity: an invisible clock that still
-   occupied its width would push the REC pill off centre. */
+   occupied its width would push the REC card off centre. */
 #custom-wf-record.recording ~ #clock {
     opacity: 0;
     min-width: 0;
@@ -151,137 +360,77 @@ window#waybar.hidden {
     }
 }
 
-/* Workspaces Container */
-#workspaces {
-    padding: 0 4px;
-}
-
-#workspaces button {
-    padding: 2px 8px;
-    margin: 2px 2px;
-    border-radius: 8px;
-    color: #a9b1d6;
-    background-color: transparent;
-    transition: all 0.2s ease;
-}
-
-#workspaces button:hover {
-    background-color: rgba(122, 162, 247, 0.2);
-    color: #c0caf5;
-}
-
-#workspaces button.focused,
-#workspaces button.active {
-    background-color: #7aa2f7;
-    color: #1a1b26;
-    font-weight: 800;
-    box-shadow: 0 2px 8px rgba(122, 162, 247, 0.5);
-}
-
-#workspaces button.urgent {
-    background-color: #f7768e;
-    color: #1a1b26;
-    font-weight: 800;
-    animation: urgent-pulse 1s infinite alternate;
-}
-
-@keyframes urgent-pulse {
-    0% {
-        box-shadow: 0 0 4px #f7768e;
-    }
-    100% {
-        box-shadow: 0 0 12px #f7768e;
+/* Colour and hairline together, so an alarm is legible without a glow. */
+@keyframes alarm-blink {
+    to {
+        color: #ffb4c0;
+        border-color: rgba(247, 118, 142, 0.75);
     }
 }
 
-/* Active Window Title */
-#window {
-    background-color: rgba(26, 27, 38, 0.65);
-    color: #9aa5ce;
-    font-style: italic;
-    border-color: rgba(122, 162, 247, 0.15);
-}
-
 /* =============================================================================
-   Center Module: Clock & Calendar
+   Right: status, each one mono until it has something to say
    ============================================================================= */
-
-#clock {
-    color: #e0af68;
-    font-weight: 700;
-    padding: 2px 16px;
-    border-color: rgba(224, 175, 104, 0.3);
-}
-
-#clock:hover {
-    border-color: #e0af68;
-    box-shadow: 0 4px 12px rgba(224, 175, 104, 0.25);
-}
-
-/* =============================================================================
-   Right Modules: System Status & Indicators
-   ============================================================================= */
-
-/* Network */
-#network {
-    color: #7dcfff;
-}
 
 #network.disconnected {
-    color: #f7768e;
-    border-color: rgba(247, 118, 142, 0.4);
-}
-
-/* Audio & Volume */
-#pulseaudio {
-    color: #7aa2f7;
+    color: @fg-off;
 }
 
 #pulseaudio.muted {
-    color: #565f89;
-    border-color: rgba(86, 95, 137, 0.3);
-}
-
-/* Bluetooth */
-#bluetooth {
-    color: #bb9af7;
+    color: @fg-off;
 }
 
 #bluetooth.connected {
-    color: #7dcfff;
-    border-color: rgba(125, 207, 255, 0.3);
+    color: @accent;
 }
 
 #bluetooth.disabled {
-    color: #565f89;
-}
-
-/* Battery */
-#battery {
-    color: #9ece6a;
+    color: @fg-off;
 }
 
 #battery.charging,
 #battery.plugged {
-    color: #7dcfff;
-    border-color: rgba(125, 207, 255, 0.4);
+    color: @accent;
 }
 
 #battery.warning:not(.charging) {
-    color: #e0af68;
-    border-color: rgba(224, 175, 104, 0.5);
+    color: @warn;
 }
 
 #battery.critical:not(.charging) {
-    color: #f7768e;
-    border-color: rgba(247, 118, 142, 0.6);
-    animation: urgent-pulse 1s infinite alternate;
+    color: @alarm;
+    border-color: rgba(247, 118, 142, 0.55);
+    animation: alarm-blink 1.4s infinite alternate;
 }
 
-/* System Tray */
+/* The CPU readout is the hardware drawer's handle, so it is a flat child; only
+   its thresholds are declared here. */
+#custom-cpu.warning {
+    color: @warn;
+}
+
+#custom-cpu.critical {
+    color: @alarm;
+    animation: alarm-blink 1.4s infinite alternate;
+}
+
+#memory.warning {
+    color: @warn;
+}
+
+#memory.critical {
+    color: @alarm;
+}
+
+#network.io.disconnected,
+#network-io.disconnected {
+    color: @fg-off;
+}
+
+/* System Tray. Its icons come from the applications, so their colour is not
+   ours to set; what is ours is the box around them. */
 #tray {
-    padding: 1px 8px;
-    margin: 1px 4px;
+    padding: 2px 6px;
 }
 
 #tray > .passive {
@@ -290,370 +439,41 @@ window#waybar.hidden {
 
 #tray > .needs-attention {
     -gtk-icon-effect: highlight;
-    background-color: #f7768e;
+    background-color: @alarm;
 }
 
 #tray > widget {
-    padding: 2px 6px;
-    margin: 0 3px;
-    border-radius: 6px;
-    transition: all 0.2s ease-in-out;
+    padding: 1px 5px;
+    margin: 0 1px;
+    border-radius: 2px;
+    transition: background-color 0.15s ease-out;
 }
 
 #tray > widget:hover {
-    background-color: rgba(255, 255, 255, 0.14);
+    background-color: @fill;
 }
 
 /* =============================================================================
-   Right Modules: Hardware Drawer & Sensors
+   The session drawer
+
+   The handle is a session glyph with nothing to misclick, and shutdown is the
+   only action that carries a colour -- it is the one entry that cannot be
+   undone, and it sits last in a drawer that opens leftward, furthest from the
+   handle. The other four are deliberately identical: a row of buttons where
+   one looks different is a row with one button you can find in a hurry.
    ============================================================================= */
-
-/* Hardware Group Drawer Container (single outer grouped pill border matching group/power) */
-#hardware,
-#group.hardware,
-.hardware,
-#group-hardware {
-    padding: 1px 4px;
-    margin: 1px 3px;
-    border-color: rgba(125, 207, 255, 0.4);
-}
-
-#hardware:hover,
-#group.hardware:hover,
-.hardware:hover,
-#group-hardware:hover {
-    border-color: #7dcfff;
-    box-shadow: 0 4px 14px rgba(125, 207, 255, 0.35);
-}
-
-/* Ensure drawer revealers and inner container boxes have no double border or background */
-#group-hardware revealer,
-#group-hardware revealer box,
-#group-hardware revealer > box,
-#hardware revealer,
-#hardware revealer box,
-#hardware revealer > box,
-#group-power revealer,
-#group-power revealer box,
-#group-power revealer > box,
-revealer,
-revealer > box {
-    background-color: transparent;
-    border: none;
-    box-shadow: none;
-    padding: 0;
-    margin: 0;
-}
-
-/* Hardware Activator Handle: CPU Sensor & Thermometer inside grouped pill */
-#custom-cpu {
-    background-color: transparent;
-    border: 1px solid transparent;
-    box-shadow: none;
-    color: #7dcfff;
-    font-weight: 600;
-    padding: 1px 6px;
-    margin: 0 1px;
-    border-radius: 6px;
-    transition: all 0.2s ease-in-out;
-}
-
-#custom-cpu:hover {
-    background-color: rgba(125, 207, 255, 0.15);
-    border-color: rgba(125, 207, 255, 0.3);
-    color: #a4e5ff;
-}
-
-#custom-cpu.warning {
-    color: #e0af68;
-}
-
-#custom-cpu.critical {
-    color: #f7768e;
-    animation: urgent-pulse 1s infinite alternate;
-}
-
-/* Expansion Action Submodules: Sleek tiles inside the unified grouped pill container */
-#memory,
-#disk,
-#network.io,
-#network-io,
-.hardware-submodule:not(box) {
-    background-color: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: none;
-    min-height: 0;
-    padding: 1px 7px;
-    margin: 0 1px;
-    border-radius: 6px;
-    font-weight: 600;
-    transition: all 0.2s ease-in-out;
-}
-
-/* Submodule: RAM (memory) */
-#memory {
-    color: #bb9af7;
-}
-
-#memory:hover {
-    background-color: rgba(187, 154, 247, 0.25);
-    border-color: #bb9af7;
-    color: #ffffff;
-    box-shadow: 0 0 10px rgba(187, 154, 247, 0.4);
-}
-
-#memory.warning {
-    color: #e0af68;
-    border-color: rgba(224, 175, 104, 0.4);
-}
-
-#memory.critical {
-    color: #f7768e;
-    border-color: #f7768e;
-}
-
-/* Submodule: Disks (disk) */
-#disk {
-    color: #9ece6a;
-}
-
-#disk:hover {
-    background-color: rgba(158, 206, 106, 0.25);
-    border-color: #9ece6a;
-    color: #ffffff;
-    box-shadow: 0 0 10px rgba(158, 206, 106, 0.4);
-}
-
-/* Submodule: Network IO (network#io) */
-#network.io,
-#network-io {
-    color: #e0af68;
-}
-
-#network.io:hover,
-#network-io:hover {
-    background-color: rgba(224, 175, 104, 0.25);
-    border-color: #e0af68;
-    color: #ffffff;
-    box-shadow: 0 0 10px rgba(224, 175, 104, 0.4);
-}
-
-#network.io.disconnected,
-#network-io.disconnected {
-    color: #565f89;
-    border-color: rgba(86, 95, 137, 0.2);
-}
-
-/* Power Group Drawer & Submodules */
-#power,
-#group.power,
-.power,
-#group-power {
-    padding: 1px 4px;
-    margin: 1px 12px 1px 4px;
-    border-color: rgba(247, 118, 142, 0.4);
-}
-
-#power:hover,
-#group.power:hover,
-.power:hover,
-#group-power:hover {
-    border-color: #f7768e;
-    box-shadow: 0 4px 14px rgba(247, 118, 142, 0.35);
-}
-
-/* Activator Handle: Non-interactable visual anchor to prevent misclicks */
 #custom-power {
-    background-color: transparent;
-    border: none;
-    box-shadow: none;
-    color: #f7768e;
     font-size: 15px;
-    min-width: 22px;
-    min-height: 0;
-    padding: 1px 4px;
-    margin: 0 1px;
-    border-radius: 6px;
-    transition: all 0.2s ease-in-out;
 }
 
-#custom-power:hover {
-    background-color: rgba(247, 118, 142, 0.15);
-    color: #ff7a93;
-}
-
-/* Expansion Action Buttons: Sleek, refined, well-proportioned click targets */
-#custom-quit,
-#custom-lock,
-#custom-suspend,
-#custom-reboot,
-.power-submodule {
-    background-color: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: none;
-    min-width: 26px;
-    min-height: 0;
-    padding: 1px 5px;
-    margin: 0 1px;
-    border-radius: 6px;
-    font-size: 14px;
-    transition: all 0.2s ease-in-out;
-}
-
-/* Sub-action: Log out (Exit Sway) */
-#custom-quit {
-    color: #bb9af7;
-}
-
-#custom-quit:hover {
-    background-color: rgba(187, 154, 247, 0.35);
-    border-color: #bb9af7;
-    color: #ffffff;
-    box-shadow: 0 0 10px rgba(187, 154, 247, 0.5);
-}
-
-/* Sub-action: Lock Screen */
-#custom-lock {
-    color: #7dcfff;
-}
-
-#custom-lock:hover {
-    background-color: rgba(125, 207, 255, 0.35);
-    border-color: #7dcfff;
-    color: #ffffff;
-    box-shadow: 0 0 10px rgba(125, 207, 255, 0.5);
-}
-
-/* Sub-action: Suspend / Sleep */
-#custom-suspend {
-    color: #e0af68;
-}
-
-#custom-suspend:hover {
-    background-color: rgba(224, 175, 104, 0.35);
-    border-color: #e0af68;
-    color: #ffffff;
-    box-shadow: 0 0 10px rgba(224, 175, 104, 0.5);
-}
-
-/* Sub-action: Reboot */
-#custom-reboot {
-    color: #ff9e64;
-}
-
-#custom-reboot:hover {
-    background-color: rgba(255, 158, 100, 0.35);
-    border-color: #ff9e64;
-    color: #ffffff;
-    box-shadow: 0 0 10px rgba(255, 158, 100, 0.5);
-}
-
-/* Sub-action: Shut Down.
-
-   The one destructive entry, so it is the only one that keeps the red the
-   handle used to wear, and it sits last in a drawer that opens leftward --
-   furthest from the handle, which is the point of moving it in here. */
 #custom-shutdown {
-    color: #f7768e;
+    color: @alarm;
 }
 
 #custom-shutdown:hover {
-    background-color: rgba(247, 118, 142, 0.45);
-    border-color: #f7768e;
-    color: #ffffff;
-    box-shadow: 0 0 12px rgba(247, 118, 142, 0.6);
-}
-
-/* =============================================================================
-   Apps Drawer
-
-   The same two-part shape as the power group: a handle that does nothing but
-   open, and launchers that only exist once it is open.
-   ============================================================================= */
-
-#apps,
-#group.apps,
-.apps,
-#group-apps {
-    padding: 1px 4px;
-    margin: 1px 4px 1px 12px;
-    border-color: rgba(122, 162, 247, 0.4);
-}
-
-#apps:hover,
-#group.apps:hover,
-.apps:hover,
-#group-apps:hover {
-    border-color: #7aa2f7;
-    box-shadow: 0 4px 14px rgba(122, 162, 247, 0.35);
-}
-
-#group-apps revealer,
-#group-apps revealer box,
-#group-apps revealer > box {
-    background-color: transparent;
-    border: none;
-    box-shadow: none;
-    padding: 0;
-    margin: 0;
-}
-
-/* Activator handle: a visual anchor, with nothing to misclick. */
-#custom-apps {
-    background-color: transparent;
-    border: none;
-    box-shadow: none;
-    color: #7aa2f7;
-    font-size: 15px;
-    min-width: 22px;
-    min-height: 0;
-    padding: 1px 4px;
-    margin: 0 1px;
-    border-radius: 6px;
-    transition: all 0.2s ease-in-out;
-}
-
-#custom-apps:hover {
-    background-color: rgba(122, 162, 247, 0.15);
-    color: #9eb8ff;
-}
-
-/* The launchers themselves. */
-#custom-wf-record-launch,
-.apps-submodule {
-    background-color: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: none;
-    min-width: 26px;
-    min-height: 0;
-    padding: 1px 5px;
-    margin: 0 1px;
-    border-radius: 6px;
-    font-size: 14px;
-    transition: all 0.2s ease-in-out;
-}
-
-/* The cog keeps its own colour -- it is the one launcher people already know by
-   sight -- but inside the drawer it takes the submodule's size, so the row does
-   not step up and down. An id beats a class in GTK CSS as it does anywhere, so
-   this has to be said rather than inherited. */
-#group-apps #custom-settuings {
-    min-width: 26px;
-    padding: 1px 5px;
-    margin: 0 1px;
-    border-radius: 6px;
-    font-size: 14px;
-}
-
-#custom-wf-record-launch {
-    color: #e0af68;
-}
-
-#custom-wf-record-launch:hover {
-    background-color: rgba(224, 175, 104, 0.35);
-    border-color: #e0af68;
-    color: #ffffff;
-    box-shadow: 0 0 10px rgba(224, 175, 104, 0.5);
+    background-color: @alarm;
+    border-color: @alarm;
+    color: @on-fill;
 }
 
 /* =============================================================================
@@ -661,14 +481,13 @@ revealer > box {
    ============================================================================= */
 
 tooltip {
-    background: rgba(26, 27, 38, 0.95);
-    border: 1px solid #7aa2f7;
-    border-radius: 10px;
+    background-color: rgba(20, 21, 30, 0.97);
+    border: 1px solid @line-hi;
+    border-radius: 2px;
     padding: 8px 12px;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
 }
 
 tooltip label {
-    color: #c0caf5;
+    color: @fg;
     font-size: 12px;
 }

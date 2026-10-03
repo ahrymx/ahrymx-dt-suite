@@ -203,3 +203,144 @@ def test_installer_dry_run():
     )
     assert res.returncode == 0
     assert "would:" in res.stdout
+
+
+# =============================================================================
+# The look, asserted
+#
+# "Squared cards, mono foreground, colour only for state" is a decision someone
+# has to be able to break by accident, or it is not worth writing down. These
+# four tests are the places it would be broken: a radius creeping back up, a
+# shadow or a glow returning, a module claiming a resting colour, or the accent
+# spreading past the one thing it marks.
+#
+# Mutants run against style.css, with the number of tests each turns red:
+#    1  give a card back its 12px radius
+#    1  put the drop shadow back under every card
+#    1  light a hovered card with a coloured glow
+#    1  give the network module a resting colour of its own
+#    1  colour all five session actions, not just shutdown
+#    1  use the accent for the clock as well as the active workspace
+#    1  drop the @define-color palette and inline the hexes
+#
+# The fourth measured ZERO on the first attempt, with the colour plainly in the
+# file. The block parser did not strip comments, so the rule's selector was
+# captured as "<the whole section comment> #network" and never matched the name
+# it was being looked up by. See _css_blocks.
+# =============================================================================
+
+# A flat `selector { declarations }` block. The sheet has no nesting other than
+# @keyframes, whose step blocks match this shape too and are skipped by name.
+#
+# Comments are stripped FIRST, and that is not tidiness: without it the text
+# captured as a selector starts at the previous closing brace, so a rule
+# written just below a section comment is never seen under its own name. The
+# mutant that gives #network a colour of its own was measured biting nothing
+# for exactly that reason before this line existed.
+_BLOCK = re.compile(r"([^{}]+)\{([^{}]*)\}", re.DOTALL)
+_KEYFRAME_STEP = re.compile(r"^(from|to|\d+%)$")
+
+
+def _css_blocks(css: str):
+    """Every rule as (list of selectors, declarations); @keyframes steps out."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    blocks = []
+    for selector_text, body in _BLOCK.findall(css):
+        selectors = [
+            " ".join(one.split())
+            for one in selector_text.split(",")
+            if one.strip()
+        ]
+        if not selectors:
+            continue
+        if any(s.startswith("@") or _KEYFRAME_STEP.match(s) for s in selectors):
+            continue
+        blocks.append((selectors, body))
+    return blocks
+
+
+def _declared(body: str, prop: str):
+    """Every value given to one property in a declaration body."""
+    found = []
+    for line in body.split(";"):
+        name, _, value = line.partition(":")
+        if name.strip() == prop:
+            found.append(value.strip())
+    return found
+
+
+def test_cards_are_squared():
+    css = (PACKAGE_DIR / "style.css").read_text(encoding="utf-8")
+
+    radii = set()
+    for _, body in _css_blocks(css):
+        radii.update(_declared(body, "border-radius"))
+
+    assert radii, "the sheet sets border-radius somewhere"
+    # 0 from the universal reset, 2px everywhere a card or a child is drawn.
+    # A 12px capsule is the look this replaced; nothing in between is wanted
+    # either, because one rounder corner reads as a mistake next to the rest.
+    assert radii <= {"0", "2px"}, f"unexpected corner radii: {sorted(radii)}"
+
+
+def test_nothing_casts_a_shadow():
+    css = (PACKAGE_DIR / "style.css").read_text(encoding="utf-8")
+
+    shadows = []
+    for selectors, body in _css_blocks(css):
+        for value in _declared(body, "box-shadow"):
+            if value != "none":
+                shadows.append((selectors[0], value))
+
+    # `box-shadow: none` is allowed and used twice -- once to stop a drawer's
+    # revealer inheriting anything, once to flatten the clock while a recording
+    # displaces it. Anything else is a drop shadow or a glow.
+    assert not shadows, f"shadows are back: {shadows}"
+
+
+def test_modules_have_no_resting_colour():
+    css = (PACKAGE_DIR / "style.css").read_text(encoding="utf-8")
+
+    # The status modules on the right, and the session actions that are not
+    # destructive. Each may be coloured for a STATE -- a selector carrying a
+    # class past the id -- and must be plain otherwise.
+    plain = {
+        "#network", "#pulseaudio", "#bluetooth", "#battery",
+        "#custom-quit", "#custom-lock", "#custom-suspend", "#custom-reboot",
+    }
+    offenders = []
+    for selectors, body in _css_blocks(css):
+        colours = _declared(body, "color")
+        if not colours:
+            continue
+        for one in selectors:
+            if one in plain and colours != ["@fg"]:
+                offenders.append((one, colours))
+
+    assert not offenders, f"modules claiming a colour at rest: {offenders}"
+
+
+def test_the_accent_marks_only_what_is_active():
+    css = (PACKAGE_DIR / "style.css").read_text(encoding="utf-8")
+
+    assert "@define-color accent" in css, "the palette is declared in one place"
+
+    users = set()
+    for selectors, body in _css_blocks(css):
+        values = []
+        for prop in ("color", "background-color", "border-color"):
+            values += _declared(body, prop)
+        if any(v == "@accent" for v in values):
+            users.update(selectors)
+
+    # Active workspace, and the two states that mean "this is connected or
+    # charging right now". A clock or a drawer handle wearing the accent is the
+    # drift this guards: once everything is accented, nothing is marked.
+    allowed = {
+        "#workspaces button.focused",
+        "#workspaces button.active",
+        "#bluetooth.connected",
+        "#battery.charging",
+        "#battery.plugged",
+    }
+    assert users == allowed, f"the accent is on: {sorted(users)}"

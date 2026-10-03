@@ -2,7 +2,9 @@
 
 ## What it is
 
-A modern, floating pill / capsule **Waybar taskbar** designed for Debian 13 (Trixie) and Sway, featuring integrated interactive shortcut links to the [SettUings](../settuings) system control center.
+A flat, squared **Waybar taskbar** for Debian 13 (Trixie) and Sway, with interactive shortcut links into the [SettUings](../settuings) system control center.
+
+Each module is a card: 2 px corners, one hairline border, no drop shadow and no glow. The foreground is monochrome — a module does not own a colour. The accent marks what is active and nothing else, and colour appears only when something has a state worth interrupting you for: charging, low, critical, recording, destructive. [The look](#the-look) says what that means for a module you add later.
 
 ```
 +-------------------------------------------------------------------------------------------------------------------------+
@@ -167,12 +169,33 @@ waybar-config generate      # merge base + answers into config.jsonc
 waybar-config reset         # discard the answers, then merge
 ```
 
+## The look
+
+Three rules, and every line of `style.css` is downstream of them:
+
+1. **A module is a card.** 2 px radius, one hairline border, a flat surface. No
+   capsule, no drop shadow, no coloured glow.
+2. **The foreground is monochrome.** A module does not own a colour. It is
+   `@fg`, or `@fg-dim` when it is secondary (the window title), or `@fg-off`
+   when it is switched off (muted, disconnected, disabled).
+3. **Colour means state.** `@accent` marks what is *active* — the focused
+   workspace, a connected radio, a charging battery — and `@warn` / `@alarm`
+   appear when something wants attention. Nowhere else.
+
+The palette is declared once, at the top of the sheet, with GTK's
+`@define-color`. Adding a module? Give it the card rule and no colour; it earns
+one the day it has a state worth interrupting someone for.
+
+`tests/test_waybar.py` holds all three: a radius that creeps back up, a shadow
+or glow that returns, a module that claims a resting colour, or an accent that
+spreads past what is active each fail a test by name.
+
 ## Features
 
-- **Modern Floating Island Aesthetic**:
-  - Translucent dark slate glass capsules (`rgba(26, 27, 38, 0.88)` / Tokyo Night & Catppuccin Mocha color palette).
-  - Subtle borders with soft glow on hover.
-  - Active workspace pills with bold accent highlighting.
+- **Flat squared cards**:
+  - One hairline border, 2 px corners, no shadow and no glow (Tokyo Night palette).
+  - Hover is one step lighter, with a brighter hairline — that is the whole interaction vocabulary.
+  - The active workspace is the only filled thing on the bar.
 - **Direct SettUings Shortcuts**:
   - **Apps Drawer (`󰀻`)**: Non-interactable handle; hover expands the app shortcuts.
     - **Quick Launcher (`⚙`)**: Left-click opens SettUings; right-click jumps to Appearance & Themes.

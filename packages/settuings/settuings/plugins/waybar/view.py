@@ -85,7 +85,7 @@ class WaybarView(SettuingsView):
                 )
 
             with Horizontal(classes="field-row"):
-                yield Label("Floating Island Layout:", classes="field-label")
+                yield Label("Margins Around the Bar:", classes="field-label")
                 yield Switch(value=self._state.floating, id="sw-floating")
 
             yield ValueStepper(

@@ -6,7 +6,7 @@
     "margin-left": 4,
     "margin-right": 4,
     "margin-bottom": 6,
-    "spacing": 4,
+    "spacing": 0,
     "modules-left": [
         "group/apps",
         "sway/workspaces",
@@ -32,7 +32,7 @@
             "children-class": "apps-submodule",
             "transition-left-to-right": true
         },
-        "spacing": 4,
+        "spacing": 0,
         "modules": [
             "custom/apps",
             "custom/settuings",
@@ -171,7 +171,7 @@
     },
     "tray": {
         "icon-size": 18,
-        "spacing": 10
+        "spacing": 4
     },
     "group/hardware": {
         "orientation": "inherit",
@@ -180,7 +180,7 @@
             "children-class": "hardware-submodule",
             "transition-left-to-right": true
         },
-        "spacing": 4,
+        "spacing": 0,
         "modules": [
             "custom/cpu",
             "memory",
@@ -230,7 +230,7 @@
             "children-class": "power-submodule",
             "transition-left-to-right": false
         },
-        "spacing": 6,
+        "spacing": 0,
         "modules": [
             "custom/power",
             "custom/quit",
