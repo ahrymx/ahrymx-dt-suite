@@ -30,7 +30,8 @@
         "drawer": {
             "transition-duration": 500,
             "children-class": "apps-submodule",
-            "transition-left-to-right": true
+            "transition-left-to-right": true,
+            "click-to-reveal": true
         },
         "spacing": 0,
         "modules": [
@@ -42,7 +43,7 @@
     "custom/apps": {
         "format": "󰀻",
         "tooltip": true,
-        "tooltip-format": "Applications\n• Hover: open the drawer"
+        "tooltip-format": "Applications\n• Click: open the drawer"
     },
     "custom/settuings": {
         "format": "⚙",
@@ -178,7 +179,8 @@
         "drawer": {
             "transition-duration": 500,
             "children-class": "hardware-submodule",
-            "transition-left-to-right": true
+            "transition-left-to-right": true,
+            "click-to-reveal": true
         },
         "spacing": 0,
         "modules": [
@@ -228,7 +230,8 @@
         "drawer": {
             "transition-duration": 500,
             "children-class": "power-submodule",
-            "transition-left-to-right": false
+            "transition-left-to-right": false,
+            "click-to-reveal": true
         },
         "spacing": 0,
         "modules": [
@@ -243,7 +246,7 @@
     "custom/power": {
         "format": "󰀄",
         "tooltip": true,
-        "tooltip-format": "Session & Power Menu\n• Hover: open the drawer"
+        "tooltip-format": "Session & Power Menu\n• Click: open the drawer"
     },
     "custom/quit": {
         "format": "󰗼",

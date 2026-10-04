@@ -200,7 +200,7 @@ def main() -> None:
         tooltip_lines.append("\n<b>Sensors Breakdown:</b>")
         tooltip_lines.extend(breakdown[:8])
 
-    tooltip_lines.append("\n<i>Hover: Expand Hardware Tray (RAM, Disks, Network IO)</i>")
+    tooltip_lines.append("\n<i>Click: Expand Hardware Tray (RAM, Disks, Network IO)</i>")
     tooltip_lines.append("<i>Right-click: System Diagnostics</i>")
 
     output = {

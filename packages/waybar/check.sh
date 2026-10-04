@@ -122,6 +122,16 @@ try:
         if "on-click" in data.get(children[0], {}):
             print(f"FAIL: '{children[0]}' is {group}'s handle and must not be clickable")
             sys.exit(1)
+        # A drawer opens on a deliberate click, never on hover. Crossing the
+        # bar on the way somewhere else used to expand whichever drawer the
+        # pointer passed over, which is an animation nobody asked for and, in
+        # group/power's case, a set of session actions appearing under a moving
+        # cursor. The handle still declares no on-click -- waybar handles the
+        # click itself -- so this does not make the handle an action, and the
+        # check above still holds.
+        if data[group]["drawer"].get("click-to-reveal") is not True:
+            print(f"FAIL: '{group}' must set drawer.click-to-reveal to open on click, not hover")
+            sys.exit(1)
 
     named = []
     for key in ("modules-left", "modules-center", "modules-right"):

@@ -139,6 +139,95 @@ def test_config_jsonc_valid():
         assert "{%" not in clock_cfg["format-alt"], "format-alt must not have '{%' syntax error"
 
 
+# A drawer opens on a deliberate click, not on a pointer passing over it.
+#
+# Written as a loop over every group rather than three named ones. check.sh
+# carries a comment about exactly this: its group checks used to name
+# group/hardware and its children literally, so the second drawer went
+# unchecked the day it was added. Three literal asserts would have the same
+# fault the moment there is a fourth drawer.
+#
+# Mutants run against config.jsonc, measured:
+#
+#    2  drop click-to-reveal from all three drawers
+#    2  drop it from group/apps alone -- the case the loop exists for
+#    2  set it to false rather than removing it
+#    1  put "Hover: open the drawer" back in the two handle tooltips
+#    1  put "Hover" back in cpu-sensors.py's runtime tooltip
+#    1  remove the handle's exec, so no script tooltip is checked at all
+#
+# The 2s are this test plus test_check_sh_passes, because check.sh carries the
+# same rule for the vault's own copy of the config. The tooltip mutant scores 1
+# and leaves check.sh green on purpose: a lying tooltip is wrong, but it is not
+# a structural fault, and check.sh is the structural gate.
+#
+# waybar 0.12.0, which is what Debian 13 ships, reads exactly four drawer
+# keys: transition-duration, children-class, transition-left-to-right and
+# click-to-reveal. There is no hover-delay option in any released waybar --
+# `reveal-delay` was merged upstream on 2026-07-03, after 0.15.0 -- so this is
+# the only way to stop an accidental expansion on the version in use.
+def test_drawers_open_on_click_not_hover():
+    data = _parse_jsonc((PACKAGE_DIR / "config.jsonc").read_text(encoding="utf-8"))
+
+    groups = [k for k in data if k.startswith("group/")]
+    assert groups, "config.jsonc defines no drawers"
+
+    for group in groups:
+        drawer = data[group]["drawer"]
+        assert drawer.get("click-to-reveal") is True, (
+            f"{group} would expand when the pointer merely crosses it"
+        )
+        # The handle must still declare no action of its own: click-to-reveal
+        # is waybar opening the drawer, not the handle becoming a button.
+        handle = data[group]["modules"][0]
+        assert "on-click" not in data[handle], (
+            f"{handle} is {group}'s handle and must not be an action"
+        )
+
+
+def test_no_handle_advertises_hover():
+    """A tooltip saying "Hover" now names the one gesture that does nothing.
+
+    Both sources of a tooltip are checked. The first version of this read only
+    tooltip-format and passed while custom/cpu -- the hardware drawer's handle
+    -- was still printing "Hover: Expand Hardware Tray" from inside
+    cpu-sensors.py, because a custom module with `exec` builds its tooltip at
+    runtime and the config never mentions it. A handle whose text comes from a
+    script is the normal case here, not the exception.
+    """
+    data = _parse_jsonc((PACKAGE_DIR / "config.jsonc").read_text(encoding="utf-8"))
+
+    checked_a_script = False
+    for group in [k for k in data if k.startswith("group/")]:
+        handle = data[group]["modules"][0]
+        module = data[handle]
+
+        tooltips = [module.get("tooltip-format") or ""]
+
+        exec_cmd = module.get("exec")
+        if exec_cmd:
+            # The config names the installed path; the script under test is the
+            # one in the checkout.
+            script = PACKAGE_DIR / "scripts" / Path(exec_cmd).name
+            assert script.is_file(), f"{handle} execs {exec_cmd}, missing at {script}"
+            res = subprocess.run(
+                [str(script)], capture_output=True, text=True, timeout=5
+            )
+            assert res.returncode == 0, f"{script.name} failed:\n{res.stderr}"
+            tooltips.append(json.loads(res.stdout).get("tooltip") or "")
+            checked_a_script = True
+
+        for tooltip in tooltips:
+            assert "hover" not in tooltip.lower(), (
+                f"{handle}'s tooltip still tells the user to hover: {tooltip!r}"
+            )
+
+    assert checked_a_script, (
+        "no handle built its tooltip from a script -- if that is now true, this "
+        "test has stopped covering the case it was written for"
+    )
+
+
 def test_style_css_valid():
     css_path = PACKAGE_DIR / "style.css"
     assert css_path.is_file(), "style.css must exist"

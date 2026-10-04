@@ -12,12 +12,22 @@ Each module is a card: 2 px corners, one hairline border, no drop shadow and no 
 +-------------------------------------------------------------------------------------------------------------------------+
 ```
 
-Both `󰀻` and `󰀄` are drawers: hover opens them. Apps on the left (SettUings,
-screen recorder), session on the right (log out, lock, suspend, reboot,
-shutdown). Neither handle does anything when clicked, deliberately — the
-actions live inside, where a misclick cannot reach them, and shutdown sits at
-the far end from the handle. While a recording is running the recorder's status
-takes the clock's place in the centre.
+There are three drawers: `󰀻` apps on the left (SettUings, screen recorder),
+`󰀄` session on the right (log out, lock, suspend, reboot, shutdown), and the
+CPU readout, which opens onto memory, disk and network throughput. **Click a
+handle to open one, click again to close it.** A handle carries no action of
+its own — the actions live inside, where a misclick cannot reach them, and
+shutdown sits at the far end from the handle. While a recording is running the
+recorder's status takes the clock's place in the centre.
+
+Click rather than hover is deliberate. A hover-opened drawer expands whenever
+the pointer crosses the bar on the way somewhere else, which in the session
+drawer's case puts five actions under a moving cursor. Waybar has no
+hover-delay option in any released version — `reveal-delay` was merged upstream
+on 2026-07-03, which is after 0.15.0 — so `drawer.click-to-reveal` is the whole
+mechanism, and it is supported by the 0.12.0 that Debian 13 ships. `check.sh`
+requires it of every drawer, so one added later cannot quietly go back to
+hover.
 
 ## Install
 
@@ -194,10 +204,10 @@ spreads past what is active each fail a test by name.
 
 - **Flat squared cards**:
   - One hairline border, 2 px corners, no shadow and no glow (Tokyo Night palette).
-  - Hover is one step lighter, with a brighter hairline — that is the whole interaction vocabulary.
+  - Hover is one step lighter, with a brighter hairline — that is the whole interaction vocabulary. Hover never opens anything; a drawer waits for a click.
   - The active workspace is the only filled thing on the bar.
 - **Direct SettUings Shortcuts**:
-  - **Apps Drawer (`󰀻`)**: Non-interactable handle; hover expands the app shortcuts.
+  - **Apps Drawer (`󰀻`)**: Handle with no action of its own; click expands the app shortcuts.
     - **Quick Launcher (`⚙`)**: Left-click opens SettUings; right-click jumps to Appearance & Themes.
     - **Screen Recorder (`󰕧`)**: Left-click starts `wf-record-yad`. Its status pill takes the clock's place in the centre while recording.
   - **Workspaces**: Right-click opens Window Manager settings (`settuings --view wm`).
@@ -208,7 +218,7 @@ spreads past what is active each fail a test by name.
   - **Clock & Calendar (`󰥔`)**: Left-click expands rich calendar; right-click opens System Diagnostics (`settuings --view system`).
   - **System Tray (`tray`)**: Generously spaced (`icon-size: 22px`, `spacing: 12px`) with hover states for background app indicators.
   - **Power & Session Group Drawer (`group/power`)**:
-    - **Drawer Activator (`󰀄`)**: Non-interactable handle to prevent misclicks; hover expands action buttons. It is a session glyph, not a power one — the handle no longer looks like the button it hides.
+    - **Drawer Activator (`󰀄`)**: Handle with no action of its own, to prevent misclicks; click expands the action buttons, and a second click closes them. It is a session glyph, not a power one — the handle no longer looks like the button it hides.
     - **Log Out (`󰗼`)**: Left-click exits Sway session (`swaymsg exit`).
     - **Lock Screen (`󰌾`)**: Left-click triggers screen lock (`swaylock`).
     - **Suspend (`󰤄`)**: Left-click puts system to sleep (`systemctl suspend`).
