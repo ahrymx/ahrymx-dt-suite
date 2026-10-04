@@ -17,8 +17,8 @@ There are three drawers: `󰀻` apps on the left (SettUings, screen recorder),
 CPU readout, which opens onto memory, disk and network throughput. **Click a
 handle to open one, click again to close it.** A handle carries no action of
 its own — the actions live inside, where a misclick cannot reach them, and
-shutdown sits at the far end from the handle. While a recording is running the
-recorder's status takes the clock's place in the centre.
+shutdown sits at the far end from the handle. While a recording is running a
+`● REC` pill appears in the centre, to the left of the clock.
 
 Click rather than hover is deliberate. A hover-opened drawer expands whenever
 the pointer crosses the bar on the way somewhere else, which in the session
@@ -200,6 +200,17 @@ one the day it has a state worth interrupting someone for.
 or glow that returns, a module that claims a resting colour, or an accent that
 spreads past what is active each fail a test by name.
 
+One thing the stylesheet deliberately does *not* do is hide the clock while a
+recording runs. waybar sets the CSS name on each module's label and wraps every
+label in its own event box, so two modules' ids are never siblings and no
+combinator joins them — GTK3 supports `~` and `+`, but there is nothing for
+them to reach, and no `:has()` to climb back out. A rule of that shape shipped
+here for a while and never matched once. Replacing the clock would mean making
+the centre a single custom module, which costs waybar's own `{calendar}`,
+`format-alt` and calendar scrolling; that trade was declined, so `● REC` sits
+beside the clock. `test_no_sibling_rules_between_modules` fails if such a rule
+comes back.
+
 ## Features
 
 - **Flat squared cards**:
@@ -209,7 +220,7 @@ spreads past what is active each fail a test by name.
 - **Direct SettUings Shortcuts**:
   - **Apps Drawer (`󰀻`)**: Handle with no action of its own; click expands the app shortcuts.
     - **Quick Launcher (`⚙`)**: Left-click opens SettUings; right-click jumps to Appearance & Themes.
-    - **Screen Recorder (`󰕧`)**: Left-click starts `wf-record-yad`. Its status pill takes the clock's place in the centre while recording.
+    - **Screen Recorder (`󰕧`)**: Left-click starts `wf-record-yad`. While recording, its `● REC` pill appears in the centre beside the clock, blinking; it is hidden entirely when idle, because the module prints no text.
   - **Workspaces**: Right-click opens Window Manager settings (`settuings --view wm`).
   - **Network Indicator (`󰤨`)**: Click opens Network settings (`settuings --view network`).
   - **Volume & Audio (`󰕾`)**: Left-click toggles mute; right-click opens Audio settings (`settuings --view audio`); scroll adjusts volume.

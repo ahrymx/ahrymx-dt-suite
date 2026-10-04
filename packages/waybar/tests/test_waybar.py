@@ -228,6 +228,39 @@ def test_no_handle_advertises_hover():
     )
 
 
+# A sibling selector between two module ids can never match, so one in this
+# sheet is always a bug that looks like a feature.
+#
+# waybar sets the css name on the label and wraps each label in its own event
+# box, so two modules' ids live in different subtrees -- see the long note in
+# style.css. `#custom-wf-record.recording ~ #clock` shipped here and silently
+# did nothing: the clock it was meant to collapse stayed put, and nothing
+# failed, because a selector that matches no node is not an error.
+#
+# Mutants, measured:
+#
+#    1  put the `#custom-wf-record.recording ~ #clock` rule back
+#    1  write it with + instead of ~
+#    1  write it as `#clock ~ #custom-wf-record` (the other direction)
+#
+# Deliberately allowed: a sibling rule where the left side is not a module id,
+# such as `#tray > widget:hover`, and one joining a module id to a plain node
+# inside the SAME module. Neither crosses an event box.
+def test_no_sibling_rules_between_modules():
+    css = (PACKAGE_DIR / "style.css").read_text(encoding="utf-8")
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+
+    # Two id selectors joined by ~ or +, with anything but a comma between them
+    # (a comma would make them separate selectors in a list, not a combinator).
+    pattern = re.compile(r"#([\w-]+)[^,{}]*?\s[~+]\s[^,{}]*?#([\w-]+)")
+    offenders = pattern.findall(css)
+
+    assert not offenders, (
+        "sibling selector between module ids cannot match in waybar -- each "
+        f"module's label sits in its own event box: {offenders}"
+    )
+
+
 def test_style_css_valid():
     css_path = PACKAGE_DIR / "style.css"
     assert css_path.is_file(), "style.css must exist"

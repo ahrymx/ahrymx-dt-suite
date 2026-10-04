@@ -337,21 +337,31 @@ revealer > box {
     animation: blink-rec 1s infinite alternate;
 }
 
-/* While a recording runs, the centre belongs to it: the clock collapses to
-   nothing rather than sharing the space. A general-sibling rule, which is why
-   custom/wf-record is listed BEFORE clock in modules-center -- `~` only reaches
-   forward. Everything is zeroed, not just opacity: an invisible clock that still
-   occupied its width would push the REC card off centre. */
-#custom-wf-record.recording ~ #clock {
-    opacity: 0;
-    min-width: 0;
-    padding: 0;
-    margin: 0;
-    border: none;
-    background-color: transparent;
-    box-shadow: none;
-    font-size: 0;
-}
+/* There is deliberately NO rule here collapsing #clock while recording, and
+   one must not be added: a sibling selector between two module ids cannot work
+   in waybar, however it is written.
+
+   GTK3 does support `~` and `+`. The problem is the widget tree. waybar sets
+   the css name on the LABEL and then puts each label inside its own event box
+   (ALabel.cpp: `label_.set_name(name)` then `event_box_.add(label_)`), and the
+   .recording class goes on the label too (modules/custom.cpp). So the centre is:
+
+       box
+       |- eventbox
+       |  `- label#custom-wf-record.recording
+       `- eventbox
+          `- label#clock
+
+   #custom-wf-record and #clock are each an only child of a different parent, so
+   no combinator joins them, and GTK3 has no :has() to climb back out. A
+   `#custom-wf-record.recording ~ #clock` rule shipped here for a while and
+   never once matched.
+
+   Replacing the clock needs the centre to be ONE module, which costs waybar's
+   own {calendar} renderer, format-alt and calendar scrolling. That trade was
+   put to the user and declined: while recording, REC simply sits beside the
+   clock. test_no_sibling_rules_between_modules keeps the dead rule from coming
+   back. */
 
 @keyframes blink-rec {
     to {
