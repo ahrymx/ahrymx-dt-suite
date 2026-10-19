@@ -82,7 +82,9 @@ sudo apt install python3 python3-venv
 environment, and `./check.sh` warns about exactly that. Everything the TUI drives is
 optional and detected at runtime — `wpctl`/`pactl` for audio, `nmcli` for network,
 `bluetoothctl` for Bluetooth, `powerprofilesctl`/`upower` for power, `gsettings` for live
-theme sync — and each view says so rather than failing when its tool is absent.
+theme sync, `lspci` from `pciutils` for PCI device names, `udisksctl` from `udisks2` for
+mounting and for SMART — and each view says so rather than failing when its tool is
+absent.
 
 ## Uninstall
 
@@ -154,7 +156,9 @@ SYSTEM
   🎨  Appearance & Theme      🔋  Power & Battery
   🔊  Audio & Sound           ⚙   Services & Daemons
   📶  Network & Wi-Fi         🚀  Apps & Defaults  (3)
-  ᛒ  Bluetooth                ℹ   System Diagnostics  (3)
+  ᛒ  Bluetooth                💿  Devices  (2)
+                              PCI Devices | Drives
+                              ℹ   System Diagnostics  (3)
                               Overview | Hardware | Storage
 ```
 
@@ -197,6 +201,85 @@ Four ids this menu used to go by — `desktop`, `power_net`, `workflows`,
 aliased Displays back when the left column had a HARDWARE row holding displays
 and inputs. It is now Diagnostics' own CPU/memory/sensors tab, so
 `--view hardware` opens the page that is actually called that.
+
+### Devices
+
+Two tabs: what is attached to the bus, and what you can mount.
+
+- **PCI Devices** — every device on the PCI bus, grouped by class, with its
+  slot, vendor and device ids, and the driver bound to it.
+- **Drives** — the attached drives in two tables, **removable** and
+  **internal**, with mount and unmount for the first and a mount-point link
+  for either.
+
+**The device list comes from sysfs, and only the names come from `lspci`.**
+`/sys/bus/pci/devices` gives the slot, the class and the numeric ids on every
+machine. Turning `8086:a0ed` into "Intel Corporation Alder Lake-P PCH USB" needs
+`pci.ids`, which ships with `pciutils`; without it the table draws in full with
+the ids in place of the names, and the line under it says which package supplies
+them. The class *names* never come from `lspci` either — they are the PCI
+specification's own table, so which group a device is filed under, and the order
+the groups appear in, do not change depending on what is installed.
+
+**Mounting is `udisks2`, so no password and no root.** Its polkit policy
+distinguishes mounting removable media from mounting a system disk, and grants
+the first to an **active local session** without a password — which is the
+entire reason this page can exist without asking for root. The second it does
+not grant, and this page does not prompt: it runs `udisksctl` with
+`--no-user-interaction` and shows the refusal **unedited**, because polkit names
+the action it denied and that sentence is the only thing that tells you whether
+the answer is "plug it into a seat" or "this device is not removable". Which
+actions a given udisks2 grants is its policy file's business, not this page's —
+nothing here hardcodes an action name or predicts the verdict.
+
+**udisks2 picks the mount point, not this page.** It mounts at
+`/run/media/$USER/<label>`, and nothing here edits `/etc/fstab` — a persistent
+mount is a root-owned system file and this package never writes one. "Set up a
+mount point" therefore means a **symlink** into a base directory you choose
+(`~/mnt` by default, stored in `~/.config/settuings/settings.json`), pointing at
+wherever udisks2 actually mounted the drive. The links survive a reboot; the
+mount itself does not.
+
+**The drive you booted from cannot be mounted or unmounted here.** The
+filesystem at `/`, the paths it needs (`/boot`, `/boot/efi`, `/usr`, `/var`,
+`/etc`) and every other filesystem on the same disk have both buttons greyed
+out, with the reason shown under Selected. The whole disk and not just the one
+partition, because pulling an EFI partition out from under a running system is
+the same mistake one row further down. `/` is found at any depth, so an
+encrypted install with `/` on an LVM volume inside a LUKS container is
+recognised by the disk underneath it. The refusal is in the service, not only
+in the button: no `udisksctl` call is built for those devices at all. It is not
+a privilege boundary — `umount` is a shell away — it is the page declining to
+offer an action that would take the machine down.
+
+The cost, stated plainly: a spare data partition on the system disk is also
+read-only to this page. That is the cheaper half of the trade, and mounting it
+would have needed an admin password from udisks2 anyway.
+
+**LUKS: a locked container is listed, and settuings will not unlock it.**
+`crypto_LUKS` is a container format, not a filesystem, so `lsblk` reports an
+`fstype` and the row looks mountable while `udisksctl mount` on it can only
+fail. Unlocking needs a passphrase, and this page runs `udisksctl` with
+`--no-user-interaction` precisely so it can never prompt for one — so Mount is
+greyed and the row tells you what to run:
+
+```bash
+udisksctl unlock -b /dev/sdb1     # then press Refresh
+```
+
+After that nothing special is needed: the filesystem inside appears as its own
+row and mounts from here like any other drive. The missing piece is only the
+passphrase prompt — udisks2 grants `encrypted-unlock` to an active local
+session for removable media the same way it grants mounting, so an unprivileged
+unlock is possible; it needs a password field on this page and a passphrase fed
+to `udisksctl` on stdin.
+
+**Removable is three tests, not one.** `RM` is not set on most USB SSDs, so
+`HOTPLUG` catches those, and `TRAN=usb` catches an enclosure that reports
+neither. A drive matching any of the three is removable.
+
+`pciutils` and `udisks2` are both in `deps-optional`: each tab draws without
+its tool and says what it is missing.
 
 ### System Diagnostics
 

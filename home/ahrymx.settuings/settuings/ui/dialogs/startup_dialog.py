@@ -10,6 +10,7 @@ from textual.containers import Container, Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Select
 
+import settuings.ui.layouts as _layouts  # noqa: F401
 from settuings.services.autostart import XdgAutostartEntry
 from settuings.wm.sway.startup import StartupEntry
 
@@ -24,17 +25,22 @@ class StartupCommandDialog(ModalScreen[dict[str, Any] | None]):
     }
     #dialog-container {
         width: 70;
+        max-width: 95%;
         height: auto;
         background: $surface;
         border: round $primary;
         padding: 1 2;
     }
     #dialog-title {
+        width: 1fr;
+        height: auto;
         text-style: bold;
         color: $primary-lighten-2;
         margin-bottom: 0;
     }
     #dialog-hint {
+        width: 1fr;
+        height: auto;
         color: $text-muted;
         margin-bottom: 1;
     }
@@ -43,6 +49,8 @@ class StartupCommandDialog(ModalScreen[dict[str, Any] | None]):
         margin-bottom: 1;
     }
     .dialog-field-label {
+        width: 1fr;
+        height: auto;
         color: $text;
         text-style: bold;
         margin-bottom: 0;
@@ -58,8 +66,10 @@ class StartupCommandDialog(ModalScreen[dict[str, Any] | None]):
         color: $primary-lighten-2;
     }
     #dialog-actions-row {
-        height: 3;
-        align: right middle;
+        layout: wrap;
+        height: auto;
+        min-height: 3;
+        align: right top;
         margin-top: 1;
     }
     #dialog-actions-row Button {
@@ -145,17 +155,22 @@ class XdgAutostartDialog(ModalScreen[dict[str, Any] | None]):
     }
     #dialog-container {
         width: 70;
+        max-width: 95%;
         height: auto;
         background: $surface;
         border: round $primary;
         padding: 1 2;
     }
     #dialog-title {
+        width: 1fr;
+        height: auto;
         text-style: bold;
         color: $primary-lighten-2;
         margin-bottom: 0;
     }
     #dialog-hint {
+        width: 1fr;
+        height: auto;
         color: $text-muted;
         margin-bottom: 1;
     }
@@ -164,6 +179,8 @@ class XdgAutostartDialog(ModalScreen[dict[str, Any] | None]):
         margin-bottom: 1;
     }
     .dialog-field-label {
+        width: 1fr;
+        height: auto;
         color: $text;
         text-style: bold;
         margin-bottom: 0;
@@ -179,8 +196,10 @@ class XdgAutostartDialog(ModalScreen[dict[str, Any] | None]):
         color: $primary-lighten-2;
     }
     #dialog-actions-row {
-        height: 3;
-        align: right middle;
+        layout: wrap;
+        height: auto;
+        min-height: 3;
+        align: right top;
         margin-top: 1;
     }
     #dialog-actions-row Button {

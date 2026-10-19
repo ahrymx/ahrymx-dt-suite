@@ -10,6 +10,7 @@ from textual.containers import Container, Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Static, Switch
 
+import settuings.ui.layouts as _layouts  # noqa: F401
 from settuings.wm.sway.keybindings import Keybinding, normalize_action
 
 
@@ -28,6 +29,7 @@ class KeybindingDialog(ModalScreen[dict[str, Any] | None]):
 
     #dialog-container {
         width: 72;
+        max-width: 95%;
         height: auto;
         max-height: 90%;
         background: $surface;
@@ -36,12 +38,16 @@ class KeybindingDialog(ModalScreen[dict[str, Any] | None]):
     }
 
     #dialog-title {
+        width: 1fr;
+        height: auto;
         text-style: bold;
         color: $primary-lighten-2;
         margin-bottom: 0;
     }
 
     #dialog-hint {
+        width: 1fr;
+        height: auto;
         color: $text-muted;
         margin-bottom: 1;
     }
@@ -52,9 +58,17 @@ class KeybindingDialog(ModalScreen[dict[str, Any] | None]):
     }
 
     .dialog-field-label {
+        width: 1fr;
+        height: auto;
         color: $text;
         text-style: bold;
         margin-bottom: 0;
+    }
+
+    .dialog-field-hint {
+        width: 1fr;
+        height: auto;
+        color: $text-muted;
     }
 
     .dialog-input {
@@ -76,6 +90,8 @@ class KeybindingDialog(ModalScreen[dict[str, Any] | None]):
     }
 
     #dialog-system-warning {
+        width: 1fr;
+        height: auto;
         background: $surface-lighten-1 15%;
         border-left: thick $warning;
         color: $warning-lighten-1;
@@ -84,7 +100,8 @@ class KeybindingDialog(ModalScreen[dict[str, Any] | None]):
     }
 
     #dialog-switch-row {
-        height: 3;
+        height: auto;
+        min-height: 3;
         align: left middle;
         margin-top: 1;
         margin-bottom: 1;
@@ -92,14 +109,17 @@ class KeybindingDialog(ModalScreen[dict[str, Any] | None]):
 
     #dialog-switch-label {
         width: auto;
+        height: auto;
         color: $text;
         text-style: bold;
         margin-right: 2;
     }
 
     #dialog-actions-row {
-        height: 3;
-        align: right middle;
+        layout: wrap;
+        height: auto;
+        min-height: 3;
+        align: right top;
         margin-top: 1;
     }
 

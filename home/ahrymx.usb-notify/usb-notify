@@ -1,0 +1,479 @@
+#!/usr/bin/env python3
+"""Say something when a removable drive is plugged in or pulled out.
+
+A small daemon for a sway desktop, which has no file manager sitting in the
+background to do this. It watches the kernel's own device events, asks `lsblk`
+what the device is, and calls `notify-send`. Nothing here needs root.
+
+**Why udev and not udisks2.** Both would work, and udisks2 would even give
+nicer names -- but `busctl monitor` needs root to watch the system bus, which
+would turn a desktop notifier into a privileged service. `udevadm monitor
+--udev` is readable by any user, measured on the machine this was written for.
+The cost is that udev's events are about *kernel* devices, so the names come
+out of `lsblk` afterwards rather than out of the event.
+
+**Why `--udev` and not the default.** `udevadm monitor` prints each event
+twice: once as KERNEL, when the kernel announces it, and once as UDEV, after
+the rules have run. Only the second one has had its symlinks and properties
+applied, and only the second one is late enough for `lsblk` to answer about
+the device. Watching both would notify twice for one stick.
+
+**What it does not do:** it does not mount anything. Mounting is a decision,
+this is an announcement, and the two belong apart -- settuings' Block Devices
+page is where the mounting lives. The notification exists to tell you to go
+and look.
+
+Everything that touches the outside world is injectable, because none of it
+could be run where this was written -- that container has no udev, no seat and
+no notification daemon. `run()` takes a stream of lines and a notifier
+callable; `main()` is the only thing that builds the real ones.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, field
+
+LOG = logging.getLogger("usb-notify")
+
+APP_NAME = "usb-notify"
+ICON_ADDED = "drive-removable-media-usb"
+ICON_REMOVED = "drive-removable-media"
+
+# `UDEV  [12345.678901] add      /devices/.../block/sdb/sdb1 (block)`
+#
+# The timestamp is a monotonic float, the action is a bare word, and the
+# subsystem is in brackets at the end. Written against the format `udevadm
+# monitor --udev` documents; it could not be run where this was written, so a
+# line that does not match is skipped rather than fatal -- a format change
+# costs notifications, not the daemon.
+EVENT_RE = re.compile(
+    r"^UDEV\s+\[[\d.]+\]\s+(?P<action>\S+)\s+(?P<devpath>\S+)\s+\((?P<subsystem>[^)]+)\)"
+)
+
+LSBLK_COLUMNS = "NAME,PATH,TYPE,SIZE,LABEL,FSTYPE,RM,HOTPLUG,TRAN,MODEL,VENDOR,PKNAME"
+
+# Plugging one stick in fires an event for the disk and one for each partition.
+# They arrive within milliseconds of each other and they are all one thing
+# happening, so a disk that has just been announced is not announced again
+# inside this window.
+COALESCE_SECONDS = 2.5
+
+_LSBLK_TIMEOUT = 5.0
+_NOTIFY_TIMEOUT = 5.0
+
+
+@dataclass(frozen=True)
+class Event:
+    """One udev line, as much as this cares about."""
+
+    action: str
+    devpath: str
+    subsystem: str
+
+    @property
+    def node(self) -> str:
+        """The kernel name: the last component of the device path."""
+        return self.devpath.rstrip("/").rsplit("/", 1)[-1]
+
+
+@dataclass
+class Device:
+    """What `lsblk` says about one block device."""
+
+    name: str
+    path: str
+    kind: str = ""
+    size_bytes: int | None = None
+    label: str | None = None
+    fstype: str | None = None
+    rm: bool = False
+    hotplug: bool = False
+    transport: str | None = None
+    model: str | None = None
+    vendor: str | None = None
+    parent: str | None = None
+
+    @property
+    def removable(self) -> bool:
+        """Whether this is the kind of drive worth announcing.
+
+        The same three-way test `settuings`' block-device service makes, and
+        for the same measured reason: RM is not set on most USB SSDs, HOTPLUG
+        catches those, and TRAN=usb catches an enclosure that reports neither.
+        """
+        return self.rm or self.hotplug or (self.transport or "").lower() == "usb"
+
+    @property
+    def disk(self) -> str:
+        """The whole drive this belongs to: itself, or the disk it sits on.
+
+        From lsblk's PKNAME rather than by stripping digits off the name. The
+        arithmetic is not guessable -- `sdb1`'s parent is `sdb`, `nvme0n1p1`'s
+        is `nvme0n1`, and `sr0`'s is nothing at all, because an optical drive
+        is a disk whose name ends in a digit.
+        """
+        return self.parent or self.name
+
+    def describe(self) -> str:
+        """One line a person reads: what it is, how big, what it is called."""
+        parts = [part for part in (self.vendor, self.model) if part]
+        name = " ".join(parts) if parts else self.path
+        bits = [name]
+        if self.size_bytes:
+            bits.append(human_bytes(self.size_bytes))
+        if self.label:
+            bits.append(f"“{self.label}”")
+        elif self.fstype:
+            bits.append(self.fstype)
+        return " · ".join(bits)
+
+
+def human_bytes(value: int) -> str:
+    """A size as a person reads it. Matches settuings' own formatting."""
+    size = float(value)
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if abs(size) < 1024 or unit == "TB":
+            return f"{int(size)} B" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024
+    return f"{size:.1f} TB"
+
+
+def parse_event(line: str) -> Event | None:
+    """One `udevadm monitor --udev` line, or None for anything else.
+
+    `udevadm monitor` prints a banner and a blank line before the first event,
+    and KERNEL lines when not filtered -- all of which arrive here and none of
+    which is an error.
+    """
+    match = EVENT_RE.match(line.strip())
+    if match is None:
+        return None
+    return Event(
+        action=match.group("action"),
+        devpath=match.group("devpath"),
+        subsystem=match.group("subsystem"),
+    )
+
+
+def parse_lsblk(payload: str) -> list[Device]:
+    """`lsblk --json` output as devices, flattened."""
+    try:
+        data = json.loads(payload)
+    except (TypeError, ValueError) as error:
+        LOG.debug("unparsable lsblk output: %s", error)
+        return []
+    if not isinstance(data, dict):
+        return []
+
+    found: list[Device] = []
+    stack = list(data.get("blockdevices") or [])
+    while stack:
+        node = stack.pop(0)
+        if not isinstance(node, dict):
+            continue
+        stack.extend(node.get("children") or [])
+        found.append(
+            Device(
+                name=str(node.get("name") or ""),
+                path=str(node.get("path") or ""),
+                kind=str(node.get("type") or ""),
+                size_bytes=_int_or_none(node.get("size")),
+                label=_clean(node.get("label")),
+                fstype=_clean(node.get("fstype")),
+                rm=bool(node.get("rm")),
+                hotplug=bool(node.get("hotplug")),
+                transport=_clean(node.get("tran")),
+                model=_clean(node.get("model")),
+                vendor=_clean(node.get("vendor")),
+                parent=_clean(node.get("pkname")),
+            )
+        )
+    return found
+
+
+def _clean(value: object) -> str | None:
+    """A string field, stripped; None when absent or only padding."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def _int_or_none(value: object) -> int | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        return int(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+# -- the outside world, all of it in these three functions ------------------
+
+
+def lsblk_all() -> list[Device]:
+    """Every block device now, for seeding what is already plugged in."""
+    return _lsblk([])
+
+
+def lsblk_one(node: str) -> Device | None:
+    """One device by kernel name, or None if it is gone or lsblk cannot say."""
+    devices = _lsblk([f"/dev/{node}"])
+    for device in devices:
+        if device.name == node:
+            return device
+    return devices[0] if devices else None
+
+
+def _lsblk(targets: list[str]) -> list[Device]:
+    if shutil.which("lsblk") is None:
+        LOG.warning("lsblk is not installed; nothing can be described")
+        return []
+    try:
+        result = subprocess.run(
+            ["lsblk", "--json", "--bytes", "-o", LSBLK_COLUMNS, *targets],
+            capture_output=True,
+            text=True,
+            timeout=_LSBLK_TIMEOUT,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        LOG.debug("lsblk failed: %s", error)
+        return []
+    if result.returncode != 0:
+        # A device that was pulled out between the event and this call exits
+        # non-zero, which is ordinary rather than a problem worth logging loud.
+        LOG.debug("lsblk exit %s: %s", result.returncode, (result.stderr or "").strip())
+        return []
+    return parse_lsblk(result.stdout)
+
+
+def notify_send(summary: str, body: str, icon: str) -> bool:
+    """Put a notification on screen. False when there was no way to."""
+    if shutil.which("notify-send") is None:
+        LOG.warning("notify-send is not installed (apt install libnotify-bin)")
+        return False
+    try:
+        subprocess.run(
+            [
+                "notify-send",
+                "--app-name", APP_NAME,
+                "--icon", icon,
+                "--expire-time", "6000",
+                summary,
+                body,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=_NOTIFY_TIMEOUT,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        LOG.debug("notify-send failed: %s", error)
+        return False
+    return True
+
+
+def udev_stream() -> Iterator[str]:
+    """Lines from `udevadm monitor --udev --subsystem-match=block`.
+
+    Unprivileged, which is the whole reason this is the event source. The
+    process is left running and its stdout read line by line; `-u` is passed so
+    udevadm does not sit on a buffer waiting for one to fill.
+    """
+    if shutil.which("udevadm") is None:
+        raise SystemExit("udevadm is not installed (apt install udev)")
+    process = subprocess.Popen(
+        ["udevadm", "monitor", "--udev", "--subsystem-match=block"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        bufsize=1,
+    )
+    if process.stdout is None:  # pragma: no cover -- Popen with PIPE always has one
+        raise SystemExit("could not read from udevadm")
+    try:
+        yield from process.stdout
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:  # pragma: no cover
+            process.kill()
+
+
+# -- the loop ---------------------------------------------------------------
+
+
+@dataclass
+class Watcher:
+    """Turns a stream of udev lines into notifications.
+
+    Three collaborators, all injected: where the lines come from, how a device
+    is looked up, and what a notification is. That is what makes this testable
+    at all -- none of the three exists in the environment it was written in.
+    """
+
+    notifier: Callable[[str, str, str], bool] = notify_send
+    describe: Callable[[str], Device | None] = lsblk_one
+    inventory: Callable[[], list[Device]] = lsblk_all
+    clock: Callable[[], float] = time.monotonic
+    coalesce_seconds: float = COALESCE_SECONDS
+
+    # Disks announced, and when -- so one stick is one notification.
+    _announced: dict[str, float] = field(default_factory=dict)
+    # Removable disks known to be present, so a `remove` can be recognised
+    # after the device is already gone and cannot be asked about.
+    _present: dict[str, str] = field(default_factory=dict)
+    notifications: int = 0
+
+    def seed(self) -> None:
+        """Remember what is already plugged in, before watching for changes.
+
+        Without this, the first thing to happen after the daemon starts is a
+        stick being *pulled out* -- and a removal of something never seen is
+        indistinguishable from a removal of something irrelevant.
+        """
+        for device in self.inventory():
+            if device.removable and device.kind == "disk":
+                self._present[device.name] = device.describe()
+
+    def handle(self, event: Event) -> bool:
+        """One event. Returns whether it produced a notification."""
+        if event.subsystem != "block":
+            return False
+        if event.action == "add":
+            return self._added(event)
+        if event.action == "remove":
+            return self._removed(event)
+        return False
+
+    def _added(self, event: Event) -> bool:
+        device = self.describe(event.node)
+        if device is None:
+            LOG.debug("nothing to say about %s", event.node)
+            return False
+        if not device.removable:
+            return False
+
+        disk = device.disk
+        now = self.clock()
+        last = self._announced.get(disk)
+        if last is not None and now - last < self.coalesce_seconds:
+            # The partition events that follow the disk's own. One stick.
+            LOG.debug("%s already announced %.2fs ago", disk, now - last)
+            return False
+
+        # Described from the disk when the event was about a partition, so the
+        # notification says the drive's model rather than a partition's blank
+        # one -- and falls back to the partition if the disk has gone already.
+        subject = device
+        if device.parent:
+            parent = self.describe(device.parent)
+            if parent is not None:
+                subject = parent
+
+        body = subject.describe()
+        self._announced[disk] = now
+        self._present[disk] = body
+        self.notifications += 1
+        self.notifier("Removable drive connected", body, ICON_ADDED)
+        return True
+
+    def _removed(self, event: Event) -> bool:
+        # A removal names a node that no longer exists, so the only thing that
+        # can be known about it is what was remembered when it arrived.
+        body = self._present.pop(event.node, None)
+        if body is None:
+            return False
+        self._announced.pop(event.node, None)
+        self.notifications += 1
+        self.notifier("Removable drive removed", body, ICON_REMOVED)
+        return True
+
+    def run(self, stream: Iterable[str]) -> int:
+        """Consume the stream until it ends. Returns notifications sent."""
+        self.seed()
+        for line in stream:
+            event = parse_event(line)
+            if event is None:
+                continue
+            try:
+                self.handle(event)
+            except Exception:  # one bad event must not end the daemon
+                LOG.exception("could not handle %s", line.strip())
+        return self.notifications
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog=APP_NAME,
+        description="Notify when a removable drive is plugged in or pulled out.",
+    )
+    parser.add_argument(
+        "--verbose", action="store_true", help="log every event, including ignored ones"
+    )
+    parser.add_argument(
+        "--list",
+        action="store_true",
+        help="print the removable drives attached now and exit, notifying nothing",
+    )
+    parser.add_argument(
+        "--test-notification",
+        action="store_true",
+        help="send one notification and exit, to prove the desktop can show them",
+    )
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(
+        level=logging.DEBUG if args.verbose else logging.INFO,
+        format="%(levelname)s %(message)s",
+        stream=sys.stderr,
+    )
+
+    if args.list:
+        found = [d for d in lsblk_all() if d.removable and d.kind == "disk"]
+        if not found:
+            print("No removable drives attached.")
+        for device in found:
+            print(f"{device.path}  {device.describe()}")
+        return 0
+
+    if args.test_notification:
+        ok = notify_send(
+            "usb-notify is running",
+            "This is what a drive notification will look like.",
+            ICON_ADDED,
+        )
+        if not ok:
+            print("Could not send a notification. Is a notification daemon running?",
+                  file=sys.stderr)
+            return 1
+        return 0
+
+    if "DBUS_SESSION_BUS_ADDRESS" not in os.environ:
+        # Not fatal: the address may be set up by the time a drive appears, and
+        # a daemon that exits here would never recover. Worth saying once.
+        LOG.warning(
+            "DBUS_SESSION_BUS_ADDRESS is not set; notifications will go nowhere "
+            "until this service is started from inside the desktop session"
+        )
+
+    LOG.info("watching for removable drives")
+    watcher = Watcher()
+    watcher.run(udev_stream())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

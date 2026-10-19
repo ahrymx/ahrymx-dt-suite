@@ -144,9 +144,10 @@ async def test_keybindings_view_layout():
         btn_refresh = app.query_one("#btn-kb-refresh")
         table = app.query_one("#table-keybindings")
 
-        assert kb_row.region.height == 3
+        assert kb_row.region.height == 6
         assert btn_toggle.region.height == 3
         assert btn_refresh.region.height == 3
+        assert btn_refresh.region.right <= kb_row.region.right
         assert table.region.y >= kb_row.region.y + kb_row.region.height
 
 
@@ -746,6 +747,7 @@ async def test_audio_view_interaction():
 async def test_audio_view_app_controls():
     """Verify that app audio controls render and allow adjusting volume and mute."""
     from textual.widgets import Button, Switch
+
     from settuings.ui.widgets.status_card import StatusCard
 
     backend = MockWMBackend()
@@ -790,7 +792,11 @@ async def test_audio_view_app_controls_empty():
     app.audio_service.get_state().app_streams.clear()
     async with app.run_test() as pilot:
         await wait_built(app, pilot)
-        hints = [str(l.render()) for l in app.query(Label) if "No applications" in str(l.render())]
+        hints = [
+            str(label.render())
+            for label in app.query(Label)
+            if "No applications" in str(label.render())
+        ]
         assert len(hints) >= 1
 
 
@@ -1057,7 +1063,7 @@ async def test_keybindings_table_has_the_page_to_itself():
             # the page itself does not grow: a heading that scrolls away is a
             # table you cannot read.
             assert table.region.bottom <= body.region.bottom
-            assert table.region.height >= body.region.height - 7, (
+            assert table.region.height >= body.region.height - 9, (
                 f"table {table.region.height} of body {body.region.height}: "
                 "the table is not taking the room that is left"
             )
@@ -1068,3 +1074,60 @@ async def test_keybindings_table_has_the_page_to_itself():
         f"table was {seen[40]} tall at 40 rows and {seen[55]} at 55: its height "
         "does not come from the terminal"
     )
+
+
+@pytest.mark.asyncio
+async def test_responsive_wrapping_and_no_clipping_at_window_sizes():
+    """Verify buttons, ribbon tabs, and long notes wrap or fit without clipping across window sizes."""
+    from textual.widgets import Button, Label
+
+    backend = MockWMBackend()
+    app = SettuiApp(wm_backend=backend, initial_category="wm_keys")
+
+    # 118x45 matches 2026-10-19_12-08-32.png where Keybindings buttons and Startup tab clipped.
+    async with app.run_test(size=(118, 45)) as pilot:
+        await wait_built(app, pilot)
+        await pilot.pause()
+
+        # All 5 Window Manager ribbon pills should fit within the ribbon box at 118 columns.
+        pills_box = app.query_one("#ribbon-pills-box")
+        for sub_id in ("displays", "inputs", "wm", "wm_keys", "wm_exec"):
+            pill = app.query_one(f"#btn-subcat-{sub_id}", Button)
+            assert pill.region.right <= pills_box.region.right
+
+        # All 5 Keybindings action buttons must wrap within .actions-row rather than clip off-screen.
+        btn_refresh = app.query_one("#btn-kb-refresh", Button)
+        kb_row = btn_refresh.parent
+        assert kb_row.region.height == 6
+        for btn in kb_row.query(Button):
+            assert btn.region.right <= kb_row.region.right
+
+        # At 157x45 (matching 2026-10-19_12-08-08.png), Keybindings buttons fit on a single row.
+        await pilot.resize_terminal(157, 45)
+        await pilot.pause()
+        assert kb_row.region.height == 3
+        for btn in kb_row.query(Button):
+            assert btn.region.right <= kb_row.region.right
+
+        # Drives view note labels must take full card width and wrap multi-line text instead of clipping.
+        await enter_view(app, pilot, "drives")
+        await pilot.pause()
+        lbl_rem = app.query_one("#lbl-removable-note", Label)
+        lbl_act = app.query_one("#lbl-action-note", Label)
+        lbl_rem.update(
+            "[bold red]Mounting is unavailable: udisksctl is not installed. "
+            "Mounting without a password goes through udisks2 and polkit; install udisks2.[/]"
+        )
+        lbl_act.update(
+            "[bold red]udisksctl is not installed. Mounting without a password goes "
+            "through udisks2 and polkit; install udisks2.[/]"
+        )
+        await pilot.pause()
+        assert lbl_rem.region.right <= lbl_rem.parent.content_region.right
+        assert lbl_rem.region.height >= 2
+
+        await pilot.resize_terminal(118, 45)
+        await pilot.pause()
+        for lbl in (lbl_rem, lbl_act):
+            assert lbl.region.right <= lbl.parent.content_region.right
+            assert lbl.region.height >= 2

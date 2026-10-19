@@ -198,6 +198,16 @@ elif [ -e "$answers" ]; then
     say "  keeping your settuings answers: $answers"
 fi
 
+# Clear the destination before generating, so a symlink the user put there is
+# saved rather than lost. waybar-config.py writes to a .tmp and renames, so it
+# replaces such a link instead of writing through it -- the target survives,
+# but the link is gone and nothing says so, which is the only destination in
+# this installer the payload's backup rules never covered. (settuings' heredocs
+# are the worse version of the same hole: `cat >` does follow the link.)
+# Our own generated file carries GEN_MARKER and is removed rather than backed
+# up, so regenerating does not leave a .bak behind on every run.
+[ "$LIB_DRY" -eq 1 ] || lib_backup_generated "$target/config.jsonc" "$GEN_MARKER"
+
 if [ "$LIB_DRY" -eq 1 ]; then
     say "  would: generate $target/config.jsonc from config.base.jsonc"
 elif ! python3 "$target/scripts/waybar-config.py" generate \

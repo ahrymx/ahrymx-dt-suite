@@ -14,6 +14,7 @@ from textual.css.query import NoMatches
 from textual.widget import Widget
 from textual.widgets import ContentSwitcher, Footer, Header
 
+import settuings.ui.layouts as _layouts  # noqa: F401
 from settuings.core.exceptions import WMNotAvailableError
 from settuings.core.plugin import get_plugin_registry
 from settuings.core.settings_file import read_setting
@@ -61,6 +62,8 @@ _VIEW_SPECS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     ),
     "shortcuts": ("shortcuts", "ShortcutsView", ("shortcuts_manager",)),
     "services": ("services_view", "ServicesView", ("services_manager",)),
+    "pci": ("pci", "PciView", ("pci_service",)),
+    "drives": ("drives", "DrivesView", ("blockdev_service",)),
     "system": ("system", "SystemView", ("system_service",)),
     "hardware": ("hardware", "HardwareView", ("system_service", "sensor_service")),
     "storage": ("storage", "StorageView", ("storage_service",)),
@@ -84,6 +87,8 @@ _SERVICE_SPECS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "system_service": ("settuings.services.system", "SystemService", ("wm",)),
     "sensor_service": ("settuings.services.sensors", "SensorService", ()),
     "storage_service": ("settuings.services.storage", "StorageService", ()),
+    "pci_service": ("settuings.services.pci", "PciService", ()),
+    "blockdev_service": ("settuings.services.blockdev", "BlockDeviceService", ()),
 }
 
 
@@ -213,6 +218,8 @@ class SettuiApp(App):
     system_service = _LazyService()
     sensor_service = _LazyService()
     storage_service = _LazyService()
+    pci_service = _LazyService()
+    blockdev_service = _LazyService()
 
     def __init__(
         self,

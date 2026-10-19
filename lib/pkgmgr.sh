@@ -101,6 +101,9 @@ pkg_probe() {
         libglib2.0-bin)     printf 'gsettings' ;;
         bluez)              printf 'bluetoothctl' ;;
         wireplumber)        printf 'wpctl' ;;
+        udev)               printf 'udevadm' ;;
+        util-linux)         printf 'lsblk' ;;
+        systemd)            printf 'systemctl' ;;
         # No command of their own: a set of files, and a stdlib module.
         fonts-font-awesome) printf '' ;;
         python3-venv)       printf '' ;;

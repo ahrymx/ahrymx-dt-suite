@@ -18,6 +18,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
+from textual import events
 from textual.app import ComposeResult
 from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Label, ProgressBar, Static
@@ -32,9 +33,11 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Per-core meters, this many to a row. Four 24-column cells fit the narrowest
-# terminal the app is usable in, and a 16-thread CPU comes out as a 4x4 block.
+# Per-core meters, up to this many to a row when the window is wide enough,
+# and fewer on narrower windows so a row never wraps mid-bar.
 _CORES_PER_ROW = 4
+_CORE_CELL_WIDTH = 20
+_CORE_CELL_GAP = 2
 
 
 class HardwareView(SettuingsView):
@@ -52,9 +55,11 @@ class HardwareView(SettuingsView):
         super().__init__(id=id)
         self.service = system_service
         self.sensors = sensor_service
+        self._last_per_core: list[float] = []
 
     def build(self) -> ComposeResult:
         info = self.service.get_system_info()
+        self._last_per_core = list(info.cpu_per_core_pct or [])
 
         with StatusCard("Processor"):
             with Horizontal(classes="value-row"):
@@ -78,7 +83,7 @@ class HardwareView(SettuingsView):
                 yield Label("Load Average:", classes="field-label")
                 yield Static(_load_text(info.load_avg, info.cpu_cores), classes="field-value")
 
-            yield Static(_per_core_text(info.cpu_per_core_pct), id="lbl-cpu-cores")
+            yield Static(_per_core_text(self._last_per_core, self._cores_per_row()), id="lbl-cpu-cores")
 
         with StatusCard("Memory"):
             with Horizontal(classes="value-row"):
@@ -111,10 +116,35 @@ class HardwareView(SettuingsView):
 
     def after_build(self) -> None:
         info = self.service.get_system_info()
+        self._last_per_core = list(info.cpu_per_core_pct or [])
         self._set_bar("#cpu-bar", info.cpu_usage_pct)
         self._set_bar("#ram-bar", info.ram_percent)
         self._set_bar("#swap-bar", info.swap_percent)
+        self._refresh_per_core_display()
         self._refresh_sensor_table()
+
+    def on_resize(self, _event: events.Resize) -> None:
+        self._refresh_per_core_display()
+
+    def _cores_per_row(self) -> int:
+        try:
+            lbl = self.query_one("#lbl-cpu-cores", Static)
+            avail = lbl.content_region.width
+        except Exception:
+            avail = 0
+        if avail <= 0:
+            avail = (self.size.width - 8) if self.size.width > 0 else 0
+        if avail <= 0:
+            return _CORES_PER_ROW
+        cols = (avail + _CORE_CELL_GAP) // (_CORE_CELL_WIDTH + _CORE_CELL_GAP)
+        return max(1, min(_CORES_PER_ROW, cols))
+
+    def _refresh_per_core_display(self) -> None:
+        try:
+            lbl = self.query_one("#lbl-cpu-cores", Static)
+            lbl.update(_per_core_text(self._last_per_core, self._cores_per_row()))
+        except Exception:
+            pass
 
     def _set_bar(self, selector: str, percent: float | None) -> None:
         """Move one meter, leaving it at nothing when there is no reading.
@@ -221,14 +251,15 @@ def _memory_text(used_mb: int | None, total_mb: int | None, percent: float | Non
     return f"{used_mb:,}MB / {total_mb:,}MB ({percent or 0:.1f}%)"
 
 
-def _per_core_text(per_core: list[float]) -> str:
-    """The per-core meters as one block of text, four to a row."""
+def _per_core_text(per_core: list[float], cols: int = _CORES_PER_ROW) -> str:
+    """The per-core meters as one block of text, up to four to a row."""
     if not per_core:
         return "[dim]Per-core utilisation needs a second reading; it appears on the next refresh.[/]"
+    cols = max(1, cols)
     cells = [f"{index:>2} {percent_bar(value / 100.0)} {value:>5.1f}%"
              for index, value in enumerate(per_core)]
     rows = [
-        "  ".join(cells[start : start + _CORES_PER_ROW])
-        for start in range(0, len(cells), _CORES_PER_ROW)
+        "  ".join(cells[start : start + cols])
+        for start in range(0, len(cells), cols)
     ]
     return "\n".join(rows)

@@ -5,12 +5,14 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from rich.text import Text
+from textual import events
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.message import Message
 from textual.widget import Widget
 from textual.widgets import Button, Static
 
+import settuings.ui.layouts as _layouts  # noqa: F401
 from settuings.core.models import Output
 
 
@@ -31,13 +33,15 @@ class DisplayLayoutCanvas(Widget):
     }
     DisplayLayoutCanvas #canvas-art {
         height: auto;
-        min-height: 9;
+        min-height: 7;
         content-align: center middle;
         margin-bottom: 1;
     }
     DisplayLayoutCanvas #monitor-buttons-row {
-        height: 3;
-        align: center middle;
+        layout: wrap;
+        height: auto;
+        min-height: 3;
+        align: center top;
     }
     DisplayLayoutCanvas Button.monitor-select-btn {
         margin: 0 1;
@@ -98,6 +102,9 @@ class DisplayLayoutCanvas(Widget):
     def on_mount(self) -> None:
         self.refresh_canvas()
 
+    def on_resize(self, _event: events.Resize) -> None:
+        self.refresh_canvas()
+
     def refresh_canvas(self) -> None:
         """Render the ASCII / rich text diagram of monitors."""
         try:
@@ -112,64 +119,71 @@ class DisplayLayoutCanvas(Widget):
             art_widget.update(text)
             return
 
-        # Render horizontal row of monitor cards
-        # We can construct lines of visual cards
-        card_lines: list[Text] = [Text() for _ in range(7)]
+        width = 24
+        card_cell_width = width + 2
+        avail_width = self.content_region.width or (len(self._outputs) * card_cell_width)
+        per_row = max(1, avail_width // card_cell_width)
 
-        for idx, out in enumerate(self._outputs):
-            is_sel = out.name == self._selected_name
-            border_style = (
-                "bold #bb9af7" if is_sel else ("#9ece6a" if out.active else "dim #565f89")
-            )
-            name_style = (
-                "bold #ffffff on #3b4261"
-                if is_sel
-                else ("bold #9ece6a" if out.active else "dim #7a819e")
-            )
-            info_style = "bold #c0caf5" if is_sel else "#a9b1d6"
+        all_lines: list[Text] = []
+        for row_start in range(0, len(self._outputs), per_row):
+            chunk = self._outputs[row_start : row_start + per_row]
+            card_lines: list[Text] = [Text() for _ in range(7)]
 
-            width = 24
-            name_str = f" {out.name} "
-            if not out.active:
-                name_str += "[OFF]"
-            elif out.primary:
-                name_str += "[PRI]"
+            for out in chunk:
+                is_sel = out.name == self._selected_name
+                border_style = (
+                    "bold #bb9af7" if is_sel else ("#9ece6a" if out.active else "dim #565f89")
+                )
+                name_style = (
+                    "bold #ffffff on #3b4261"
+                    if is_sel
+                    else ("bold #9ece6a" if out.active else "dim #7a819e")
+                )
+                info_style = "bold #c0caf5" if is_sel else "#a9b1d6"
 
-            res_str = out.resolution_label
-            if out.current_mode and out.current_mode.refresh_rate:
-                res_str += f" @ {out.current_mode.refresh_rate:.0f}Hz"
+                name_str = f" {out.name} "
+                if not out.active:
+                    name_str += "[OFF]"
+                elif out.primary:
+                    name_str += "[PRI]"
 
-            scale_str = f"Scale: {out.scale:.2f}x"
-            pos_str = f"Pos: ({out.position.x}, {out.position.y})"
+                res_str = out.resolution_label
+                if out.current_mode and out.current_mode.refresh_rate:
+                    res_str += f" @ {out.current_mode.refresh_rate:.0f}Hz"
 
-            # Line 0: Top border
-            card_lines[0].append(" ╭" + "─" * (width - 2) + "╮ ", style=border_style)
-            # Line 1: Name header
-            c1 = Text(" │ ")
-            c1.append(name_str.center(width - 4), style=name_style)
-            c1.append(" │ ")
-            card_lines[1].append(c1)
-            # Line 2: Separator
-            card_lines[2].append(" ├" + "─" * (width - 2) + "┤ ", style=border_style)
-            # Line 3: Resolution & refresh
-            c3 = Text(" │ ")
-            c3.append(res_str.center(width - 4), style=info_style)
-            c3.append(" │ ")
-            card_lines[3].append(c3)
-            # Line 4: Scale
-            c4 = Text(" │ ")
-            c4.append(scale_str.center(width - 4), style="dim #9aa5ce")
-            c4.append(" │ ")
-            card_lines[4].append(c4)
-            # Line 5: Position
-            c5 = Text(" │ ")
-            c5.append(pos_str.center(width - 4), style="dim #9aa5ce")
-            c5.append(" │ ")
-            card_lines[5].append(c5)
-            # Line 6: Bottom border
-            card_lines[6].append(" ╰" + "─" * (width - 2) + "╯ ", style=border_style)
+                scale_str = f"Scale: {out.scale:.2f}x"
+                pos_str = f"Pos: ({out.position.x}, {out.position.y})"
 
-        combined = Text("\n").join(card_lines)
+                # Line 0: Top border
+                card_lines[0].append(" ╭" + "─" * (width - 2) + "╮ ", style=border_style)
+                # Line 1: Name header
+                c1 = Text(" │ ")
+                c1.append(name_str.center(width - 4), style=name_style)
+                c1.append(" │ ")
+                card_lines[1].append(c1)
+                # Line 2: Separator
+                card_lines[2].append(" ├" + "─" * (width - 2) + "┤ ", style=border_style)
+                # Line 3: Resolution & refresh
+                c3 = Text(" │ ")
+                c3.append(res_str.center(width - 4), style=info_style)
+                c3.append(" │ ")
+                card_lines[3].append(c3)
+                # Line 4: Scale
+                c4 = Text(" │ ")
+                c4.append(scale_str.center(width - 4), style="dim #9aa5ce")
+                c4.append(" │ ")
+                card_lines[4].append(c4)
+                # Line 5: Position
+                c5 = Text(" │ ")
+                c5.append(pos_str.center(width - 4), style="dim #9aa5ce")
+                c5.append(" │ ")
+                card_lines[5].append(c5)
+                # Line 6: Bottom border
+                card_lines[6].append(" ╰" + "─" * (width - 2) + "╯ ", style=border_style)
+
+            all_lines.extend(card_lines)
+
+        combined = Text("\n").join(all_lines)
         art_widget.update(combined)
 
         # Update button variants

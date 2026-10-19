@@ -47,9 +47,11 @@ import subprocess
 import time
 from pathlib import Path
 
+from settuings.core.models import SmartHealth, StorageDevice
 from settuings.services.lazy import forget_state
 from settuings.services.storage import (
     IFACE_BLOCK,
+    IFACE_DRIVE,
     IFACE_NVME,
     StorageService,
     _reply_args,
@@ -551,3 +553,216 @@ def test_the_state_is_read_once_and_then_cached(tmp_path, monkeypatch):
     assert probes == [1]
     service.get_state(force_refresh=True)
     assert probes == [1, 1]
+
+
+# -- USB bridge & device type detection ----------------------------------------
+
+
+def test_storage_device_kind_detection():
+    """StorageDevice.kind correctly detects NVMe, SSD, HDD, and Disk."""
+    assert StorageDevice(node="nvme0n1").kind == "NVMe"
+    assert StorageDevice(node="sda", device_type="NVMe").kind == "NVMe"
+    assert StorageDevice(node="sda", device_type="SSD").kind == "SSD"
+    assert StorageDevice(node="sda", rotational=True, model="Sabrent NVMe 1TB").kind == "NVMe"
+    assert StorageDevice(node="sda", rotational=True, model="Lexar SSD NM790").kind == "SSD"
+    assert StorageDevice(node="sda", rotational=True, smart=SmartHealth(percent_used=3)).kind == "NVMe"
+    assert StorageDevice(node="sda", rotational=True, smart=SmartHealth(available_spare_pct=100)).kind == "NVMe"
+    assert StorageDevice(node="sda", rotational=False).kind == "SSD"
+    assert StorageDevice(node="sda", rotational=True, model="WDC WD40EFRX").kind == "HDD"
+    assert StorageDevice(node="sda", rotational=None).kind == "Disk"
+
+
+def test_usb_nvme_bridge_detected_from_sysfs(tmp_path, monkeypatch):
+    """A USB NVMe adapter (like Sabrent / Realtek RTL9210) is identified as NVMe, not HDD.
+
+    Linux kernel USB SCSI defaults queue/rotational to 1 and the SCSI model may
+    be blank spaces. Sysfs parent walking finds the USB VID:PID bridge.
+    """
+    _no_tools(monkeypatch)
+    sys_block, sys_nvme, mounts = _fake_tree(tmp_path)
+
+    usb_dev = tmp_path / "sys" / "devices" / "pci" / "usb1" / "1-1"
+    _write(usb_dev / "idVendor", "0bda\n")
+    _write(usb_dev / "idProduct", "9210\n")
+    _write(usb_dev / "manufacturer", "Realtek\n")
+    _write(usb_dev / "product", "SABRENT\n")
+    _write(usb_dev / "serial", "012345678931\n")
+
+    sda_target = usb_dev / "host0" / "target0:0:0" / "0:0:0:0" / "block" / "sda"
+    sda_target.mkdir(parents=True)
+    _write(sda_target / "size", "7814037168\n")
+    _write(sda_target / "removable", "1\n")
+    _write(sda_target / "queue" / "rotational", "1\n")
+    _write(sda_target / "device" / "vendor", "SABRENT \n")
+    _write(sda_target / "device" / "model", "                \n")
+    _write(sda_target / "device" / "rev", "1.00\n")
+
+    import shutil
+    shutil.rmtree(sys_block / "sda")
+    (sys_block / "sda").symlink_to(sda_target)
+
+    service = StorageService(
+        sys_block_root=str(sys_block),
+        sys_nvme_root=str(sys_nvme),
+        mounts_path=str(mounts),
+        allow_smartctl=False,
+    )
+    devices = {d.node: d for d in service.get_state().devices}
+    sda = devices["sda"]
+    assert sda.device_type == "NVMe"
+    assert sda.kind == "NVMe"
+    assert sda.rotational is False
+    assert sda.model == "SABRENT"
+    assert sda.smartctl_device_type == "sntrealtek"
+    assert sda.removable is True
+
+
+def test_hybrid_smart_udisks2_and_smartctl(tmp_path, monkeypatch):
+    """When udisks2 answers for internal drives, smartctl is queried for remaining USB drives."""
+    smartctl_json = json.dumps(
+        {
+            "model_name": "Lexar SSD NM790 4TB",
+            "serial_number": "240123456789",
+            "rotation_rate": 0,
+            "device": {"type": "sntrealtek", "protocol": "NVMe"},
+            "temperature": {"current": 36},
+            "nvme_smart_health_information_log": {
+                "critical_warning": 0,
+                "temperature": 36,
+                "available_spare": 100,
+                "percentage_used": 1,
+                "data_units_written": 12_000_000,
+                "data_units_read": 18_000_000,
+                "power_cycles": 150,
+                "power_on_hours": 620,
+                "unsafe_shutdowns": 3,
+                "media_errors": 0,
+                "num_err_log_entries": 0,
+            },
+        }
+    )
+
+    smartctl_calls: list[list[str]] = []
+
+    def run(cmd, **_kwargs):
+        if cmd and cmd[0] == "smartctl":
+            smartctl_calls.append(list(cmd))
+            return subprocess.CompletedProcess(cmd, 0, smartctl_json, "")
+        if "GetManagedObjects" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(_MANAGED_OBJECTS), "")
+        if "SmartGetAttributes" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(_ATTRIBUTES), "")
+        if "SmartUpdate" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        return subprocess.CompletedProcess(cmd, 1, "", "unknown")
+
+    monkeypatch.setattr("shutil.which", lambda cmd: f"/usr/bin/{cmd}")
+    monkeypatch.setattr("subprocess.run", run)
+
+    sys_block, sys_nvme, mounts = _fake_tree(tmp_path)
+    usb_dev = tmp_path / "sys" / "devices" / "pci" / "usb1" / "1-1"
+    _write(usb_dev / "idVendor", "0bda\n")
+    _write(usb_dev / "idProduct", "9210\n")
+    _write(usb_dev / "manufacturer", "Realtek\n")
+    _write(usb_dev / "product", "SABRENT\n")
+
+    sda_target = usb_dev / "host0" / "target0:0:0" / "0:0:0:0" / "block" / "sda"
+    sda_target.mkdir(parents=True)
+    _write(sda_target / "size", "7814037168\n")
+    _write(sda_target / "removable", "1\n")
+    _write(sda_target / "queue" / "rotational", "1\n")
+    _write(sda_target / "device" / "vendor", "SABRENT \n")
+    _write(sda_target / "device" / "model", "                \n")
+
+    import shutil
+    shutil.rmtree(sys_block / "sda")
+    (sys_block / "sda").symlink_to(sda_target)
+
+    service = StorageService(
+        sys_block_root=str(sys_block),
+        sys_nvme_root=str(sys_nvme),
+        mounts_path=str(mounts),
+        allow_smartctl=True,
+    )
+    state = service.get_state()
+    assert state.smart_source == "udisks2 + smartctl"
+    devices = {d.node: d for d in state.devices}
+
+    # nvme0n1 came from udisks2
+    assert devices["nvme0n1"].smart is not None
+    assert devices["nvme0n1"].smart.power_on_hours == 1284
+
+    # sda came from smartctl
+    sda = devices["sda"]
+    assert sda.smart is not None
+    assert sda.smart.power_on_hours == 620
+    assert sda.smart.percent_used == 1
+    assert sda.kind == "NVMe"
+    assert sda.model == "Lexar SSD NM790 4TB"
+    assert sda.temperature_c == 36.0
+
+    # Verify smartctl was called with -d sntrealtek for sda
+    assert any("-d" in cmd and "sntrealtek" in cmd and "/dev/sda" in cmd for cmd in smartctl_calls)
+
+
+def test_udisks2_enriches_device_model_and_rotation_rate(tmp_path, monkeypatch):
+    """udisks2 IFACE_DRIVE metadata enriches missing model and identifies non-rotational."""
+    sda_drive_path = "/org/freedesktop/UDisks2/drives/Lexar_SSD_NM790"
+    managed = {
+        "type": "a{oa{sa{sv}}}",
+        "data": [
+            {
+                BLOCK_PATH: {
+                    IFACE_BLOCK: {
+                        "Device": {"type": "ay", "data": _device_bytes("/dev/nvme0n1")},
+                        "Drive": {"type": "o", "data": DRIVE_PATH},
+                    }
+                },
+                "/org/freedesktop/UDisks2/block_devices/sda": {
+                    IFACE_BLOCK: {
+                        "Device": {"type": "ay", "data": _device_bytes("/dev/sda")},
+                        "Drive": {"type": "o", "data": sda_drive_path},
+                    }
+                },
+                DRIVE_PATH: {
+                    IFACE_NVME: {
+                        "SmartUpdated": {"type": "t", "data": int(time.time())},
+                    }
+                },
+                sda_drive_path: {
+                    IFACE_DRIVE: {
+                        "Model": {"type": "s", "data": "Lexar SSD NM790 4TB"},
+                        "Vendor": {"type": "s", "data": "Lexar"},
+                        "RotationRate": {"type": "i", "data": 0},
+                        "Serial": {"type": "s", "data": "LX123456"},
+                    }
+                },
+            }
+        ],
+    }
+
+    def run(cmd, **_kwargs):
+        if "GetManagedObjects" in cmd:
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(managed), "")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr("shutil.which", lambda cmd: f"/usr/bin/{cmd}")
+    monkeypatch.setattr("subprocess.run", run)
+
+    sys_block, sys_nvme, mounts = _fake_tree(tmp_path)
+    _write(sys_block / "sda" / "device" / "vendor", "SABRENT\n")
+    _write(sys_block / "sda" / "device" / "model", "                \n")
+
+    service = StorageService(
+        sys_block_root=str(sys_block),
+        sys_nvme_root=str(sys_nvme),
+        mounts_path=str(mounts),
+        allow_smartctl=False,
+    )
+    state = service.get_state()
+    devices = {d.node: d for d in state.devices}
+    sda = devices["sda"]
+    assert sda.model == "Lexar SSD NM790 4TB"
+    assert sda.rotational is False
+    assert sda.serial == "LX123456"
+    assert sda.kind == "SSD"

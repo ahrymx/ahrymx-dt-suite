@@ -52,6 +52,8 @@ class Sidebar(Widget):
         padding: 0 1;
     }
     Sidebar #sidebar-app-subtitle {
+        width: 1fr;
+        height: auto;
         color: $text-muted;
         text-style: italic;
         margin-top: 0;
@@ -105,14 +107,20 @@ class Sidebar(Widget):
         background: $surface-darken-2;
     }
     Sidebar #sidebar-wm-status {
+        width: 1fr;
+        height: auto;
         color: $success;
         text-style: bold;
     }
     Sidebar #sidebar-wm-desc {
+        width: 1fr;
+        height: auto;
         color: $text-muted;
         text-style: italic;
     }
     Sidebar #sidebar-version-label {
+        width: 1fr;
+        height: auto;
         color: $surface-lighten-2;
     }
     """

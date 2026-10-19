@@ -107,10 +107,25 @@ class StorageView(SettuingsView):
             if not state.devices:
                 self._set_source("No block devices found under /sys/block.", problem=True)
             elif state.smart_source is not None:
-                self._set_source(
-                    f"SMART read from {state.smart_source} · {len(state.devices)} drives",
-                    problem=False,
-                )
+                read_count = sum(1 for d in state.devices if d.smart is not None)
+                total_count = len(state.devices)
+                if read_count == total_count:
+                    self._set_source(
+                        f"SMART read from {state.smart_source} · {total_count} drives",
+                        problem=False,
+                    )
+                else:
+                    missing_nodes = [d.node for d in state.devices if d.smart is None]
+                    missing_str = ", ".join(missing_nodes)
+                    note = (
+                        f" · run `sudo settuings` for {missing_str}"
+                        if getattr(self.service, "_allow_smartctl", None) is False
+                        else ""
+                    )
+                    self._set_source(
+                        f"SMART read from {state.smart_source} ({read_count}/{total_count} drives){note}",
+                        problem=False,
+                    )
             else:
                 self._set_source(
                     "SMART is unavailable: "
@@ -233,6 +248,12 @@ def _detail_text(device: StorageDevice | None) -> str:
 
     smart = device.smart
     if smart is None:
+        if device.smartctl_device_type or device.removable:
+            return (
+                f"{head}\n\n[dim]No SMART log for this drive.[/]\n"
+                "[dim]USB storage adapters cannot be queried over unprivileged D-Bus (udisks2).\n"
+                "Run [bold white]sudo settuings[/] to read SMART health via smartctl passthrough.[/]"
+            )
         return (
             f"{head}\n\n[dim]No SMART log for this drive. "
             "The line under the table says what is missing.[/]"

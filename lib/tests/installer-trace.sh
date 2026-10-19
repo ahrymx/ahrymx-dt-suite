@@ -154,6 +154,12 @@ configure() {
 
     SEED_REAL=""
     SEED_FOREIGN=""
+    # A second foreign link, for a package whose most dangerous destination is
+    # not the one SEED_FOREIGN already covers. waybar has two: a payload row
+    # placed by the library, and a `gen` row written by a heredoc, which is a
+    # different code path with a different guard. Both links point at the same
+    # file, so "foreign file still intact" answers for either.
+    SEED_FOREIGN2=""
     OTHER_MODE_ARGS=()
     UNINSTALL_ARGS=(--uninstall)
 
@@ -175,6 +181,9 @@ configure() {
             TRACE_DIRS=("$base/config" "$base/bin")
             SEED_REAL="$base/config/waybar/style.css"
             SEED_FOREIGN="$base/bin/settuings-launch"
+            # The generated config: written by a heredoc, not by lib_place,
+            # so the payload's backup rules do not apply to it.
+            SEED_FOREIGN2="$base/config/waybar/config.jsonc"
             ;;
         ahrymx.wf-record-yad)
             SUPPORTS_STATUS=1
@@ -184,6 +193,19 @@ configure() {
             TRACE_DIRS=("$base/bin" "$base/applications")
             SEED_REAL="$base/bin/wf-record-yad"
             SEED_FOREIGN="$base/applications/wf-record-yad.desktop"
+            ;;
+        ahrymx.usb-notify)
+            SUPPORTS_STATUS=1
+            OTHER_MODE_ARGS=(--copy)
+            INSTALL_ARGS=(--bin-dir "$base/bin" --unit-dir "$base/config/systemd/user")
+            UNINSTALL_ARGS=(--uninstall --bin-dir "$base/bin" \
+                            --unit-dir "$base/config/systemd/user")
+            TRACE_DIRS=("$base/bin" "$base/config")
+            SEED_REAL="$base/bin/usb-notify"
+            # The unit is a gen row, so the foreign seed goes there: a file
+            # with no marker in it is not ours, and the trace is where that
+            # distinction is recorded.
+            SEED_FOREIGN="$base/config/systemd/user/usb-notify.service"
             ;;
         ahrymx.devpods)
             # A tools/ package, so this traces lib/install-tool.sh -- the one
@@ -513,10 +535,23 @@ fi
 #   - on uninstall neither is restored, but neither is deleted either, and
 #     the foreign link is reported as kept
 #============================================================================
+# Seed every declared foreign link at one target, and say so.
+seed_foreign_links() {
+    local target="$1" link
+    for link in "$SEED_FOREIGN" "$SEED_FOREIGN2"; do
+        [ -n "$link" ] || continue
+        mkdir -p "$(dirname -- "$link")"
+        ln -sfn -- "$target" "$link"
+        printf '    l %s -> %s\n' \
+            "$(printf '%s' "$link" | normalise)" \
+            "$(printf '%s' "$target" | normalise)"
+    done
+}
+
 printf '\n== PREEXISTING ==\n'
 configure "$scratch/seeded"
 
-if [ -z "$SEED_REAL" ] && [ -z "$SEED_FOREIGN" ]; then
+if [ -z "$SEED_REAL" ] && [ -z "$SEED_FOREIGN" ] && [ -z "$SEED_FOREIGN2" ]; then
     printf '  UNSUPPORTED (no backup contract yet)\n'
     exit 0
 fi
@@ -532,13 +567,7 @@ if [ -n "$SEED_REAL" ]; then
     printf '%s\n' "$SEED_TEXT" > "$SEED_REAL"
     printf '    f %s (content: %s)\n' "$(printf '%s' "$SEED_REAL" | normalise)" "$SEED_TEXT"
 fi
-if [ -n "$SEED_FOREIGN" ]; then
-    mkdir -p "$(dirname -- "$SEED_FOREIGN")"
-    ln -sfn -- "$foreign_target" "$SEED_FOREIGN"
-    printf '    l %s -> %s\n' \
-        "$(printf '%s' "$SEED_FOREIGN" | normalise)" \
-        "$(printf '%s' "$foreign_target" | normalise)"
-fi
+seed_foreign_links "$foreign_target"
 
 printf '  [install transcript]\n'
 transcript "${INSTALL_ARGS[@]}"
@@ -599,13 +628,7 @@ if [ -n "$SEED_REAL" ]; then
     printf '%s\n' "$SEED_TEXT" > "$SEED_REAL"
     printf '    f %s\n' "$(printf '%s' "$SEED_REAL" | normalise)"
 fi
-if [ -n "$SEED_FOREIGN" ]; then
-    mkdir -p "$(dirname -- "$SEED_FOREIGN")"
-    ln -sfn -- "$foreign_target2" "$SEED_FOREIGN"
-    printf '    l %s -> %s\n' \
-        "$(printf '%s' "$SEED_FOREIGN" | normalise)" \
-        "$(printf '%s' "$foreign_target2" | normalise)"
-fi
+seed_foreign_links "$foreign_target2"
 
 printf '  [uninstall transcript]\n'
 transcript "${UNINSTALL_ARGS[@]}"

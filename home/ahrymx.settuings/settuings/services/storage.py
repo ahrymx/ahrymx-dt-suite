@@ -89,6 +89,38 @@ _NVME_DATA_UNIT = 512_000
 
 _NVME_NAMESPACE = re.compile(r"^(nvme\d+)n\d+$")
 
+# Known USB-to-NVMe bridge vendor/product pairs mapped to smartctl -d flags
+_USB_NVME_BRIDGES: dict[tuple[str, str], str] = {
+    # Realtek RTL9210, RTL9210B, RTL9220, RTL9211
+    ("0bda", "9210"): "sntrealtek",
+    ("0bda", "9220"): "sntrealtek",
+    ("0bda", "9211"): "sntrealtek",
+    # JMicron JMS583, JMS562, JMS576, JMS578
+    ("152d", "0583"): "sntjmicron",
+    ("152d", "0562"): "sntjmicron",
+    ("152d", "0576"): "sntjmicron",
+    ("152d", "0578"): "sntjmicron",
+    # ASMedia ASM2362, ASM2364, ASM2464
+    ("174c", "2362"): "sntasmedia",
+    ("174c", "2364"): "sntasmedia",
+    ("174c", "2464"): "sntasmedia",
+}
+
+
+def _find_usb_parent(sys_dir: Path) -> Path | None:
+    """Walk up from a block or scsi device sysfs path to find its USB parent directory."""
+    try:
+        curr = sys_dir.resolve()
+    except OSError:
+        return None
+    for _ in range(12):
+        if curr == curr.parent:
+            break
+        if (curr / "idVendor").is_file() and (curr / "idProduct").is_file():
+            return curr
+        curr = curr.parent
+    return None
+
 
 # -- small readers -------------------------------------------------------------
 
@@ -309,7 +341,33 @@ class StorageService:
             device.firmware = _read_text(controller / "firmware_rev")
             device.link_state = _read_text(controller / "state")
             device.temperature_c = _hwmon_temp(controller)
+            device.device_type = "NVMe"
             return
+
+        # SATA/USB: check for USB parent device (e.g. USB-to-NVMe/SATA bridge)
+        usb_parent = _find_usb_parent(sys_dir)
+        usb_vid = (_read_text(usb_parent / "idVendor") or "").lower() if usb_parent else None
+        usb_pid = (_read_text(usb_parent / "idProduct") or "").lower() if usb_parent else None
+        usb_mfr = _read_text(usb_parent / "manufacturer") if usb_parent else None
+        usb_product = _read_text(usb_parent / "product") if usb_parent else None
+        usb_serial = _read_text(usb_parent / "serial") if usb_parent else None
+
+        if usb_parent:
+            device.removable = True
+            bridge_flag = _USB_NVME_BRIDGES.get((usb_vid or "", usb_pid or ""))
+            usb_text = f"{usb_mfr or ''} {usb_product or ''}".upper()
+            if bridge_flag:
+                device.device_type = "NVMe"
+                device.rotational = False
+                device.smartctl_device_type = bridge_flag
+            elif "NVME" in usb_text or "PCIE" in usb_text:
+                device.device_type = "NVMe"
+                device.rotational = False
+                device.smartctl_device_type = "snt"
+            elif "SSD" in usb_text:
+                device.device_type = "SSD"
+                device.rotational = False
+                device.smartctl_device_type = "sat"
 
         # SATA/USB: the SCSI device beneath the disk carries the strings, and
         # there is no temperature there -- a SATA SSD's comes from the
@@ -320,10 +378,18 @@ class StorageService:
         model = _read_text(scsi / "model")
         if vendor and model and vendor.lower() not in {"ata", "nvme"}:
             device.model = f"{vendor} {model}"
-        else:
+        elif model:
             device.model = model
+        elif vendor and vendor.lower() not in {"ata", "nvme"}:
+            device.model = vendor
+        elif usb_product:
+            if usb_mfr and usb_mfr.lower() not in {"realtek", "jmicron", "asmedia", "generic"}:
+                device.model = f"{usb_mfr} {usb_product}"
+            else:
+                device.model = usb_product
+
         device.firmware = _read_text(scsi / "rev")
-        device.serial = _read_text(scsi / "serial")
+        device.serial = _read_text(scsi / "serial") or usb_serial
 
     def _read_mounts(self) -> list[tuple[str, str]]:
         """(device basename, mountpoint) for every real device mount."""
@@ -367,29 +433,46 @@ class StorageService:
         if not devices:
             return {}, None, None
 
+        health: dict[str, SmartHealth] = {}
+        udisks_answered = False
         reasons: list[str] = []
 
         if shutil.which("busctl") is None:
             reasons.append("busctl is not installed, so udisks2 cannot be asked")
         else:
             try:
-                health = self._smart_from_udisks(devices, force_update=force_update)
+                udisks_health = self._smart_from_udisks(devices, force_update=force_update)
             except _SmartUnavailable as exc:
                 reasons.append(str(exc))
             else:
-                if health:
-                    return health, "udisks2", None
-                reasons.append("udisks2 reported no SMART data for these drives")
+                if udisks_health:
+                    health.update(udisks_health)
+                    udisks_answered = True
+                else:
+                    reasons.append("udisks2 reported no SMART data for these drives")
 
-        if shutil.which("smartctl") is None:
-            reasons.append("smartmontools is not installed")
-        elif not self._allow_smartctl:
-            reasons.append("smartctl needs root, and settuings is not running as root")
-        else:
-            health = self._smart_from_smartctl(devices)
-            if health:
-                return health, "smartctl", None
-            reasons.append("smartctl answered for no drive")
+        missing_devices = [d for d in devices if d.node not in health]
+
+        smartctl_answered = False
+        if missing_devices:
+            if shutil.which("smartctl") is None:
+                reasons.append("smartmontools is not installed")
+            elif not self._allow_smartctl:
+                reasons.append("smartctl needs root, and settuings is not running as root")
+            else:
+                smartctl_health = self._smart_from_smartctl(missing_devices)
+                if smartctl_health:
+                    health.update(smartctl_health)
+                    smartctl_answered = True
+                else:
+                    reasons.append("smartctl answered for no drive")
+
+        if udisks_answered and smartctl_answered:
+            return health, "udisks2 + smartctl", None
+        if udisks_answered:
+            return health, "udisks2", None
+        if smartctl_answered:
+            return health, "smartctl", None
 
         return {}, None, "; ".join(reasons)
 
@@ -462,16 +545,52 @@ class StorageService:
             if not isinstance(interfaces, dict):
                 continue
 
+            # Enrich device metadata from udisks2 Drive interface
+            drive_props = interfaces.get(IFACE_DRIVE)
+            if isinstance(drive_props, dict):
+                self._enrich_device_from_udisks(device, drive_props)
+
             nvme = interfaces.get(IFACE_NVME)
             if isinstance(nvme, dict):
                 reading = self._nvme_health(drive_path, nvme, force_update=force_update)
             elif isinstance(interfaces.get(IFACE_ATA), dict):
-                reading = self._ata_health(interfaces[IFACE_ATA])
+                reading = self._ata_health(
+                    interfaces[IFACE_ATA], drive_path=drive_path, force_update=force_update
+                )
             else:
                 continue
             if reading is not None:
                 health[device.node] = reading
         return health
+
+    def _enrich_device_from_udisks(
+        self, device: StorageDevice, drive_props: dict[str, Any]
+    ) -> None:
+        """Fill gaps sysfs left in model, serial, or rotation rate."""
+        model = drive_props.get("Model")
+        if isinstance(model, str) and model.strip():
+            if not device.model or device.model.strip() in (device.node, "SABRENT"):
+                vendor = drive_props.get("Vendor")
+                if isinstance(vendor, str) and vendor.strip() and vendor.lower() not in model.lower():
+                    device.model = f"{vendor.strip()} {model.strip()}"
+                else:
+                    device.model = model.strip()
+
+        serial = drive_props.get("Serial")
+        if isinstance(serial, str) and serial.strip():
+            if not device.serial or device.serial in ("012345678931", "123456789012") or device.smartctl_device_type:
+                device.serial = serial.strip()
+
+        revision = drive_props.get("Revision")
+        if isinstance(revision, str) and revision.strip():
+            if not device.firmware or device.firmware in ("1.00", "0.00", "1.0") or device.smartctl_device_type:
+                device.firmware = revision.strip()
+
+        rate = _as_int(drive_props.get("RotationRate"))
+        if rate == 0:
+            device.rotational = False
+        elif rate is not None and rate > 0:
+            device.rotational = True
 
     def _nvme_health(
         self, drive_path: str, props: dict[str, Any], force_update: bool = False
@@ -533,7 +652,12 @@ class StorageService:
         reading.data_written_bytes = None if written is None else written * _NVME_DATA_UNIT
         reading.data_read_bytes = None if read is None else read * _NVME_DATA_UNIT
 
-    def _ata_health(self, props: dict[str, Any]) -> SmartHealth | None:
+    def _ata_health(
+        self,
+        props: dict[str, Any],
+        drive_path: str | None = None,
+        force_update: bool = False,
+    ) -> SmartHealth | None:
         """A SATA drive's health from udisks2's Drive.Ata interface.
 
         **Unverified on hardware.** This machine has three NVMe drives and no
@@ -544,6 +668,18 @@ class StorageService:
         if not props.get("SmartEnabled", True):
             return None
         updated = _as_int(props.get("SmartUpdated")) or 0
+        age = None if updated <= 0 else max(0.0, time.time() - updated)
+
+        if drive_path and (force_update or updated <= 0 or (age is not None and age > _TTL_SECONDS)):
+            try:
+                self._busctl("call", UDISKS_BUS, drive_path, IFACE_ATA, "SmartUpdate", "a{sv}", "0")
+            except _SmartUnavailable as exc:
+                logger.debug("SmartUpdate refused for %s: %s", drive_path, exc)
+            else:
+                props = self._drive_props(drive_path, IFACE_ATA) or props
+                updated = _as_int(props.get("SmartUpdated")) or 0
+                age = None if updated <= 0 else max(0.0, time.time() - updated)
+
         failing = props.get("SmartFailing")
         seconds = _as_int(props.get("SmartPowerOnSeconds"))
         temperature = props.get("SmartTemperature")
@@ -552,7 +688,7 @@ class StorageService:
             temperature_c=_kelvin_to_c(temperature),
             critical_warnings=None if failing is None else (["failing"] if failing else []),
             error_log_entries=_as_int(props.get("SmartNumBadSectors")),
-            updated_age_s=None if updated <= 0 else max(0.0, time.time() - updated),
+            updated_age_s=age,
         )
 
     def _drive_props(self, drive_path: str, interface: str) -> dict[str, Any] | None:
@@ -576,27 +712,96 @@ class StorageService:
     def _smart_from_smartctl(self, devices: list[StorageDevice]) -> dict[str, SmartHealth]:
         health: dict[str, SmartHealth] = {}
         for device in devices:
-            try:
-                result = subprocess.run(
-                    ["smartctl", "--json=c", "-A", "-i", f"/dev/{device.node}"],
-                    capture_output=True,
-                    text=True,
-                    timeout=_SMARTCTL_TIMEOUT,
-                )
-            except (OSError, subprocess.SubprocessError) as exc:
-                logger.debug("smartctl failed for %s: %s", device.node, exc)
-                continue
-            # smartctl's exit status is a bitfield: bit 0 is "command line did
-            # not parse", bits 2+ are things it found wrong with the DRIVE,
-            # which is data rather than failure. So the JSON is what is tested.
-            try:
-                doc = json.loads(result.stdout or "{}")
-            except ValueError:
-                continue
-            reading = _smartctl_health(doc)
-            if reading is not None:
-                health[device.node] = reading
+            candidates: list[str | None] = []
+            if device.smartctl_device_type:
+                candidates.append(device.smartctl_device_type)
+            if (
+                device.removable
+                or (device.model and "USB" in device.model.upper())
+                or device.smartctl_device_type
+            ):
+                candidates.extend(["snt", "sntrealtek", "sntjmicron", "sntasmedia", "sat", None])
+            else:
+                candidates.extend([None, "snt", "sat"])
+
+            seen: set[str | None] = set()
+            ordered_candidates: list[str | None] = []
+            for c in candidates:
+                if c not in seen:
+                    seen.add(c)
+                    ordered_candidates.append(c)
+
+            for flag in ordered_candidates:
+                cmd = ["smartctl", "--json=c", "-a"]
+                if flag:
+                    cmd.extend(["-d", flag])
+                cmd.append(f"/dev/{device.node}")
+
+                try:
+                    result = subprocess.run(
+                        cmd,
+                        capture_output=True,
+                        text=True,
+                        timeout=_SMARTCTL_TIMEOUT,
+                    )
+                except (OSError, subprocess.SubprocessError) as exc:
+                    logger.debug("smartctl failed for %s (%s): %s", device.node, flag, exc)
+                    continue
+
+                try:
+                    doc = json.loads(result.stdout or "{}")
+                except ValueError:
+                    continue
+
+                reading = _smartctl_health(doc)
+                if reading is not None:
+                    health[device.node] = reading
+                    self._enrich_device_from_smartctl(device, doc, flag)
+                    break
+
         return health
+
+    def _enrich_device_from_smartctl(
+        self, device: StorageDevice, doc: dict[str, Any], flag: str | None
+    ) -> None:
+        """Update device metadata (model, serial, rotational, device_type) from smartctl identify."""
+        if flag:
+            device.smartctl_device_type = flag
+
+        model_name = doc.get("model_name")
+        if isinstance(model_name, str) and model_name.strip():
+            if not device.model or device.model.strip() in (device.node, "SABRENT"):
+                device.model = model_name.strip()
+
+        serial = doc.get("serial_number")
+        if not device.serial and isinstance(serial, str) and serial.strip():
+            device.serial = serial.strip()
+
+        firmware = doc.get("firmware_version")
+        if not device.firmware and isinstance(firmware, str) and firmware.strip():
+            device.firmware = firmware.strip()
+
+        rot_rate = _as_int(doc.get("rotation_rate"))
+        if rot_rate == 0:
+            device.rotational = False
+        elif rot_rate is not None and rot_rate > 0:
+            device.rotational = True
+
+        device_info = doc.get("device")
+        protocol = device_info.get("protocol") if isinstance(device_info, dict) else None
+        dev_type = device_info.get("type") if isinstance(device_info, dict) else None
+        is_nvme = (
+            "nvme_smart_health_information_log" in doc
+            or (isinstance(protocol, str) and protocol.lower() == "nvme")
+            or (isinstance(dev_type, str) and "snt" in dev_type.lower())
+        )
+        if is_nvme:
+            device.device_type = "NVMe"
+            device.rotational = False
+        elif rot_rate == 0 or (device.model and "SSD" in device.model.upper()):
+            if not device.device_type:
+                device.device_type = "SSD"
+            device.rotational = False
 
 
 class _SmartUnavailable(Exception):
@@ -623,7 +828,11 @@ def _smartctl_health(doc: dict[str, Any]) -> SmartHealth | None:
             # smartctl gives this one as a bitfield, where udisks2 names the
             # bits. Only "set" and "clear" survive the difference.
             critical_warnings=None if warning is None else (["critical"] if warning else []),
-            temperature_c=_as_int(log.get("temperature")),
+            temperature_c=(
+                _as_int(log.get("temperature"))
+                if log.get("temperature") is not None
+                else _as_int((doc.get("temperature") or {}).get("current"))
+            ),
         )
 
     # ATA: the same fields exist, spread over the attribute table. Unverified

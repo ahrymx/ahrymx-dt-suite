@@ -217,6 +217,23 @@ for name in LAUNCHER_MARKER DESKTOP_MARKER HELPER_MARKER; do
     fi
 done
 
+# Each of the three heredocs goes through write_file, which takes the marker as
+# its second argument and clears the destination through lib_backup_generated
+# before writing. Without that argument, `cat >` FOLLOWS a symlink sitting at
+# the destination and overwrites whatever it points at -- a file this repo was
+# never asked about -- while reporting success. The install side of this package
+# is the one thing no golden trace covers (it builds a venv), so the agreement
+# between write_file's callers and its signature is checked here instead.
+calls="$(grep -cE '(^|[^_[:alnum:]])write_file ' <<< "$install_src")"
+guarded="$(grep -cE '(^|[^_[:alnum:]])write_file +"[^"]+" +"\$\{?[A-Z_]*MARKER' <<< "$install_src")"
+if [ "$calls" -eq 0 ]; then
+    skip "install.sh no longer writes any file from a heredoc"
+elif [ "$calls" -eq "$guarded" ]; then
+    ok "all $calls heredoc writes name their marker, so each clears its destination first"
+else
+    bad "$((calls - guarded)) of $calls write_file calls pass no marker: a symlink at the destination would be written through"
+fi
+
 # The shipped desktop template and the generated one have to agree on the line
 # the uninstaller matches, or a machine installed from the template is not
 # recognised by this installer.

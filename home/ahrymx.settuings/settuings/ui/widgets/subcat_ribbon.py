@@ -125,9 +125,9 @@ class SubCategoryRibbon(Widget):
         display: block;
     }
     SubCategoryRibbon Button.subcat-pill {
-        min-width: 12;
+        min-width: 10;
         height: 3;
-        padding: 0 1;
+        padding: 0;
         margin-right: 1;
         background: $surface;
         border: round $surface-lighten-2 30%;
@@ -148,7 +148,7 @@ class SubCategoryRibbon(Widget):
     SubCategoryRibbon Button#btn-toggle-collapse {
         min-width: 16;
         height: 3;
-        padding: 0 1;
+        padding: 0;
         background: $surface;
         border: round $surface-lighten-2 30%;
         color: $text-muted;
@@ -253,6 +253,20 @@ class SubCategoryRibbon(Widget):
 
                 yield Button("↕ Collapse All", id="btn-toggle-collapse")
 
+    def on_mount(self) -> None:
+        self.call_after_refresh(self._scroll_active_into_view)
+
+    def on_resize(self, _event: events.Resize) -> None:
+        self.call_after_refresh(self._scroll_active_into_view)
+
+    def _scroll_active_into_view(self) -> None:
+        """Scroll the active subcategory pill into view if the pill strip overflows."""
+        try:
+            btn = self.query_one(f"#btn-subcat-{self._current_subcat}", Button)
+            btn.scroll_visible(animate=False)
+        except Exception:
+            pass
+
     def on_button_pressed(self, event: Button.Pressed) -> None:
         btn_id = event.button.id
         if not btn_id:
@@ -309,6 +323,7 @@ class SubCategoryRibbon(Widget):
                         btn.scroll_visible(animate=False)
                     except Exception:
                         pass
+        self.call_after_refresh(self._scroll_active_into_view)
 
     def update_backend(self, active_backend: str) -> None:
         """Move the highlight to whichever backend is now in use."""

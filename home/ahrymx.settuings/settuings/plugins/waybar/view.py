@@ -24,7 +24,8 @@ class WaybarView(SettuingsView):
     DEFAULT_CSS = """
     WaybarView #status-pill {
         padding: 0 2;
-        height: 1;
+        height: auto;
+        min-height: 1;
         margin-right: 2;
         text-style: bold;
         /* The stacked-bar line is a sentence, not a word, and a pill left at
@@ -44,6 +45,7 @@ class WaybarView(SettuingsView):
         color: $warning;
     }
     WaybarView #feedback-msg {
+        width: 1fr;
         color: $primary-lighten-1;
         height: auto;
     }

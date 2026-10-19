@@ -47,6 +47,7 @@ from textual.compose import compose
 from textual.containers import Vertical, VerticalScroll
 from textual.widgets import Button, Label, Static
 
+import settuings.ui.layouts as _layouts  # noqa: F401
 from settuings.services.lazy import forget_state
 
 logger = logging.getLogger(__name__)
@@ -131,6 +132,11 @@ class ViewBody(Vertical):
             logger.exception("%s failed to build", type(self._view).__name__)
             self._error = error
             widgets = compose(self, self._compose_error(error))
+
+        try:
+            self.screen.clear_selection()
+        except Exception:
+            pass
 
         async with self.batch():
             await self.query_children("*").remove()

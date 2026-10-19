@@ -17,7 +17,7 @@
 # the two-statement drift it replaces: a user would read --status, run
 # --uninstall, and be told nothing happened.
 #
-# Seventeen mutants were run against lib/common.sh. Every one turns this file
+# Twenty-two mutants were run against lib/common.sh. Every one turns this file
 # red, and the counts below are measured, not estimated:
 #
 #   9  drop the byte-equality arm from _lib_dest_is_ours -- a copy install
@@ -479,6 +479,98 @@ removal_order() {
 is "removal walks the payload backwards" \
     "bin/tool.old app/crash.log rc app/venv bin/tool-launcher config/tree applications/tool.desktop bin/tool" \
     "$(removal_order)"
+
+#============================================================================
+# lib_backup_generated: clearing a destination before a heredoc
+#
+# A gen row is written by the package, not by the library -- `cat > "$dest"`
+# with a heredoc, because run() takes a command and not a redirection. That
+# write FOLLOWS a symlink. So a user whose config path is a symlink into a
+# directory they manage themselves had that other file overwritten, with the
+# installer reporting success and the backup logic never consulted: it only
+# runs inside lib_place, which a heredoc does not go through.
+#
+# This is the guard every gen row now calls first. Five mutants, measured:
+#
+#   8  return 0 unconditionally when the destination exists -- the function
+#      stops being a guard at all
+#   2  hand backup_path a non-empty src -- its byte-equality arm can then fire
+#      and the destination is left in place for the heredoc to write through
+#   1  drop `[ ! -L "$dest" ]` from the marker arm -- grep reads THROUGH a
+#      symlink, so a link to a file that happens to carry our marker is
+#      unlinked instead of saved
+#   1  back the destination up instead of removing our own file -- a .bak
+#      accumulates on every reinstall, forever
+#   1  drop the `[ -L "$dest" ]` arm from the existence test -- a dangling
+#      symlink is not -e, so the heredoc creates its target
+#
+# The sixth mutant worth naming cannot be measured here: deleting the CALL
+# from a package's installer. This file tests the library, and a caller that
+# never calls it is invisible to it. That one is measured against
+# lib/tests/golden/ahrymx.usb-notify.txt, whose PREEXISTING section seeds a
+# foreign symlink at the generated unit's path -- which is how the defect was
+# found in the first place.
+#============================================================================
+
+reset_dest
+GEN_DEST="$DEST/config/generated.conf"
+mkdir -p "$DEST/config" "$DEST/elsewhere"
+
+# Nothing there: nothing to do, and no error.
+succeeds "an absent destination is left alone" lib_backup_generated "$GEN_DEST" "$MARKER"
+is "and nothing is created in its place" "0" \
+   "$( [ -e "$GEN_DEST" ] && echo 1 || echo 0 )"
+
+# Our own file, recognised by the marker: removed, not backed up. Backing it
+# up would leave a .bak on every single reinstall.
+printf '%s\nsome generated content\n' "$MARKER" > "$GEN_DEST"
+lib_backup_generated "$GEN_DEST" "$MARKER"
+is "our own generated file is cleared" "0" \
+   "$( [ -e "$GEN_DEST" ] && echo 1 || echo 0 )"
+is "and reinstalling leaves no backup behind" "0" \
+   "$(find "$DEST/config" -name 'generated.conf.bak*' | wc -l | tr -d ' ')"
+
+# The user's own file at that path: kept, under a .bak name.
+printf 'the user wrote this\n' > "$GEN_DEST"
+lib_backup_generated "$GEN_DEST" "$MARKER"
+is "a file without the marker is backed up" "1" \
+   "$(find "$DEST/config" -name 'generated.conf.bak*' | wc -l | tr -d ' ')"
+is "and the path is clear for the write" "0" \
+   "$( [ -e "$GEN_DEST" ] && echo 1 || echo 0 )"
+is "with the user's bytes in the backup" "the user wrote this" \
+   "$(cat -- "$(find "$DEST/config" -name 'generated.conf.bak*' | head -1)")"
+rm -f -- "$DEST/config"/generated.conf.bak*
+
+# The defect this function was written for: a foreign symlink. The target must
+# not be touched, and the heredoc that follows must not reach it.
+printf 'precious\n' > "$DEST/elsewhere/other.conf"
+ln -sfn -- "$DEST/elsewhere/other.conf" "$GEN_DEST"
+lib_backup_generated "$GEN_DEST" "$MARKER"
+printf 'what the installer would write\n' > "$GEN_DEST"
+is "a foreign symlink does not pass the write to its target" \
+   "precious" "$(cat -- "$DEST/elsewhere/other.conf")"
+is "and the symlink itself is saved" "1" \
+   "$(find "$DEST/config" -name 'generated.conf.bak*' | wc -l | tr -d ' ')"
+
+# A symlink whose target happens to carry our marker is still not ours: grep
+# reads through the link, so the marker arm has to ask about the link first or
+# it unlinks something the user made.
+rm -f -- "$GEN_DEST" "$DEST/config"/generated.conf.bak*
+printf '%s\nnot ours despite the marker\n' "$MARKER" > "$DEST/elsewhere/marked.conf"
+ln -sfn -- "$DEST/elsewhere/marked.conf" "$GEN_DEST"
+lib_backup_generated "$GEN_DEST" "$MARKER"
+is "a symlink to a marked file is saved, not unlinked" "1" \
+   "$(find "$DEST/config" -name 'generated.conf.bak*' | wc -l | tr -d ' ')"
+is "and its target survives" "1" \
+   "$( [ -f "$DEST/elsewhere/marked.conf" ] && echo 1 || echo 0 )"
+
+# A dangling symlink is still a symlink in the way: -e is false for it, so the
+# existence test has to ask -L as well or the write creates the target.
+rm -f -- "$GEN_DEST" "$DEST/config"/generated.conf.bak*
+ln -sfn -- "$DEST/elsewhere/gone.conf" "$GEN_DEST"
+lib_backup_generated "$GEN_DEST" "$MARKER"
+is "a dangling symlink is cleared too" "0" \
+   "$( [ -L "$GEN_DEST" ] && echo 1 || echo 0 )"
 
 #============================================================================
 # The agreement: status predicts removal, for every kind in every state

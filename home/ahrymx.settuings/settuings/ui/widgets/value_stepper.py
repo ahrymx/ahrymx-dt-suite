@@ -10,6 +10,8 @@ from textual.message import Message
 from textual.widget import Widget
 from textual.widgets import Button, Label, Static
 
+import settuings.ui.layouts as _layouts  # noqa: F401
+
 
 class ValueStepper(Widget):
     """An interactive stepper with decrement/increment buttons and optional presets."""
@@ -21,16 +23,21 @@ class ValueStepper(Widget):
         margin: 0 0 1 0;
     }
     ValueStepper > .stepper-label-row {
-        height: 1;
+        height: auto;
+        min-height: 1;
         margin-bottom: 0;
     }
     ValueStepper .stepper-title {
+        width: 1fr;
+        height: auto;
         text-style: bold;
         color: $text;
     }
     ValueStepper > .stepper-controls-row {
-        height: 3;
-        align: left middle;
+        layout: wrap;
+        height: auto;
+        min-height: 3;
+        align: left top;
     }
     ValueStepper Button.step-btn {
         min-width: 5;

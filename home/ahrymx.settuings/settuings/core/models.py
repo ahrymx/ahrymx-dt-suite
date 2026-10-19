@@ -555,11 +555,24 @@ class StorageDevice(BaseModel):
     temperature_c: float | None = None
     mountpoints: list[str] = Field(default_factory=list)
     smart: SmartHealth | None = None
+    device_type: str | None = None
+    smartctl_device_type: str | None = None
 
     @property
     def kind(self) -> str:
+        if self.device_type:
+            return self.device_type
         if self.node.startswith("nvme"):
             return "NVMe"
+        if self.smart is not None and (
+            self.smart.percent_used is not None or self.smart.available_spare_pct is not None
+        ):
+            return "NVMe"
+        model_upper = (self.model or "").upper()
+        if "NVME" in model_upper:
+            return "NVMe"
+        if "SSD" in model_upper:
+            return "SSD"
         if self.rotational is False:
             return "SSD"
         if self.rotational is True:
@@ -574,3 +587,282 @@ class StorageState(BaseModel):
     # "udisks2", "smartctl", or None when neither answered.
     smart_source: str | None = None
     smart_unavailable_reason: str | None = None
+
+
+# -----------------------------------------------------------------------------
+# PCI & Block Device Models
+#
+# These belong to the Block Devices menu, which is the *management* half of
+# what Diagnostics shows read-only. StorageDevice above is a whole disk and its
+# SMART log; a BlockDisk is a disk and its partitions, because a mountpoint
+# belongs to a partition and mounting is the thing this half does.
+# -----------------------------------------------------------------------------
+
+
+class PciDevice(BaseModel):
+    """One device on the PCI bus.
+
+    Everything but the two names comes from `/sys/bus/pci/devices/<slot>/`,
+    which needs no tool and no privilege. `vendor_name` and `device_name` are
+    the only fields `lspci` is needed for -- it resolves the hex ids against
+    `/usr/share/misc/pci.ids` -- so both are optional and a machine with no
+    `pciutils` shows the ids instead of going blank.
+    """
+
+    slot: str  # "0000:00:1d.0"
+    class_code: int  # 0x010802, the full three-byte class
+    vendor_id: int
+    device_id: int
+    revision: int | None = None
+    driver: str | None = None
+    vendor_name: str | None = None
+    device_name: str | None = None
+
+    @property
+    def base_class(self) -> int:
+        """The high byte: what *kind* of device this is."""
+        return (self.class_code >> 16) & 0xFF
+
+    @property
+    def vendor_hex(self) -> str:
+        return f"{self.vendor_id:04x}"
+
+    @property
+    def device_hex(self) -> str:
+        return f"{self.device_id:04x}"
+
+    @property
+    def ids(self) -> str:
+        """The pair a search engine wants: `8086:43ed`."""
+        return f"{self.vendor_hex}:{self.device_hex}"
+
+    @property
+    def short_slot(self) -> str:
+        """The slot without its domain, which is `0000` on every normal host."""
+        return self.slot.split(":", 1)[1] if self.slot.count(":") == 2 else self.slot
+
+
+class PciState(BaseModel):
+    """Every PCI device, and whether their names could be resolved."""
+
+    devices: list[PciDevice] = Field(default_factory=list)
+    # "lspci" when the names came from pciutils, None when only sysfs answered.
+    name_source: str | None = None
+    name_unavailable_reason: str | None = None
+
+
+PROTECTED_MOUNTPOINTS = frozenset(
+    {"/", "/boot", "/boot/efi", "/efi", "/usr", "/var", "/etc"}
+)
+"""Mount points this page will not act on, and the disk carrying them.
+
+`/` is the one that matters and the rest are the paths an unmount of which
+takes the running system down with it in the same way. They are listed rather
+than derived because there is no reading that distinguishes them: to the
+kernel `/boot` is an ordinary ext4 mount, and `udisksctl unmount` would be
+refused by `EBUSY` *or* would succeed, depending on whether anything has a
+file open at that instant. A page that offers the action and relies on the
+kernel to save you is offering a coin toss.
+
+This is not a security boundary -- nothing here is privileged, and anyone with
+a shell can run `umount`. It is the same promise as the rest of this page: an
+action is only offered when it can succeed and is a thing somebody meant.
+"""
+
+LUKS_FSTYPE = "crypto_LUKS"
+
+
+class BlockPartition(BaseModel):
+    """One partition: the thing that actually gets mounted.
+
+    `fstype` and `label` are optional because `lsblk` reads them from the udev
+    database, which is empty in a container and incomplete on a disk that has
+    never been probed. An unknown filesystem is not "no filesystem", and the
+    difference decides whether Mount is offered or refused.
+    """
+
+    node: str  # "sda1"
+    path: str  # "/dev/sda1"
+    size_bytes: int | None = None
+    fstype: str | None = None
+    label: str | None = None
+    uuid: str | None = None
+    read_only: bool = False
+    mountpoints: list[str] = Field(default_factory=list)
+    # Whether `lsblk` nested anything under this node. The partitions are
+    # flattened into one list, so this is the only surviving trace of the
+    # relationship -- and for a LUKS container it is the whole answer to
+    # "is it unlocked": an unlocked one holds a device-mapper child, a locked
+    # one holds nothing.
+    has_children: bool = False
+    parent_node: str | None = None
+    parent_path: str | None = None
+    depth: int = 0
+
+    @property
+    def is_luks(self) -> bool:
+        return self.fstype == LUKS_FSTYPE
+
+    @property
+    def is_locked_luks(self) -> bool:
+        """A LUKS container with nothing opened out of it.
+
+        Its `fstype` is `crypto_LUKS`, which is a container format and not a
+        filesystem -- `udisksctl mount` on it fails, because there is nothing
+        mounted until it is unlocked. See `is_swap` for the same shape of
+        answer: reported by lsblk as if it were mountable, and is not.
+        """
+        return self.is_luks and not self.has_children
+
+    @property
+    def is_unlocked_luks(self) -> bool:
+        """A LUKS container whose cleartext device is currently open."""
+        return self.is_luks and self.has_children
+
+    @property
+    def is_swap(self) -> bool:
+        """Swap is mounted in the kernel's sense and unmountable in ours.
+
+        `lsblk` reports it as the pseudo-mountpoint `[SWAP]`, which is not a
+        path: offering Unmount on it would build a `udisksctl` call against a
+        directory that does not exist.
+        """
+        return self.fstype == "swap" or "[SWAP]" in self.mountpoints
+
+    @property
+    def real_mountpoints(self) -> list[str]:
+        """The mountpoints that are directories, so `[SWAP]` is not one."""
+        return [m for m in self.mountpoints if m.startswith("/")]
+
+    @property
+    def protected_mountpoint(self) -> str | None:
+        """The system path this is mounted at, if it is mounted at one."""
+        for point in self.real_mountpoints:
+            if point in PROTECTED_MOUNTPOINTS:
+                return point
+        return None
+
+    @property
+    def is_mounted(self) -> bool:
+        return bool(self.real_mountpoints)
+
+    @property
+    def mountpoint(self) -> str | None:
+        """Where it is mounted, or None. The first, when a btrfs has several."""
+        points = self.real_mountpoints
+        return points[0] if points else None
+
+
+class BlockDisk(BaseModel):
+    """A whole disk, its partitions, and whether it is something you unplug."""
+
+    node: str  # "sda", "nvme0n1"
+    path: str  # "/dev/sda"
+    size_bytes: int | None = None
+    model: str | None = None
+    vendor: str | None = None
+    # lsblk's RM, HOTPLUG and TRAN. Kept separately rather than reduced to one
+    # boolean here, because `removable` below is a judgement made from all
+    # three and the detail pane shows which of them said so.
+    rm: bool = False
+    hotplug: bool = False
+    transport: str | None = None
+    read_only: bool = False
+    mountpoints: list[str] = Field(default_factory=list)
+    partitions: list[BlockPartition] = Field(default_factory=list)
+
+    @property
+    def removable(self) -> bool:
+        """Whether this is a drive you unplug rather than one you unscrew.
+
+        Three signals, any of which is enough, because none of them is enough
+        on its own. `RM` is the kernel's removable-media bit, set on USB sticks
+        and card readers but **not** on most USB-attached SSDs, which report
+        `RM=0` and would file themselves next to the internal NVMe. `HOTPLUG`
+        catches those. `TRAN=usb` catches an enclosure that reports neither.
+        """
+        return self.rm or self.hotplug or (self.transport or "").lower() == "usb"
+
+    @property
+    def carries_root(self) -> bool:
+        """Whether the running system's `/` lives on this disk.
+
+        Asked of the disk and of every partition, at any depth, because `/` is
+        as often on an LVM logical volume or inside a LUKS container as it is
+        on a bare partition -- and the flattened partition list holds all three
+        the same way.
+        """
+        if "/" in self.mountpoints:
+            return True
+        return any("/" in part.mountpoints for part in self.partitions)
+
+    @property
+    def protected_reason(self) -> str | None:
+        """Why no filesystem on this disk may be mounted or unmounted here.
+
+        The whole disk, not only the partition holding `/`: pulling `/boot` or
+        an EFI partition out from under a running system is the same mistake
+        made one row further down, and they sit on the same drive. The cost is
+        that a spare data partition on the system disk is read-only to this
+        page too -- which is the cheaper half of the trade, and `udisksctl`
+        would have needed an admin password for it anyway.
+        """
+        if not self.carries_root:
+            return None
+        return f"{self.node} carries the running system's root filesystem"
+
+    @property
+    def kind(self) -> str:
+        if self.node.startswith("nvme"):
+            return "NVMe"
+        if (self.transport or "").lower() == "usb":
+            return "USB"
+        return (self.transport or "disk").upper()
+
+    @property
+    def mountable_partitions(self) -> list[BlockPartition]:
+        """The partitions worth offering an action on.
+
+        A partition with no filesystem `lsblk` could name is left out: mounting
+        it would be a `udisksctl` call that fails, and the row would be an
+        offer the machine cannot honour.
+        """
+        return [p for p in self.partitions if p.fstype and not p.is_swap]
+
+
+class MountOutcome(BaseModel):
+    """What happened when something was mounted, unmounted or linked.
+
+    A result object rather than an exception because every one of these is a
+    thing the user asked for by pressing a button, and the answer belongs on
+    the page next to the button. `detail` is the tool's own stderr when it
+    failed, unedited -- udisks2's refusals name the polkit action, which is the
+    one piece of information that makes a denial fixable.
+    """
+
+    ok: bool
+    message: str
+    detail: str | None = None
+    # Where it ended up, when the action was a mount that worked.
+    mountpoint: str | None = None
+
+
+class BlockDeviceState(BaseModel):
+    """Every disk, split by whether you unplug it, and what can act on them."""
+
+    disks: list[BlockDisk] = Field(default_factory=list)
+    # "udisksctl", or None when udisks2 is not installed. Enumeration does not
+    # need it; every action does.
+    action_source: str | None = None
+    action_unavailable_reason: str | None = None
+    # Where `link_mountpoint` puts its symlinks. Shown so the page can say the
+    # path it is about to create before it creates it.
+    link_base: str = ""
+
+    @property
+    def removable(self) -> list[BlockDisk]:
+        return [d for d in self.disks if d.removable]
+
+    @property
+    def fixed(self) -> list[BlockDisk]:
+        return [d for d in self.disks if not d.removable]

@@ -151,6 +151,7 @@ def test_sections_partition_the_menu():
         "power",
         "services",
         "apps",
+        "block_devices",
         "system",
     }
     # No domain in both, and nothing left out of both.

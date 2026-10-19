@@ -252,6 +252,43 @@ backup_path() {
     run mv -- "$dest" "$bak"
 }
 
+# Make room for a generated file, before the package writes it.
+#
+#   lib_backup_generated DEST MARKER
+#
+# A `gen` row is written by the package itself -- a heredoc, which cannot go
+# through run() -- so lib_payload_install skips it and backup_path never runs
+# over its destination. That left `cat > "$dest"` to follow whatever was
+# already at that path, and a **symlink there sends the write through to its
+# target**: somebody else's file, overwritten, with the installer reporting
+# success and the link still looking untouched afterwards. Found by
+# ahrymx.usb-notify's golden trace, whose PREEXISTING section seeds exactly
+# that and recorded the write going somewhere it was not asked to go.
+#
+# Our own generated file carries the marker, so it is removed rather than
+# backed up. Otherwise every reinstall would leave another
+# <name>.bak.<timestamp> behind -- the same growth backup_path's byte-equality
+# arm exists to stop for copies, which a generated file cannot use because it
+# has no source to compare against.
+#
+# The ownership test is deliberately the same one lib_remove_generated_if_ours
+# makes, down to excluding symlinks: a link in the place of a file we write is
+# something the user put there, in both directions.
+lib_backup_generated() {
+    local dest="$1" marker="$2"
+
+    [ -e "$dest" ] || [ -L "$dest" ] || return 0
+
+    if [ ! -L "$dest" ] && [ -f "$dest" ] && grep -qF -- "$marker" "$dest" 2>/dev/null; then
+        run rm -f -- "$dest"
+        return 0
+    fi
+
+    # src is empty on purpose: there is no source file, so the byte-equality
+    # and tree-equality arms cannot fire and this backs the destination up.
+    backup_path "$dest" ""
+}
+
 # The placement step on its own: no backup, no announcement. Exists so that a
 # package which prints its own progress (ahrymx.yazi lists bare names under
 # Config:/Plugins: headers, which reads far better for fourteen items) does not

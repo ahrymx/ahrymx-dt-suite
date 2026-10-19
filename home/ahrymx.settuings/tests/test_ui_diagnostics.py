@@ -301,3 +301,53 @@ async def test_the_storage_tab_is_reachable_as_a_deep_link(tmp_path):
         await wait_built(app, pilot)
         assert app.query_one(ContentSwitcher).current == "storage"
         assert app.query_one("#storage").is_built
+
+
+@pytest.mark.asyncio
+async def test_storage_partial_smart_shows_accurate_count_and_hint(tmp_path):
+    """When only some drives have SMART, the count reflects reality and hints to run sudo settuings."""
+    from textual.widgets import Static
+
+    from settuings.core.models import SmartHealth, StorageDevice, StorageState
+
+    class FakeStorageService:
+        _allow_smartctl = False
+
+        def get_state(self, force_refresh: bool = False) -> StorageState:
+            return StorageState(
+                devices=[
+                    StorageDevice(
+                        node="nvme0n1",
+                        model="Samsung SSD 980 1TB",
+                        smart=SmartHealth(percent_used=4, power_on_hours=1284),
+                    ),
+                    StorageDevice(
+                        node="sda",
+                        model="Lexar SSD THOR PRO 1TB",
+                        smartctl_device_type="sntrealtek",
+                        removable=True,
+                        smart=None,
+                    ),
+                ],
+                smart_source="udisks2",
+            )
+
+        def _load_state(self) -> None:
+            pass
+
+    app = SettuiApp(wm_backend=MockWMBackend(), initial_category="storage")
+    app.storage_service = FakeStorageService()
+    async with app.run_test(size=(140, 45)) as pilot:
+        await wait_built(app, pilot)
+        source = _text(app.query_one("#lbl-smart-source", Label))
+        assert "1/2 drives" in source
+        assert "sudo settuings" in source
+
+        # Select sda to verify detail text hint
+        table = app.query_one("#table-drives", DataTable)
+        table.move_cursor(row=1, column=0)
+        await pilot.pause()
+
+        detail = str(app.query_one("#lbl-smart-detail", Static).render())
+        assert "USB storage adapters cannot be queried" in detail
+        assert "sudo settuings" in detail

@@ -1,0 +1,198 @@
+PACKAGE ahrymx.usb-notify
+
+== DRYRUN ==
+    Installing usb-notify (mode: link)...
+      would: mkdir -p -- @SCRATCH@/clean/bin
+      would: mkdir -p -- @SCRATCH@/clean/config/systemd/user
+      linking @SCRATCH@/clean/bin/usb-notify -> @REPO@/home/ahrymx.usb-notify/usb-notify
+      would: ln -s -- @REPO@/home/ahrymx.usb-notify/usb-notify @SCRATCH@/clean/bin/usb-notify
+      would: chmod +x @SCRATCH@/clean/bin/usb-notify
+      would: write @SCRATCH@/clean/config/systemd/user/usb-notify.service
+    Not enabled. To start it:
+      systemctl --user daemon-reload
+      systemctl --user enable --now usb-notify.service
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    usb-notify installation complete!
+    Daemon installed at: @SCRATCH@/clean/bin/usb-notify
+    Try it now:          usb-notify --list
+  [filesystem after dry-run]
+    [@SCRATCH@/clean/bin]
+        (nothing)
+    [@SCRATCH@/clean/config]
+        (nothing)
+
+== INSTALL ==
+    Installing usb-notify (mode: link)...
+      linking @SCRATCH@/clean/bin/usb-notify -> @REPO@/home/ahrymx.usb-notify/usb-notify
+    Writing @SCRATCH@/clean/config/systemd/user/usb-notify.service
+    Not enabled. To start it:
+      systemctl --user daemon-reload
+      systemctl --user enable --now usb-notify.service
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    usb-notify installation complete!
+    Daemon installed at: @SCRATCH@/clean/bin/usb-notify
+    Try it now:          usb-notify --list
+  [@SCRATCH@/clean/bin]
+    l @SCRATCH@/clean/bin/usb-notify -> @REPO@/home/ahrymx.usb-notify/usb-notify
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/systemd
+    d @SCRATCH@/clean/config/systemd/user
+    f @SCRATCH@/clean/config/systemd/user/usb-notify.service
+
+== REINSTALL ==
+    Installing usb-notify (mode: link)...
+      linking @SCRATCH@/clean/bin/usb-notify -> @REPO@/home/ahrymx.usb-notify/usb-notify
+    Writing @SCRATCH@/clean/config/systemd/user/usb-notify.service
+    Not enabled. To start it:
+      systemctl --user daemon-reload
+      systemctl --user enable --now usb-notify.service
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    usb-notify installation complete!
+    Daemon installed at: @SCRATCH@/clean/bin/usb-notify
+    Try it now:          usb-notify --list
+  [@SCRATCH@/clean/bin]
+    l @SCRATCH@/clean/bin/usb-notify -> @REPO@/home/ahrymx.usb-notify/usb-notify
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/systemd
+    d @SCRATCH@/clean/config/systemd/user
+    f @SCRATCH@/clean/config/systemd/user/usb-notify.service
+
+== UNINSTALL ==
+    Uninstalling usb-notify from @SCRATCH@/clean/bin and @SCRATCH@/clean/config/systemd/user...
+      removed @SCRATCH@/clean/config/systemd/user/usb-notify.service
+      removed @SCRATCH@/clean/bin/usb-notify
+    Uninstall finished: 2 removed, 0 kept.
+  [@SCRATCH@/clean/bin]
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/systemd
+    d @SCRATCH@/clean/config/systemd/user
+
+== STATUS ==
+  [before anything is installed]
+    ahrymx.usb-notify install state:
+      absent    file   @SCRATCH@/status/bin/usb-notify
+      absent    gen    @SCRATCH@/status/config/systemd/user/usb-notify.service
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [after a clean install]
+    ahrymx.usb-notify install state:
+      installed file   @SCRATCH@/status/bin/usb-notify
+      installed gen    @SCRATCH@/status/config/systemd/user/usb-notify.service
+    status: installed (2 of 2 installed)
+  [after installing again]
+    ahrymx.usb-notify install state:
+      installed file   @SCRATCH@/status/bin/usb-notify
+      installed gen    @SCRATCH@/status/config/systemd/user/usb-notify.service
+    status: installed (2 of 2 installed)
+  [after uninstalling]
+    ahrymx.usb-notify install state:
+      absent    file   @SCRATCH@/status/bin/usb-notify
+      absent    gen    @SCRATCH@/status/config/systemd/user/usb-notify.service
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [over a file of the user's at @SCRATCH@/status-modified/bin/usb-notify]
+    ahrymx.usb-notify install state:
+      modified  file   @SCRATCH@/status-modified/bin/usb-notify
+      absent    gen    @SCRATCH@/status-modified/config/systemd/user/usb-notify.service
+    status: partial (0 of 2 installed)
+    [exit 2]
+  [and what it would place]
+    ahrymx.usb-notify would place:
+      file   @SCRATCH@/status-modified/bin/usb-notify <- @REPO@/home/ahrymx.usb-notify/usb-notify
+      gen    @SCRATCH@/status-modified/config/systemd/user/usb-notify.service (generated)
+
+== PREEXISTING ==
+  [seeded]
+    f @SCRATCH@/seeded/bin/usb-notify (content: do not eat me)
+    l @SCRATCH@/seeded/config/systemd/user/usb-notify.service -> @SCRATCH@/seeded/elsewhere/other.conf
+  [install transcript]
+    Installing usb-notify (mode: link)...
+      backing up existing @SCRATCH@/seeded/bin/usb-notify to @SCRATCH@/seeded/bin/usb-notify.bak.@STAMP@
+      linking @SCRATCH@/seeded/bin/usb-notify -> @REPO@/home/ahrymx.usb-notify/usb-notify
+      backing up existing @SCRATCH@/seeded/config/systemd/user/usb-notify.service to @SCRATCH@/seeded/config/systemd/user/usb-notify.service.bak.@STAMP@
+    Writing @SCRATCH@/seeded/config/systemd/user/usb-notify.service
+    Not enabled. To start it:
+      systemctl --user daemon-reload
+      systemctl --user enable --now usb-notify.service
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    usb-notify installation complete!
+    Daemon installed at: @SCRATCH@/seeded/bin/usb-notify
+    Try it now:          usb-notify --list
+  [filesystem]
+    [@SCRATCH@/seeded/bin]
+      f @SCRATCH@/seeded/bin/usb-notify.bak.@STAMP@
+      l @SCRATCH@/seeded/bin/usb-notify -> @REPO@/home/ahrymx.usb-notify/usb-notify
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/systemd
+      d @SCRATCH@/seeded/config/systemd/user
+      f @SCRATCH@/seeded/config/systemd/user/usb-notify.service
+      l @SCRATCH@/seeded/config/systemd/user/usb-notify.service.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [backed-up contents]
+    @SCRATCH@/seeded/bin/usb-notify.bak.@STAMP@: do not eat me
+    @SCRATCH@/seeded/config/systemd/user/usb-notify.service.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [uninstall transcript]
+    Uninstalling usb-notify from @SCRATCH@/seeded/bin and @SCRATCH@/seeded/config/systemd/user...
+      removed @SCRATCH@/seeded/config/systemd/user/usb-notify.service
+      removed @SCRATCH@/seeded/bin/usb-notify
+    Uninstall finished: 2 removed, 0 kept.
+  [filesystem]
+    [@SCRATCH@/seeded/bin]
+      f @SCRATCH@/seeded/bin/usb-notify.bak.@STAMP@
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/systemd
+      d @SCRATCH@/seeded/config/systemd/user
+      l @SCRATCH@/seeded/config/systemd/user/usb-notify.service.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [foreign file still intact]
+    yes
+
+== UNINSTALL-FOREIGN ==
+  [seeded]
+    f @SCRATCH@/foreign/bin/usb-notify
+    l @SCRATCH@/foreign/config/systemd/user/usb-notify.service -> @SCRATCH@/foreign/elsewhere/other.conf
+  [uninstall transcript]
+    Uninstalling usb-notify from @SCRATCH@/foreign/bin and @SCRATCH@/foreign/config/systemd/user...
+      kept @SCRATCH@/foreign/config/systemd/user/usb-notify.service (not generated by this repo, or locally modified)
+      kept @SCRATCH@/foreign/bin/usb-notify (not installed by this repo, or locally modified)
+    Uninstall finished: 0 removed, 2 kept.
+  [filesystem -- must be unchanged from seeded]
+    [@SCRATCH@/foreign/bin]
+      f @SCRATCH@/foreign/bin/usb-notify
+    [@SCRATCH@/foreign/config]
+      d @SCRATCH@/foreign/config/systemd
+      d @SCRATCH@/foreign/config/systemd/user
+      l @SCRATCH@/foreign/config/systemd/user/usb-notify.service -> @SCRATCH@/foreign/elsewhere/other.conf
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --copy]
+    Installing usb-notify (mode: copy)...
+      copying @REPO@/home/ahrymx.usb-notify/usb-notify -> @SCRATCH@/othermode/bin/usb-notify
+    Writing @SCRATCH@/othermode/config/systemd/user/usb-notify.service
+    Not enabled. To start it:
+      systemctl --user daemon-reload
+      systemctl --user enable --now usb-notify.service
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    usb-notify installation complete!
+    Daemon installed at: @SCRATCH@/othermode/bin/usb-notify
+    Try it now:          usb-notify --list
+  [filesystem]
+    [@SCRATCH@/othermode/bin]
+      f @SCRATCH@/othermode/bin/usb-notify
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/systemd
+      d @SCRATCH@/othermode/config/systemd/user
+      f @SCRATCH@/othermode/config/systemd/user/usb-notify.service
+  [uninstall transcript]
+    Uninstalling usb-notify from @SCRATCH@/othermode/bin and @SCRATCH@/othermode/config/systemd/user...
+      removed @SCRATCH@/othermode/config/systemd/user/usb-notify.service
+      removed @SCRATCH@/othermode/bin/usb-notify
+    Uninstall finished: 2 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/bin]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/systemd
+      d @SCRATCH@/othermode/config/systemd/user

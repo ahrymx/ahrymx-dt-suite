@@ -63,6 +63,7 @@ it is shaped for.
 | --- | --- | --- | --- | --- | --- |
 | `ahrymx.settuings` | control | Terminal UI for system, audio, network and window manager settings | — | `python3`, `python3-venv`; optional `pulseaudio-utils`, `wireplumber`, `bluez`, `network-manager`, `libglib2.0-bin` | any |
 | `ahrymx.waybar` | desktop | Floating pill status bar for sway, wired to settuings | `ahrymx.settuings`, `ahrymx.wf-record-yad` | `waybar`, `fonts-font-awesome`; optional `lm-sensors`, `jq` | wayland |
+| `ahrymx.usb-notify` | desktop | Desktop notifications when a removable drive is plugged in or pulled out | — | `python3`, `libnotify-bin`, `udev`, `util-linux`; optional `systemd` | any |
 | `ahrymx.wf-record-yad` | desktop | Screen recording front end for wf-recorder, with a yad dialog | — | `wf-recorder`, `yad`; optional `slurp`, `jq`, `pulseaudio-utils`, `wl-clipboard`, `libnotify-bin` | wayland |
 | `ahrymx.kitty-plugins` | terminal | Kitty keybindings browser, as a kitten bound to a hotkey | — | `kitty`, `python3` | any |
 | `ahrymx.yazi` | terminal | Yazi file manager config, keymap, theme and eleven plugins | — | `yazi`; optional `wl-clipboard` | any |

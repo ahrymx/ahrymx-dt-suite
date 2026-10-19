@@ -23,9 +23,14 @@ VerticalScroll {
 Header {
     dock: top;
     height: 3;
+    padding-left: 32;
     background: $surface-darken-2;
     color: $text;
     border-bottom: solid $primary 35%;
+}
+
+HeaderIcon {
+    display: none;
 }
 
 HeaderTitle {
@@ -94,6 +99,8 @@ Sidebar #sidebar-app-badge {
 }
 
 Sidebar #sidebar-app-subtitle {
+    width: 1fr;
+    height: auto;
     color: $text-muted;
     text-style: italic;
     margin-top: 0;
@@ -156,16 +163,22 @@ Sidebar #sidebar-footer-box {
 }
 
 Sidebar #sidebar-wm-status {
+    width: 1fr;
+    height: auto;
     color: $success;
     text-style: bold;
 }
 
 Sidebar #sidebar-wm-desc {
+    width: 1fr;
+    height: auto;
     color: $text-muted;
     text-style: italic;
 }
 
 Sidebar #sidebar-version-label {
+    width: 1fr;
+    height: auto;
     color: $surface-lighten-2;
 }
 
@@ -293,9 +306,9 @@ SubCategoryRibbon .subcat-domain-group.active {
 }
 
 SubCategoryRibbon Button.subcat-pill {
-    min-width: 12;
+    min-width: 10;
     height: 3;
-    padding: 0 1;
+    padding: 0;
     margin-right: 1;
     background: $surface;
     border: round $surface-lighten-2 30%;
@@ -319,7 +332,7 @@ SubCategoryRibbon Button.subcat-pill.active-pill {
 SubCategoryRibbon Button#btn-toggle-collapse {
     min-width: 16;
     height: 3;
-    padding: 0 1;
+    padding: 0;
     background: $surface;
     border: round $surface-lighten-2 30%;
     color: $text-muted;
@@ -363,6 +376,7 @@ SettuingsView {
 
 #wm_keys #table-keybindings {
     height: 1fr;
+    margin-bottom: 0;
 }
 
 .view-header {
@@ -373,20 +387,23 @@ SettuingsView {
 }
 
 .view-heading {
+    width: 1fr;
+    height: auto;
     text-style: bold;
     color: $primary-lighten-2;
-    height: 1;
 }
 
 .view-subheading {
+    width: 1fr;
+    height: auto;
     color: $text-muted;
-    height: 1;
 }
 
 .view-placeholder {
+    width: 1fr;
+    height: auto;
     color: $text-muted;
     padding: 0 1;
-    height: 1;
 }
 
 /* What a view shows instead of itself when its probe raised. */
@@ -397,6 +414,11 @@ SettuingsView {
     background: $error 12%;
     border-left: thick $error;
     color: $text;
+}
+
+.view-error Label {
+    width: 1fr;
+    height: auto;
 }
 
 /* Status cards (collapsible)
@@ -446,20 +468,27 @@ StatusCard .card-title {
    to the next. The blank line that used to sit under every row cost a third of
    the vertical space on a screen of eight settings. */
 .field-row {
-    height: 3;
+    height: auto;
+    min-height: 3;
     align: left middle;
     margin-bottom: 0;
 }
 
 .field-label {
     width: 26;
-    height: 3;
+    height: auto;
+    min-height: 3;
     content-align: left middle;
     color: $text-muted;
 }
 
 .field-control {
-    width: 40;
+    width: 1fr;
+    max-width: 40;
+}
+
+Input.field-control {
+    max-width: 48;
 }
 
 /* A row with nothing to operate: a label and the machine's answer.
@@ -470,22 +499,26 @@ StatusCard .card-title {
    else's text. Nothing in these rows can be clicked, so the two spare lines
    bought nothing. */
 .value-row {
-    height: 1;
-    align: left middle;
+    height: auto;
+    min-height: 1;
+    align: left top;
     margin-bottom: 0;
 }
 
 .value-row .field-label {
-    height: 1;
+    height: auto;
+    min-height: 1;
 }
 
 .field-value {
     width: 1fr;
-    height: 1;
+    height: auto;
+    min-height: 1;
     color: $text;
 }
 
 .field-hint {
+    width: 1fr;
     color: $text-muted;
     height: auto;
     margin-bottom: 1;
@@ -508,18 +541,23 @@ ValueStepper {
 }
 
 ValueStepper > .stepper-label-row {
-    height: 1;
+    height: auto;
+    min-height: 1;
     margin-bottom: 0;
 }
 
 ValueStepper .stepper-title {
+    width: 1fr;
+    height: auto;
     text-style: bold;
     color: $text;
 }
 
 ValueStepper > .stepper-controls-row {
-    height: 3;
-    align: left middle;
+    layout: wrap;
+    height: auto;
+    min-height: 3;
+    align: left top;
 }
 
 ValueStepper Button.step-btn {
@@ -689,18 +727,24 @@ Button.-error:focus {
    declarations. They are a class now, and the ids are gone: nothing in the
    Python looked them up, they existed only to be named here. */
 .actions-row {
-    height: 3;
-    align: left middle;
+    layout: wrap;
+    height: auto;
+    min-height: 3;
+    align: left top;
 }
 
 .actions-row Button {
     margin-right: 1;
+    min-width: 8;
+    padding: 0;
 }
 
 .filter-row {
-    height: 3;
+    layout: wrap;
+    height: auto;
+    min-height: 3;
     margin-bottom: 1;
-    align: left middle;
+    align: left top;
 }
 
 .filter-row Input {
@@ -722,7 +766,8 @@ Button.-error:focus {
 }
 
 #services-count-label {
-    height: 1;
+    width: 1fr;
+    height: auto;
     margin-bottom: 1;
     color: $text-muted;
 }
@@ -769,6 +814,11 @@ Select > SelectCurrent {
     color: $text;
     padding: 0 1;
     height: 3;
+}
+
+SelectCurrent Static#label {
+    text-wrap: nowrap;
+    text-overflow: ellipsis;
 }
 
 Select:focus > SelectCurrent {
@@ -822,7 +872,7 @@ SettuingsView DataTable {
 
 #table-keybindings {
     height: 11;
-    min-height: 8;
+    min-height: 3;
 }
 
 #table-shortcuts {
@@ -858,15 +908,19 @@ SettuingsView DataTable {
 }
 
 /* Meters sit beside a label, so they take a width rather than the row. */
+ProgressBar > Bar {
+    width: 1fr;
+}
+
 #bat-meter {
-    width: 32;
+    width: 24;
     margin-right: 2;
 }
 
 #ram-bar,
 #swap-bar,
 #cpu-bar {
-    width: 28;
+    width: 20;
     margin-right: 2;
 }
 
@@ -874,6 +928,7 @@ SettuingsView DataTable {
 .bt-notice,
 .wifi-notice,
 .idle-backend-notice {
+    width: 1fr;
     height: auto;
     margin-bottom: 1;
     color: $text-muted;
@@ -891,7 +946,8 @@ SettuingsView DataTable {
 /* Displays reports HDR capability in a line that can run long. */
 #lbl-display-hdr-status {
     width: 1fr;
-    height: 3;
+    height: auto;
+    min-height: 3;
     content-align: left middle;
 }
 
@@ -904,6 +960,9 @@ SettuingsView DataTable {
 }
 
 #kb-count-label {
+    width: 1fr;
+    height: auto;
+    content-align: left middle;
     color: $text-muted;
     margin-left: 2;
 }
@@ -923,10 +982,14 @@ SettuingsView DataTable {
    page, and the one that has to be read -- was being cut off at the card edge
    with no ellipsis and no scrollbar. */
 #lbl-sensor-source,
-#lbl-smart-source {
+#lbl-smart-source,
+#lbl-pci-source,
+#lbl-removable-note,
+#lbl-action-note {
     width: 1fr;
     height: auto;
     margin-top: 1;
     padding: 0 1;
     color: $text-muted;
 }
+

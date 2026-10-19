@@ -1,0 +1,10 @@
+name: ahrymx.usb-notify
+area: desktop
+summary: Desktop notifications when a removable drive is plugged in or pulled out
+surface: any
+deps: python3 libnotify-bin udev util-linux
+deps-optional: systemd
+install: install.sh
+uninstall-args: --uninstall
+check: check.sh
+test: python3 -m pytest -q tests

@@ -171,6 +171,32 @@ DOMAINS: list[DomainCategory] = [
         ],
     ),
     DomainCategory(
+        id="block_devices",
+        label="💿  Devices",
+        icon="💿",
+        subtitle="PCI hardware, and mounting the drives attached to it",
+        # Second to last, immediately above Diagnostics, because the two are
+        # read next to each other: Diagnostics tells you a drive is unhealthy
+        # and this is where you unmount it.
+        #
+        # The domain id matches neither of its pages, which is the
+        # `window_manager` shape rather than the `audio` one. A two-tab domain
+        # that shares its id with a tab is the trap rule 2 at the top of this
+        # file describes -- `--view block_devices` would mean both the menu and
+        # its first page, and which one won would depend on `action_nav`'s
+        # `exact` flag. Not sharing the id costs nothing here: nobody has
+        # `--view block_devices` in a script yet, since this menu is new.
+        #
+        # `pci` and not `hardware`: Diagnostics already owns a page called
+        # Hardware (CPU, memory, fans), and rule 1 forbids taking an id that
+        # another domain's page answers to. The two pages are different
+        # questions anyway -- that one is live readings, this one is inventory.
+        subcategories=[
+            SubCategory("pci", "PCI Devices", "🔌", "Everything on the bus, and its driver"),
+            SubCategory("drives", "Drives", "💿", "Mount, unmount, and set mount points"),
+        ],
+    ),
+    DomainCategory(
         id="system",
         label="ℹ   System Diagnostics",
         icon="ℹ",
