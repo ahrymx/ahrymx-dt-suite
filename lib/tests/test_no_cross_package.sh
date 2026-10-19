@@ -49,7 +49,7 @@ REPO="$(cd -- "$HERE/../.." && pwd)"
 # shellcheck source=lib/meta.sh
 . "$REPO/lib/meta.sh"
 
-META_PACKAGES="$REPO/packages"
+META_REPO="$REPO"
 
 PASS=0
 FAIL=0
@@ -62,7 +62,6 @@ no() {
 }
 is() { if [ "$2" = "$3" ]; then ok; else no "$1" "$2" "$3"; fi; }
 
-CONF_REPO="$REPO"
 CONF_SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$CONF_SCRATCH"' EXIT
 # shellcheck source=lib/tests/conformance.sh
@@ -76,7 +75,7 @@ is "there are packages to test" 1 "$([ "${#PACKAGES[@]}" -gt 0 ] && echo 1 || ec
 #============================================================================
 
 for pkg in "${PACKAGES[@]}"; do
-    dir="$REPO/packages/$pkg"
+    dir="$(meta_dir "$pkg")"
 
     # Only file and dir rows carry a source path. A link row's "source" is a
     # literal link target, which is relative on purpose, and the other kinds
@@ -98,12 +97,23 @@ done
 # What it says: no code line names another package's directory
 #============================================================================
 
-# A path reference to package NAME, as a basic regular expression. The name may
-# contain a '.' -- ahrymx.yazi does -- so it is escaped rather than trusted.
+# A path reference to package NAME, as a basic regular expression.
+#
+# Every package name contains a '.' now -- the <subdomain>.<subject> convention
+# -- so the escaping that was here for ahrymx.yazi alone carries the whole set.
+# Unescaped, `ahrymx.waybar` as a regex would also match `ahrymxXwaybar`, which
+# is the direction that reports a reach nobody made.
+#
+# The scope is part of the path, and a package can be reached from any of them,
+# so every scope is tried rather than the one the package happens to be in: a
+# reach written as home/ahrymx.settuings from a tools package is still a reach.
 path_pattern() {
-    local escaped
+    local escaped pat="" scope
     escaped="$(printf '%s' "$1" | sed 's/[.[\*^$]/\\&/g')"
-    printf 'packages/%s\|\\.\\./%s' "$escaped" "$escaped"
+    for scope in $META_ROOTS; do
+        pat="$pat$scope/$escaped\\|"
+    done
+    printf '%s\\.\\./%s' "$pat" "$escaped"
 }
 
 # Shell code with comments removed. Cuts from a '#' at the start of a line or
@@ -114,7 +124,7 @@ code_only() {
 
 for pkg in "${PACKAGES[@]}"; do
     for script in install.sh check.sh; do
-        file="$REPO/packages/$pkg/$script"
+        file="$(meta_dir "$pkg")/$script"
         [ -f "$file" ] || continue
 
         hits=""
@@ -140,16 +150,21 @@ done
 # read -- so assert it is still only there.
 #============================================================================
 
-if meta_exists settuings && meta_exists waybar; then
-    plugin="$REPO/packages/settuings/settuings/plugins/waybar/service.py"
+# Full names: a short name resolves on the command line but not here, and
+# `meta_exists settuings` silently turned this whole block off when the
+# subdomain went on the names.
+if ! meta_exists ahrymx.settuings || ! meta_exists ahrymx.waybar; then
+    no "ahrymx.settuings and ahrymx.waybar both exist" "both" "at least one absent"
+else
+    plugin="$REPO/home/ahrymx.settuings/settuings/plugins/waybar/service.py"
     is "the settuings/waybar overlap is still in the plugin, not the installer" 1 \
         "$([ -f "$plugin" ] && echo 1 || echo 0)"
 
     # The installer itself must be clean of it, which the loop above already
     # asserted; this names the file that is allowed to do it, so a reader of a
     # failure knows where to look.
-    found="$(code_only "$REPO/packages/settuings/install.sh" \
-             | grep -c -- "$(path_pattern waybar)" || true)"
+    found="$(code_only "$REPO/home/ahrymx.settuings/install.sh" \
+             | grep -c -- "$(path_pattern ahrymx.waybar)" || true)"
     is "settuings/install.sh does not seed waybar itself" 0 "$found"
 fi
 

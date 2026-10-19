@@ -1,0 +1,225 @@
+PACKAGE ahrymx.kitty-plugins
+
+== DRYRUN ==
+    Installing kitty-plugins (link) into @SCRATCH@/clean/config/kitty
+    (dry run — nothing will be written)
+      would: mkdir -p -- @SCRATCH@/clean/config/kitty/kittens
+      linking @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/home/ahrymx.kitty-plugins
+      would: ln -s -- @REPO@/home/ahrymx.kitty-plugins @SCRATCH@/clean/config/kitty/kittens/keybindings
+      would: add a kitty-plugins block to @SCRATCH@/clean/config/kitty/kitty.conf
+        | map ctrl+shift+k kitten kittens/keybindings/keybindings.py
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    
+    Done.
+      Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Standalone CLI: python3 @REPO@/home/ahrymx.kitty-plugins/keybindings.py list
+  [filesystem after dry-run]
+    [@SCRATCH@/clean/config]
+        (nothing)
+
+== INSTALL ==
+    Installing kitty-plugins (link) into @SCRATCH@/clean/config/kitty
+      linking @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/home/ahrymx.kitty-plugins
+      wrote the kitty-plugins block to @SCRATCH@/clean/config/kitty/kitty.conf
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    
+    Done.
+      Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Standalone CLI: python3 @REPO@/home/ahrymx.kitty-plugins/keybindings.py list
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/kitty
+    d @SCRATCH@/clean/config/kitty/kittens
+    f @SCRATCH@/clean/config/kitty/kitty.conf
+    l @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/home/ahrymx.kitty-plugins
+
+== REINSTALL ==
+    Installing kitty-plugins (link) into @SCRATCH@/clean/config/kitty
+      linking @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/home/ahrymx.kitty-plugins
+      kitty-plugins block in @SCRATCH@/clean/config/kitty/kitty.conf is already current
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    
+    Done.
+      Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Standalone CLI: python3 @REPO@/home/ahrymx.kitty-plugins/keybindings.py list
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/kitty
+    d @SCRATCH@/clean/config/kitty/kittens
+    f @SCRATCH@/clean/config/kitty/kitty.conf
+    l @SCRATCH@/clean/config/kitty/kittens/keybindings -> @REPO@/home/ahrymx.kitty-plugins
+
+== UNINSTALL ==
+    Removing kitty-plugins from @SCRATCH@/clean/config/kitty
+      backing up existing @SCRATCH@/clean/config/kitty/kitty.conf to @SCRATCH@/clean/config/kitty/kitty.conf.bak.@STAMP@
+      removed the kitty-plugins block from @SCRATCH@/clean/config/kitty/kitty.conf
+      removed @SCRATCH@/clean/config/kitty/kittens/keybindings
+    Uninstall finished: 2 removed, 0 kept.
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/kitty
+    d @SCRATCH@/clean/config/kitty/kittens
+    f @SCRATCH@/clean/config/kitty/kitty.conf
+    f @SCRATCH@/clean/config/kitty/kitty.conf.bak.@STAMP@
+
+== STATUS ==
+  [before anything is installed]
+    ahrymx.kitty-plugins install state:
+      absent    dir    @SCRATCH@/status/config/kitty/kittens/keybindings
+      absent    block  @SCRATCH@/status/config/kitty/kitty.conf (block: kitty-plugins)
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [after a clean install]
+    ahrymx.kitty-plugins install state:
+      installed dir    @SCRATCH@/status/config/kitty/kittens/keybindings
+      installed block  @SCRATCH@/status/config/kitty/kitty.conf (block: kitty-plugins)
+    status: installed (2 of 2 installed)
+  [after installing again]
+    ahrymx.kitty-plugins install state:
+      installed dir    @SCRATCH@/status/config/kitty/kittens/keybindings
+      installed block  @SCRATCH@/status/config/kitty/kitty.conf (block: kitty-plugins)
+    status: installed (2 of 2 installed)
+  [after uninstalling]
+    ahrymx.kitty-plugins install state:
+      absent    dir    @SCRATCH@/status/config/kitty/kittens/keybindings
+      absent    block  @SCRATCH@/status/config/kitty/kitty.conf (block: kitty-plugins)
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [over a file of the user's at @SCRATCH@/status-modified/config/kitty/kitty.conf]
+    ahrymx.kitty-plugins install state:
+      absent    dir    @SCRATCH@/status-modified/config/kitty/kittens/keybindings
+      absent    block  @SCRATCH@/status-modified/config/kitty/kitty.conf (block: kitty-plugins)
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [and what it would place]
+    ahrymx.kitty-plugins would place:
+      dir    @SCRATCH@/status-modified/config/kitty/kittens/keybindings <- @REPO@/home/ahrymx.kitty-plugins
+      block  @SCRATCH@/status-modified/config/kitty/kitty.conf (block: kitty-plugins)
+
+== PREEXISTING ==
+  [seeded]
+    f @SCRATCH@/seeded/config/kitty/kitty.conf (content: do not eat me)
+    l @SCRATCH@/seeded/config/kitty/kittens/keybindings -> @SCRATCH@/seeded/elsewhere/other.conf
+  [install transcript]
+    Installing kitty-plugins (link) into @SCRATCH@/seeded/config/kitty
+      backing up existing @SCRATCH@/seeded/config/kitty/kittens/keybindings to @SCRATCH@/seeded/config/kitty/kittens/keybindings.bak.@STAMP@
+      linking @SCRATCH@/seeded/config/kitty/kittens/keybindings -> @REPO@/home/ahrymx.kitty-plugins
+      backing up existing @SCRATCH@/seeded/config/kitty/kitty.conf to @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
+      wrote the kitty-plugins block to @SCRATCH@/seeded/config/kitty/kitty.conf
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    
+    Done.
+      Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Standalone CLI: python3 @REPO@/home/ahrymx.kitty-plugins/keybindings.py list
+  [filesystem]
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/kitty
+      d @SCRATCH@/seeded/config/kitty/kittens
+      f @SCRATCH@/seeded/config/kitty/kitty.conf
+      f @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
+      l @SCRATCH@/seeded/config/kitty/kittens/keybindings -> @REPO@/home/ahrymx.kitty-plugins
+      l @SCRATCH@/seeded/config/kitty/kittens/keybindings.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [backed-up contents]
+    @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@: do not eat me
+    @SCRATCH@/seeded/config/kitty/kittens/keybindings.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [uninstall transcript]
+    Removing kitty-plugins from @SCRATCH@/seeded/config/kitty
+      backing up existing @SCRATCH@/seeded/config/kitty/kitty.conf to @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
+      removed the kitty-plugins block from @SCRATCH@/seeded/config/kitty/kitty.conf
+      removed @SCRATCH@/seeded/config/kitty/kittens/keybindings
+    Uninstall finished: 2 removed, 0 kept.
+  [filesystem]
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/kitty
+      d @SCRATCH@/seeded/config/kitty/kittens
+      f @SCRATCH@/seeded/config/kitty/kitty.conf
+      f @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
+      f @SCRATCH@/seeded/config/kitty/kitty.conf.bak.@STAMP@
+      l @SCRATCH@/seeded/config/kitty/kittens/keybindings.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [foreign file still intact]
+    yes
+
+== UNINSTALL-FOREIGN ==
+  [seeded]
+    f @SCRATCH@/foreign/config/kitty/kitty.conf
+    l @SCRATCH@/foreign/config/kitty/kittens/keybindings -> @SCRATCH@/foreign/elsewhere/other.conf
+  [uninstall transcript]
+    Removing kitty-plugins from @SCRATCH@/foreign/config/kitty
+      no kitty-plugins block in @SCRATCH@/foreign/config/kitty/kitty.conf
+      kept @SCRATCH@/foreign/config/kitty/kittens/keybindings (not installed by this repo, or locally modified)
+    Uninstall finished: 0 removed, 1 kept.
+  [filesystem -- must be unchanged from seeded]
+    [@SCRATCH@/foreign/config]
+      d @SCRATCH@/foreign/config/kitty
+      d @SCRATCH@/foreign/config/kitty/kittens
+      f @SCRATCH@/foreign/config/kitty/kitty.conf
+      l @SCRATCH@/foreign/config/kitty/kittens/keybindings -> @SCRATCH@/foreign/elsewhere/other.conf
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --copy]
+    Installing kitty-plugins (copy) into @SCRATCH@/othermode/config/kitty
+      copying @REPO@/home/ahrymx.kitty-plugins -> @SCRATCH@/othermode/config/kitty/kittens/keybindings
+      wrote the kitty-plugins block to @SCRATCH@/othermode/config/kitty/kitty.conf
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    
+    Done.
+      Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Standalone CLI: python3 @REPO@/home/ahrymx.kitty-plugins/keybindings.py list
+  [filesystem]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/kitty
+      d @SCRATCH@/othermode/config/kitty/kittens
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples/presets
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets
+      d @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/LICENSE
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/README.md
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/check.sh
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples/sample_cheatsheet.html
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples/sample_cheatsheet.md
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/examples/sample_kitty.conf
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/install.sh
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/__init__.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/actions.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/cli.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/conflicts.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/defaults.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/exporter.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/parser.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/presets.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/keybindings/tui.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/kitty-keybindings.html
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/kitty-keybindings.json
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/kitty-keybindings.md
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/package.meta
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets/i3_sway.conf
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets/macos.conf
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets/tmux.conf
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/presets/vim_nav.conf
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/pyproject.toml
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_actions.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_cli.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_conflicts.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_exporter.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_parser.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_presets.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_tui.py
+      f @SCRATCH@/othermode/config/kitty/kitty.conf
+  [uninstall transcript]
+    Removing kitty-plugins from @SCRATCH@/othermode/config/kitty
+      backing up existing @SCRATCH@/othermode/config/kitty/kitty.conf to @SCRATCH@/othermode/config/kitty/kitty.conf.bak.@STAMP@
+      removed the kitty-plugins block from @SCRATCH@/othermode/config/kitty/kitty.conf
+      removed @SCRATCH@/othermode/config/kitty/kittens/keybindings
+    Uninstall finished: 2 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/kitty
+      d @SCRATCH@/othermode/config/kitty/kittens
+      f @SCRATCH@/othermode/config/kitty/kitty.conf
+      f @SCRATCH@/othermode/config/kitty/kitty.conf.bak.@STAMP@

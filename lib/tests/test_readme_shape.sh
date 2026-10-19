@@ -64,7 +64,7 @@ REPO="$(cd -- "$HERE/../.." && pwd)"
 # shellcheck source=lib/meta.sh
 . "$REPO/lib/meta.sh"
 
-META_PACKAGES="$REPO/packages"
+META_REPO="$REPO"
 
 PASS=0
 FAIL=0
@@ -117,7 +117,7 @@ mapfile -t PACKAGES < <(meta_list)
 is "there are packages to test" 1 "$([ "${#PACKAGES[@]}" -gt 0 ] && echo 1 || echo 0)"
 
 for pkg in "${PACKAGES[@]}"; do
-    dir="$REPO/packages/$pkg"
+    dir="$(meta_dir "$pkg")"
     readme="$dir/README.md"
 
     if [ -s "$readme" ]; then ok

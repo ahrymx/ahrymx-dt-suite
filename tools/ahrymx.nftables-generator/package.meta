@@ -1,0 +1,7 @@
+name: ahrymx.nftables-generator
+area: network
+summary: Browser page that builds an nftables ruleset from a few answers
+surface: any
+install: install.sh
+uninstall-args: --uninstall
+check: check.sh

@@ -29,7 +29,7 @@
 # So this is behavioural end to end, with no stubs anywhere: waybar's real
 # installer into a scratch HOME, then settuings' real service against it,
 # then the real generator, and the generated config is read back and looked at.
-# The stubbed version of this lives in packages/settuings/tests, deliberately --
+# The stubbed version of this lives in home/ahrymx.settuings/tests, deliberately --
 # that suite must pass on a machine that has no waybar package at all.
 #
 # Mutants run, with the number of checks each turns red:
@@ -65,7 +65,7 @@ REPO="$(cd -- "$HERE/../.." && pwd)"
 # shellcheck source=lib/meta.sh
 . "$REPO/lib/meta.sh"
 
-META_PACKAGES="$REPO/packages"
+META_REPO="$REPO"
 
 PASS=0
 FAIL=0
@@ -81,17 +81,22 @@ is() { if [ "$2" = "$3" ]; then ok; else no "$1" "$2" "$3"; fi; }
 has() { case "$2" in *"$3"*) ok ;; *) no "$1" "contains $3" "$2" ;; esac; }
 hasnt() { case "$2" in *"$3"*) no "$1" "without $3" "$2" ;; *) ok ;; esac; }
 
-CONF_REPO="$REPO"
 CONF_SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$CONF_SCRATCH"' EXIT
 # shellcheck source=lib/tests/conformance.sh
 . "$HERE/conformance.sh"
 
-PLUGIN="$REPO/packages/settuings/settuings/plugins/waybar/service.py"
+PLUGIN="$REPO/home/ahrymx.settuings/settuings/plugins/waybar/service.py"
 
-if ! meta_exists settuings || ! meta_exists waybar; then
-    printf 'skipped: both settuings and waybar are needed\n'
-    exit 0
+# Full names, not short ones. `meta_exists settuings` was true when packages
+# lived in one flat directory named after their subject, and became false the
+# day the scopes landed and the subdomain went on -- so this whole file skipped
+# itself and ./check reported it as a green step with no counts beside it. A
+# skip that is indistinguishable from a pass is the one failure mode a test
+# file cannot report, so the names here are the names package.meta states.
+if ! meta_exists ahrymx.settuings || ! meta_exists ahrymx.waybar; then
+    printf 'FAIL: ahrymx.settuings and ahrymx.waybar must both exist\n' >&2
+    exit 1
 fi
 if [ ! -f "$PLUGIN" ]; then
     no "settuings still has a waybar plugin at the documented path" \
@@ -121,7 +126,7 @@ GEN_CONFIG="$WB_CONF/config.jsonc"
 ANSWERS="$WB_CONF/settuings.jsonc"
 
 wb_install() {
-    ( cd "$CONF_REPO/packages/waybar" \
+    ( cd "$REPO/home/ahrymx.waybar" \
       && HOME="$WB_HOME" \
          XDG_CONFIG_HOME="$WB_HOME/.config" \
          XDG_DATA_HOME="$WB_HOME/.local/share" \
@@ -182,7 +187,7 @@ wb_read_lists
 # scratch homes, and what has to agree is the path under it.
 #============================================================================
 
-conf_payload_rows settuings > "$CONF_SCRATCH/settuings.rows"
+conf_payload_rows ahrymx.settuings > "$CONF_SCRATCH/settuings.rows"
 is "settuings answers --payload" 0 "$RC"
 
 # Narrowed to the waybar directory, because settuings declares a second app
@@ -193,7 +198,7 @@ declared_answers="$(awk -v base="$(conf_home)/" \
 is "settuings declares the answers file, so uninstall takes it back" \
    ".config/waybar/settuings.jsonc" "$declared_answers"
 
-conf_payload_rows waybar > "$CONF_SCRATCH/waybar.rows"
+conf_payload_rows ahrymx.waybar > "$CONF_SCRATCH/waybar.rows"
 is "waybar answers --payload" 0 "$RC"
 
 is "waybar declares no row for the answers file, so an update cannot touch it" \
@@ -202,7 +207,7 @@ is "waybar declares no row for the answers file, so an update cannot touch it" \
 # What the plugin computes, in Python, from the same XDG rules. The only way to
 # ask it is to ask it.
 plugin_answers="$(HOME="$WB_HOME" XDG_CONFIG_HOME="$WB_HOME/.config" \
-    python3 - "$REPO/packages/settuings" "$WB_HOME" <<'PY' 2>&1
+    python3 - "$REPO/home/ahrymx.settuings" "$WB_HOME" <<'PY' 2>&1
 import pathlib
 import sys
 
@@ -254,7 +259,7 @@ PY
 wb_save() {
     HOME="$WB_HOME" XDG_CONFIG_HOME="$WB_HOME/.config" \
         python3 "$CONF_SCRATCH/save.py" \
-            "$REPO/packages/settuings" "$GEN_CONFIG" "$@" \
+            "$REPO/home/ahrymx.settuings" "$GEN_CONFIG" "$@" \
             > "$CONF_SCRATCH/save.out" 2>&1
 }
 
@@ -342,7 +347,7 @@ hasnt "the generated config still reflects them" "$(wb_list modules-right)" "blu
 is "nothing was backed up, because nothing of ours differed" \
    "" "$(find "$WB_CONF" "$WB_BIN" -name '*.bak.*' 2>/dev/null | tr '\n' ' ' | sed 's/ $//')"
 
-( cd "$CONF_REPO/packages/waybar" \
+( cd "$REPO/home/ahrymx.waybar" \
   && HOME="$WB_HOME" XDG_CONFIG_HOME="$WB_HOME/.config" \
      bash install.sh --bin-dir "$WB_BIN" --status ) > "$CONF_SCRATCH/status.out" 2>&1
 has "and --status reads the generated config as installed" \

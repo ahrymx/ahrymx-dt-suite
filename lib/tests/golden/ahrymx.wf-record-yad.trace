@@ -1,0 +1,163 @@
+PACKAGE ahrymx.wf-record-yad
+
+== DRYRUN ==
+    Installing wf-record-yad (mode: link)...
+      would: mkdir -p -- @SCRATCH@/clean/bin
+      would: mkdir -p -- @SCRATCH@/clean/applications
+      linking @SCRATCH@/clean/bin/wf-record-yad -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad
+      would: ln -s -- @REPO@/home/ahrymx.wf-record-yad/wf-record-yad @SCRATCH@/clean/bin/wf-record-yad
+      linking @SCRATCH@/clean/applications/wf-record-yad.desktop -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad.desktop
+      would: ln -s -- @REPO@/home/ahrymx.wf-record-yad/wf-record-yad.desktop @SCRATCH@/clean/applications/wf-record-yad.desktop
+      would: chmod +x @SCRATCH@/clean/bin/wf-record-yad
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    wf-record-yad installation complete!
+    Binary installed at: @SCRATCH@/clean/bin/wf-record-yad
+  [filesystem after dry-run]
+    [@SCRATCH@/clean/bin]
+        (nothing)
+    [@SCRATCH@/clean/applications]
+        (nothing)
+
+== INSTALL ==
+    Installing wf-record-yad (mode: link)...
+      linking @SCRATCH@/clean/bin/wf-record-yad -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad
+      linking @SCRATCH@/clean/applications/wf-record-yad.desktop -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad.desktop
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    wf-record-yad installation complete!
+    Binary installed at: @SCRATCH@/clean/bin/wf-record-yad
+  [@SCRATCH@/clean/bin]
+    l @SCRATCH@/clean/bin/wf-record-yad -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad
+  [@SCRATCH@/clean/applications]
+    l @SCRATCH@/clean/applications/wf-record-yad.desktop -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad.desktop
+
+== REINSTALL ==
+    Installing wf-record-yad (mode: link)...
+      linking @SCRATCH@/clean/bin/wf-record-yad -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad
+      linking @SCRATCH@/clean/applications/wf-record-yad.desktop -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad.desktop
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    wf-record-yad installation complete!
+    Binary installed at: @SCRATCH@/clean/bin/wf-record-yad
+  [@SCRATCH@/clean/bin]
+    l @SCRATCH@/clean/bin/wf-record-yad -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad
+  [@SCRATCH@/clean/applications]
+    l @SCRATCH@/clean/applications/wf-record-yad.desktop -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad.desktop
+
+== UNINSTALL ==
+    Uninstalling wf-record-yad from @SCRATCH@/clean/bin and @SCRATCH@/clean/applications...
+      removed @SCRATCH@/clean/applications/wf-record-yad.desktop
+      removed @SCRATCH@/clean/bin/wf-record-yad
+    Uninstall finished: 2 removed, 0 kept.
+  [@SCRATCH@/clean/bin]
+  [@SCRATCH@/clean/applications]
+
+== STATUS ==
+  [before anything is installed]
+    ahrymx.wf-record-yad install state:
+      absent    file   @SCRATCH@/status/bin/wf-record-yad
+      absent    file   @SCRATCH@/status/applications/wf-record-yad.desktop
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [after a clean install]
+    ahrymx.wf-record-yad install state:
+      installed file   @SCRATCH@/status/bin/wf-record-yad
+      installed file   @SCRATCH@/status/applications/wf-record-yad.desktop
+    status: installed (2 of 2 installed)
+  [after installing again]
+    ahrymx.wf-record-yad install state:
+      installed file   @SCRATCH@/status/bin/wf-record-yad
+      installed file   @SCRATCH@/status/applications/wf-record-yad.desktop
+    status: installed (2 of 2 installed)
+  [after uninstalling]
+    ahrymx.wf-record-yad install state:
+      absent    file   @SCRATCH@/status/bin/wf-record-yad
+      absent    file   @SCRATCH@/status/applications/wf-record-yad.desktop
+    status: absent (0 of 2 installed)
+    [exit 1]
+  [over a file of the user's at @SCRATCH@/status-modified/bin/wf-record-yad]
+    ahrymx.wf-record-yad install state:
+      modified  file   @SCRATCH@/status-modified/bin/wf-record-yad
+      absent    file   @SCRATCH@/status-modified/applications/wf-record-yad.desktop
+    status: partial (0 of 2 installed)
+    [exit 2]
+  [and what it would place]
+    ahrymx.wf-record-yad would place:
+      file   @SCRATCH@/status-modified/bin/wf-record-yad <- @REPO@/home/ahrymx.wf-record-yad/wf-record-yad
+      file   @SCRATCH@/status-modified/applications/wf-record-yad.desktop <- @REPO@/home/ahrymx.wf-record-yad/wf-record-yad.desktop
+
+== PREEXISTING ==
+  [seeded]
+    f @SCRATCH@/seeded/bin/wf-record-yad (content: do not eat me)
+    l @SCRATCH@/seeded/applications/wf-record-yad.desktop -> @SCRATCH@/seeded/elsewhere/other.conf
+  [install transcript]
+    Installing wf-record-yad (mode: link)...
+      backing up existing @SCRATCH@/seeded/bin/wf-record-yad to @SCRATCH@/seeded/bin/wf-record-yad.bak.@STAMP@
+      linking @SCRATCH@/seeded/bin/wf-record-yad -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad
+      backing up existing @SCRATCH@/seeded/applications/wf-record-yad.desktop to @SCRATCH@/seeded/applications/wf-record-yad.desktop.bak.@STAMP@
+      linking @SCRATCH@/seeded/applications/wf-record-yad.desktop -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad.desktop
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    wf-record-yad installation complete!
+    Binary installed at: @SCRATCH@/seeded/bin/wf-record-yad
+  [filesystem]
+    [@SCRATCH@/seeded/bin]
+      f @SCRATCH@/seeded/bin/wf-record-yad.bak.@STAMP@
+      l @SCRATCH@/seeded/bin/wf-record-yad -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad
+    [@SCRATCH@/seeded/applications]
+      l @SCRATCH@/seeded/applications/wf-record-yad.desktop -> @REPO@/home/ahrymx.wf-record-yad/wf-record-yad.desktop
+      l @SCRATCH@/seeded/applications/wf-record-yad.desktop.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [backed-up contents]
+    @SCRATCH@/seeded/bin/wf-record-yad.bak.@STAMP@: do not eat me
+    @SCRATCH@/seeded/applications/wf-record-yad.desktop.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [uninstall transcript]
+    Uninstalling wf-record-yad from @SCRATCH@/seeded/bin and @SCRATCH@/seeded/applications...
+      removed @SCRATCH@/seeded/applications/wf-record-yad.desktop
+      removed @SCRATCH@/seeded/bin/wf-record-yad
+    Uninstall finished: 2 removed, 0 kept.
+  [filesystem]
+    [@SCRATCH@/seeded/bin]
+      f @SCRATCH@/seeded/bin/wf-record-yad.bak.@STAMP@
+    [@SCRATCH@/seeded/applications]
+      l @SCRATCH@/seeded/applications/wf-record-yad.desktop.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [foreign file still intact]
+    yes
+
+== UNINSTALL-FOREIGN ==
+  [seeded]
+    f @SCRATCH@/foreign/bin/wf-record-yad
+    l @SCRATCH@/foreign/applications/wf-record-yad.desktop -> @SCRATCH@/foreign/elsewhere/other.conf
+  [uninstall transcript]
+    Uninstalling wf-record-yad from @SCRATCH@/foreign/bin and @SCRATCH@/foreign/applications...
+      kept @SCRATCH@/foreign/applications/wf-record-yad.desktop (not installed by this repo, or locally modified)
+      kept @SCRATCH@/foreign/bin/wf-record-yad (not installed by this repo, or locally modified)
+    Uninstall finished: 0 removed, 2 kept.
+  [filesystem -- must be unchanged from seeded]
+    [@SCRATCH@/foreign/bin]
+      f @SCRATCH@/foreign/bin/wf-record-yad
+    [@SCRATCH@/foreign/applications]
+      l @SCRATCH@/foreign/applications/wf-record-yad.desktop -> @SCRATCH@/foreign/elsewhere/other.conf
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --copy]
+    Installing wf-record-yad (mode: copy)...
+      copying @REPO@/home/ahrymx.wf-record-yad/wf-record-yad -> @SCRATCH@/othermode/bin/wf-record-yad
+      copying @REPO@/home/ahrymx.wf-record-yad/wf-record-yad.desktop -> @SCRATCH@/othermode/applications/wf-record-yad.desktop
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    wf-record-yad installation complete!
+    Binary installed at: @SCRATCH@/othermode/bin/wf-record-yad
+  [filesystem]
+    [@SCRATCH@/othermode/bin]
+      f @SCRATCH@/othermode/bin/wf-record-yad
+    [@SCRATCH@/othermode/applications]
+      f @SCRATCH@/othermode/applications/wf-record-yad.desktop
+  [uninstall transcript]
+    Uninstalling wf-record-yad from @SCRATCH@/othermode/bin and @SCRATCH@/othermode/applications...
+      removed @SCRATCH@/othermode/applications/wf-record-yad.desktop
+      removed @SCRATCH@/othermode/bin/wf-record-yad
+    Uninstall finished: 2 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/bin]
+    [@SCRATCH@/othermode/applications]

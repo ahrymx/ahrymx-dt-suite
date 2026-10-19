@@ -32,7 +32,18 @@ REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 pkg=${1:?usage: installer-trace.sh <package> [scratch_dir]}
 scratch=${2:-$(mktemp -d)}
 
-PKG_DIR="$REPO/packages/$pkg"
+# Sourced for meta_dir alone: this script is handed a package NAME and the
+# scopes are the only thing that knows where that lives. common.sh comes first
+# because meta.sh uses its warn/die.
+# shellcheck source-path=SCRIPTDIR/../..
+# shellcheck source=lib/common.sh
+. "$REPO/lib/common.sh"
+# shellcheck source=lib/meta.sh
+. "$REPO/lib/meta.sh"
+META_REPO="$REPO"
+
+PKG_DIR="$(meta_dir "$pkg")" \
+    || { printf 'no such package: %s\n' "$pkg" >&2; exit 2; }
 [ -d "$PKG_DIR" ] || { printf 'no such package: %s\n' "$pkg" >&2; exit 2; }
 
 # ---------------------------------------------------------------------------
@@ -156,7 +167,7 @@ configure() {
             SEED_REAL="$base/config/yazi/init.lua"
             SEED_FOREIGN="$base/config/yazi/keymap.toml"
             ;;
-        waybar)
+        ahrymx.waybar)
             SUPPORTS_STATUS=1
             OTHER_MODE_ARGS=(--link)
             INSTALL_ARGS=(--target "$base/config/waybar" --bin-dir "$base/bin")
@@ -165,7 +176,7 @@ configure() {
             SEED_REAL="$base/config/waybar/style.css"
             SEED_FOREIGN="$base/bin/settuings-launch"
             ;;
-        wf-record-yad)
+        ahrymx.wf-record-yad)
             SUPPORTS_STATUS=1
             OTHER_MODE_ARGS=(--copy)
             INSTALL_ARGS=(--bin-dir "$base/bin" --desktop-dir "$base/applications")
@@ -174,19 +185,24 @@ configure() {
             SEED_REAL="$base/bin/wf-record-yad"
             SEED_FOREIGN="$base/applications/wf-record-yad.desktop"
             ;;
-        devpods)
+        ahrymx.devpods)
+            # A tools/ package, so this traces lib/install-tool.sh -- the one
+            # installer the whole scope shares. One trace covers the mechanism;
+            # a second tool would record the same transcript with a different
+            # name in it.
+            #
+            # It used to edit a shell rc, which is why $HOME_DIR was in the
+            # snapshot. A tools/ package touches nothing but its own directory
+            # under ~/Programs, so the snapshot is that directory alone.
             SUPPORTS_STATUS=1
-            OTHER_MODE_ARGS=(--symlink)
-            # Edits a shell rc file, so it needs a scratch HOME and the HOME
-            # tree in the snapshot: the managed PATH block is as much a part of
-            # the install as the binary.
-            INSTALL_ARGS=(--bin-dir "$base/bin")
-            UNINSTALL_ARGS=(--uninstall --bin-dir "$base/bin")
-            TRACE_DIRS=("$base/bin" "$HOME_DIR")
-            # Only one destination, so there is no second path to make foreign.
-            SEED_REAL="$base/bin/devpods"
+            OTHER_MODE_ARGS=(--link)
+            INSTALL_ARGS=(--programs-dir "$base/programs")
+            UNINSTALL_ARGS=(--uninstall --programs-dir "$base/programs")
+            TRACE_DIRS=("$base/programs")
+            # A dir row, so the seed is a file inside the installed tree.
+            SEED_REAL="$base/programs/devpods/devpods"
             ;;
-        kitty-plugins)
+        ahrymx.kitty-plugins)
             SUPPORTS_STATUS=1
             OTHER_MODE_ARGS=(--copy)
             INSTALL_ARGS=(--target "$base/config/kitty")
@@ -198,7 +214,7 @@ configure() {
             SEED_REAL="$base/config/kitty/kitty.conf"
             SEED_FOREIGN="$base/config/kitty/kittens/keybindings"
             ;;
-        settuings)
+        ahrymx.settuings)
             # Install is not traced -- it builds a Python venv, which is slow
             # and needs the network. Uninstall is, because it is the half that
             # runs rm -rf on a directory the user named, and seed_installed()
@@ -229,7 +245,7 @@ seed_installed() {
     local base="$1"
 
     case "$pkg" in
-        settuings)
+        ahrymx.settuings)
             # What a real install leaves: a venv (pyvenv.cfg is the marker
             # python3 -m venv and uv both write), the console script pip put
             # in it, the generated launcher, the generated uninstall helper

@@ -12,7 +12,7 @@
 #   # shellcheck source=../../lib/common.sh
 #   . "$_root/lib/common.sh"
 #
-# The reference implementation is packages/ahrymx.yazi/install.sh, and its
+# The reference implementation is home/ahrymx.yazi/install.sh, and its
 # contract is the one this file exists to make repo-wide:
 #
 #     this script does not delete anything it didn't create.
@@ -192,6 +192,8 @@ need_cmd() {
 #   our exact link already         -> unlink, we are about to recreate it
 #   our link (LIB_REPLACE_OWNED..) -> unlink
 #   nothing there                  -> nothing to do
+#   a file whose bytes match SRC   -> removed, not backed up: nothing to keep
+#   a tree that compares equal     -> removed, not backed up: nothing to keep
 #   anything else                  -> moved to DEST.bak.<stamp>
 backup_path() {
     local dest=$1 src=$2
@@ -217,11 +219,32 @@ backup_path() {
     #
     # Symlinks are excluded deliberately: a link we do not own that happens to
     # resolve to identical content is still the user's link, and losing it
-    # would change where their edits go. Directories are excluded because cmp
-    # cannot speak for a tree.
+    # would change where their edits go.
     if [ ! -L "$dest" ] && [ -f "$dest" ] && [ -f "$src" ] && cmp -s -- "$src" "$dest"; then
         run rm -f -- "$dest"
         return 0
+    fi
+
+    # The same claim for a tree. cmp cannot speak for a directory, so this
+    # asks the question the removal half already asks: does the whole tree
+    # compare equal to its source, ignoring the caches lib_prune_caches takes
+    # out? If it does, it is a copy we placed and there is nothing in it to
+    # preserve. The rm is recursive rather than a mv because cp -R into an
+    # existing directory would nest the source inside it.
+    #
+    # The file arm above shipped without this and nothing noticed for a while:
+    # both packages with `dir` rows default to --link, and link mode returns
+    # at the first arm of this function without ever reaching a content test.
+    # tools/ made copy the default for a directory payload, and the very first
+    # golden trace of one showed a re-install backing the tree up against
+    # itself -- the exact growth the file arm exists to stop.
+    if [ ! -L "$dest" ] && [ -d "$dest" ] && [ -d "$src" ]; then
+        local excludes
+        mapfile -t excludes < <(lib_cache_excludes)
+        if diff -rq "${excludes[@]}" -- "$src" "$dest" >/dev/null 2>&1; then
+            run rm -r -f -- "$dest"
+            return 0
+        fi
     fi
 
     local bak="$dest.bak.$LIB_STAMP"

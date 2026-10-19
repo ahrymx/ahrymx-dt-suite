@@ -53,7 +53,7 @@ REPO="$(cd -- "$HERE/../.." && pwd)"
 # shellcheck source=lib/meta.sh
 . "$REPO/lib/meta.sh"
 
-META_PACKAGES="$REPO/packages"
+META_REPO="$REPO"
 
 PASS=0
 FAIL=0
@@ -79,7 +79,7 @@ run_check() {
     local pkg="$1"
     shift
     mkdir -p "$SCRATCH/home"
-    ( cd "$REPO/packages/$pkg" \
+    ( cd "$(meta_dir "$pkg")" \
       && HOME="$SCRATCH/home" bash check.sh "$@" ) \
       > "$SCRATCH/out" 2> "$SCRATCH/err"
     RC=$?
@@ -97,17 +97,17 @@ is "there are packages to test" 1 "$([ "${#PACKAGES[@]}" -gt 0 ] && echo 1 || ec
 #============================================================================
 
 for pkg in "${PACKAGES[@]}"; do
-    if meta_load "$META_PACKAGES/$pkg" >/dev/null 2>&1; then ok
+    if meta_load "$(meta_dir "$pkg")" >/dev/null 2>&1; then ok
     else no "$pkg: package.meta parses" "parses" "does not"; continue; fi
 
     is "$pkg: package.meta names a check script" "check.sh" "$META_check"
-    if [ -f "$REPO/packages/$pkg/check.sh" ]; then ok
+    if [ -f "$(meta_dir "$pkg")/check.sh" ]; then ok
     else no "$pkg: check.sh exists" "present" "missing"; fi
 
     # ./check and bootstrap --check both run it as ./check.sh, so a missing +x
     # is exit 126 and "Permission denied" rather than a check that failed.
     # Three of these shipped without it for about ten minutes.
-    if [ -x "$REPO/packages/$pkg/check.sh" ]; then ok
+    if [ -x "$(meta_dir "$pkg")/check.sh" ]; then ok
     else no "$pkg: check.sh is executable" "executable" "not executable"; fi
 done
 
@@ -120,7 +120,7 @@ done
 #============================================================================
 
 for pkg in "${PACKAGES[@]}"; do
-    file="$REPO/packages/$pkg/check.sh"
+    file="$(meta_dir "$pkg")/check.sh"
     [ -f "$file" ] || continue
     offending="$(grep -nE '^[[:space:]]*set[[:space:]]+-[a-z]*e' -- "$file" || true)"
     is "$pkg/check.sh does not set -e" "" "$offending"
@@ -137,7 +137,7 @@ done
 SUMMARY_RE='^[0-9]+ error\(s\), [0-9]+ warning\(s\)$'
 
 for pkg in "${PACKAGES[@]}"; do
-    [ -f "$REPO/packages/$pkg/check.sh" ] || continue
+    [ -f "$(meta_dir "$pkg")/check.sh" ] || continue
 
     run_check "$pkg"
     is "$pkg/check.sh passes on this checkout" 0 "$RC"
@@ -160,7 +160,7 @@ done
 #============================================================================
 
 for pkg in "${PACKAGES[@]}"; do
-    [ -f "$REPO/packages/$pkg/check.sh" ] || continue
+    [ -f "$(meta_dir "$pkg")/check.sh" ] || continue
 
     run_check "$pkg" --quiet
     is "$pkg/check.sh --quiet exits 0" 0 "$RC"
@@ -185,7 +185,7 @@ done
 #============================================================================
 
 for pkg in "${PACKAGES[@]}"; do
-    [ -f "$REPO/packages/$pkg/check.sh" ] || continue
+    [ -f "$(meta_dir "$pkg")/check.sh" ] || continue
 
     run_check "$pkg" -h
     is "$pkg/check.sh -h exits 0" 0 "$RC"

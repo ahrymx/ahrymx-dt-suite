@@ -14,7 +14,7 @@
 #                 every package's check.sh and suite. The gate.
 #   bootstrap  -- a real `git clone` followed by `./bootstrap --dry-run --all`
 #                 on a near-bare box. This is the regression test for the
-#                 defect that started all of this: packages/settuings was
+#                 defect that started all of this: home/ahrymx.settuings was
 #                 recorded as a gitlink with no .gitmodules and no reachable
 #                 commit, so a fresh clone produced an empty directory and the
 #                 largest package silently vanished. Nothing but a clone
@@ -103,8 +103,8 @@ jobs:
 
           # The gitlink regression test, stated as the thing that broke:
           # settuings' own sources have to be in the clone.
-          test -f packages/settuings/settuings/cli.py
-          test -f packages/settuings/install.sh
+          test -f home/ahrymx.settuings/settuings/cli.py
+          test -f home/ahrymx.settuings/install.sh
 
           # And nothing may be recorded as a gitlink (mode 160000) again.
           if git ls-files -s | awk '$1 == "160000" { found = 1 } END { exit !found }'; then
@@ -114,7 +114,7 @@ jobs:
           fi
 
           # Every package declared in a manifest must have its installer.
-          for meta in packages/*/package.meta; do
+          for meta in system/*/package.meta home/*/package.meta tools/*/package.meta; do
             pkg="$(dirname "$meta")"
             test -x "$pkg/install.sh" || { echo "missing installer: $pkg" >&2; exit 1; }
           done
@@ -160,4 +160,4 @@ jobs:
           /opt/ci/bin/pip install mypy 'textual>=8.0.0' 'rich>=13.0.0' 'pydantic>=2.0.0'
           # Never a gate. Reported so the count is visible and can be driven
           # down deliberately.
-          /opt/ci/bin/mypy packages/settuings/settuings || true
+          /opt/ci/bin/mypy home/ahrymx.settuings/settuings || true

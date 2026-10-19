@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Conformance: every installer in packages/ speaks the same flags.
+# Conformance: every installer in the repo speaks the same flags.
 #
 # This is the test that keeps the packages unified later, rather than this
 # round being a one-time tidy. The packages are discovered from package.meta,
@@ -35,10 +35,14 @@
 #   must refuse them. `link` rows do not count -- a literal link target is
 #   symlinked whichever mode is in force.
 #
-#   ALLOWED, and protected here so a later "unification" cannot quietly delete
-#   them: devpods' own spellings -s/--symlink and -u. Supporting the core set is
-#   required; having extras is not forbidden. That is the
-#   unified-but-independent line, drawn explicitly.
+#   ALLOWED: a package's own extra flags. Supporting the core set is required;
+#   having extras is not forbidden. That is the unified-but-independent line,
+#   drawn explicitly. No package has any at the moment -- devpods' -s/--symlink
+#   and -u were the ones this file used to protect, and they went with the
+#   installer that read them when devpods became a tools/ package. The note
+#   near the bottom of this file records that, because "the extras were
+#   deleted for uniformity" and "the feature they configured is gone" are
+#   different events and only the second is allowed.
 #
 # A departure from the plan this round was written from, which said every
 # installer must *accept* --copy and --link: settuings refusing them with a
@@ -76,7 +80,7 @@ REPO="$(cd -- "$HERE/../.." && pwd)"
 # shellcheck source=lib/meta.sh
 . "$REPO/lib/meta.sh"
 
-META_PACKAGES="$REPO/packages"
+META_REPO="$REPO"
 
 PASS=0
 FAIL=0
@@ -89,7 +93,6 @@ no() {
 }
 is() { if [ "$2" = "$3" ]; then ok; else no "$1" "$2" "$3"; fi; }
 
-CONF_REPO="$REPO"
 CONF_SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$CONF_SCRATCH"' EXIT
 # shellcheck source=lib/tests/conformance.sh
@@ -226,9 +229,9 @@ for pkg in "${PACKAGES[@]}"; do
                           | awk '$1 == "file" || $1 == "dir" { print $1 }')
     conf_run "$pkg" --help
     if [ "${#placed[@]}" -gt 0 ]; then
-        if says "--copy" || says "--link" || says "--symlink"; then ok
+        if says "--copy" || says "--link"; then ok
         else no "$pkg --help: names its link-or-copy flag" \
-                "--copy, --link or --symlink" "$OUT"; fi
+                "--copy or --link" "$OUT"; fi
     else
         ok   # nothing to advertise
     fi
@@ -274,21 +277,23 @@ for pkg in "${PACKAGES[@]}"; do
 done
 
 #============================================================================
-# Extras are allowed, and devpods' are protected
+# Extras used to be allowed here, and devpods' were protected
 #
-# The contract is a floor, not a ceiling. devpods was spelling these before the
-# shared library existed and its users' notes still say -s; deleting them in
-# the name of uniformity would break a machine to make a table tidier.
+# devpods spelled --symlink/-s/-u/-n before the shared library existed, and
+# this file asserted those kept working: the contract is a floor, not a
+# ceiling, and deleting a flag in the name of uniformity breaks a machine to
+# make a table tidier.
+#
+# They are gone because the feature they configured is. devpods is a tools/
+# package now -- payload/ copied to ~/Programs/devpods, nothing put on $PATH --
+# so there is no bin directory to point -b at and no symlink mode to pick. The
+# flags were removed with the installer that read them, not in the name of
+# uniformity, which is the one reason the note above accepts.
+#
+# What replaced the coverage: every tools/ installer is asked every shared flag
+# by the loops above, through lib/install-tool.sh, and lib/tests/
+# test_install_tool.sh holds that one implementation to the payload contract.
 #============================================================================
-
-if meta_exists devpods; then
-    for flag in -s --symlink -u -n; do
-        conf_run devpods "$flag" --payload
-        is "devpods keeps its own spelling $flag" 0 "$RC"
-    done
-else
-    no "devpods is still a package" "present" "absent"
-fi
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

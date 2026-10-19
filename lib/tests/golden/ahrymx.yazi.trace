@@ -5,39 +5,39 @@ PACKAGE ahrymx.yazi
     (dry run — nothing will be written)
       would: mkdir -p -- @SCRATCH@/clean/config/yazi/plugins
     Config:
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/init.lua @SCRATCH@/clean/config/yazi/init.lua
+      would: ln -s -- @REPO@/home/ahrymx.yazi/init.lua @SCRATCH@/clean/config/yazi/init.lua
       init.lua
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/keymap.toml @SCRATCH@/clean/config/yazi/keymap.toml
+      would: ln -s -- @REPO@/home/ahrymx.yazi/keymap.toml @SCRATCH@/clean/config/yazi/keymap.toml
       keymap.toml
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi.toml @SCRATCH@/clean/config/yazi/yazi.toml
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi.toml @SCRATCH@/clean/config/yazi/yazi.toml
       yazi.toml
     Plugins:
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-actions.yazi
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-actions.yazi
       ahrymx-actions.yazi
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-bookmarks.yazi
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-bookmarks.yazi
       ahrymx-bookmarks.yazi
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-bordered.yazi
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-bordered.yazi
       ahrymx-bordered.yazi
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-open.yazi
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-open.yazi
       ahrymx-confirm-open.yazi
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-quit.yazi
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-quit.yazi
       ahrymx-confirm-quit.yazi
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-defaults.yazi
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-defaults.yazi
       ahrymx-defaults.yazi
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-groups.yazi
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-groups.yazi
       ahrymx-groups.yazi
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-preview.yazi
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-preview.yazi
       ahrymx-preview.yazi
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-projects.yazi
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-projects.yazi
       ahrymx-projects.yazi
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-smart-tab.yazi
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-smart-tab.yazi
       ahrymx-smart-tab.yazi
-      would: ln -s -- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-wl-clipboard.yazi
+      would: ln -s -- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi @SCRATCH@/clean/config/yazi/plugins/ahrymx-wl-clipboard.yazi
       ahrymx-wl-clipboard.yazi
     @HOST-DEPENDENCY-REPORT@
     
     Done. 11 plugin(s), 3 config file(s).
-    Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
+    Edits in @REPO@/home/ahrymx.yazi take effect immediately; no reinstall needed.
   [filesystem after dry-run]
     [@SCRATCH@/clean/config]
         (nothing)
@@ -63,24 +63,24 @@ PACKAGE ahrymx.yazi
     @HOST-DEPENDENCY-REPORT@
     
     Done. 11 plugin(s), 3 config file(s).
-    Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
+    Edits in @REPO@/home/ahrymx.yazi take effect immediately; no reinstall needed.
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/yazi
     d @SCRATCH@/clean/config/yazi/plugins
-    l @SCRATCH@/clean/config/yazi/init.lua -> @REPO@/packages/ahrymx.yazi/init.lua
-    l @SCRATCH@/clean/config/yazi/keymap.toml -> @REPO@/packages/ahrymx.yazi/keymap.toml
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-actions.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-bookmarks.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-bordered.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-open.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-quit.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-defaults.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-groups.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-preview.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-projects.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-smart-tab.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-wl-clipboard.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi
-    l @SCRATCH@/clean/config/yazi/yazi.toml -> @REPO@/packages/ahrymx.yazi/yazi.toml
+    l @SCRATCH@/clean/config/yazi/init.lua -> @REPO@/home/ahrymx.yazi/init.lua
+    l @SCRATCH@/clean/config/yazi/keymap.toml -> @REPO@/home/ahrymx.yazi/keymap.toml
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-actions.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-bookmarks.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-bordered.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-open.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-quit.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-defaults.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-groups.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-preview.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-projects.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-smart-tab.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-wl-clipboard.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi
+    l @SCRATCH@/clean/config/yazi/yazi.toml -> @REPO@/home/ahrymx.yazi/yazi.toml
 
 == REINSTALL ==
     Installing ahrymx.yazi (link) into @SCRATCH@/clean/config/yazi
@@ -103,24 +103,24 @@ PACKAGE ahrymx.yazi
     @HOST-DEPENDENCY-REPORT@
     
     Done. 11 plugin(s), 3 config file(s).
-    Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
+    Edits in @REPO@/home/ahrymx.yazi take effect immediately; no reinstall needed.
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/yazi
     d @SCRATCH@/clean/config/yazi/plugins
-    l @SCRATCH@/clean/config/yazi/init.lua -> @REPO@/packages/ahrymx.yazi/init.lua
-    l @SCRATCH@/clean/config/yazi/keymap.toml -> @REPO@/packages/ahrymx.yazi/keymap.toml
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-actions.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-bookmarks.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-bordered.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-open.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-quit.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-defaults.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-groups.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-preview.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-projects.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-smart-tab.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi
-    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-wl-clipboard.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi
-    l @SCRATCH@/clean/config/yazi/yazi.toml -> @REPO@/packages/ahrymx.yazi/yazi.toml
+    l @SCRATCH@/clean/config/yazi/init.lua -> @REPO@/home/ahrymx.yazi/init.lua
+    l @SCRATCH@/clean/config/yazi/keymap.toml -> @REPO@/home/ahrymx.yazi/keymap.toml
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-actions.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-bookmarks.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-bordered.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-open.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-confirm-quit.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-defaults.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-groups.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-preview.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-projects.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-smart-tab.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi
+    l @SCRATCH@/clean/config/yazi/plugins/ahrymx-wl-clipboard.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi
+    l @SCRATCH@/clean/config/yazi/yazi.toml -> @REPO@/home/ahrymx.yazi/yazi.toml
 
 == UNINSTALL ==
     Removing ahrymx.yazi from @SCRATCH@/clean/config/yazi
@@ -234,20 +234,20 @@ PACKAGE ahrymx.yazi
     [exit 2]
   [and what it would place]
     ahrymx.yazi would place:
-      file   @SCRATCH@/status-modified/config/yazi/init.lua <- @REPO@/packages/ahrymx.yazi/init.lua
-      file   @SCRATCH@/status-modified/config/yazi/keymap.toml <- @REPO@/packages/ahrymx.yazi/keymap.toml
-      file   @SCRATCH@/status-modified/config/yazi/yazi.toml <- @REPO@/packages/ahrymx.yazi/yazi.toml
-      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-actions.yazi <- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi
-      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-bookmarks.yazi <- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi
-      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-bordered.yazi <- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi
-      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-confirm-open.yazi <- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi
-      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-confirm-quit.yazi <- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi
-      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-defaults.yazi <- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi
-      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-groups.yazi <- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi
-      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-preview.yazi <- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi
-      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-projects.yazi <- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi
-      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-smart-tab.yazi <- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi
-      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-wl-clipboard.yazi <- @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi
+      file   @SCRATCH@/status-modified/config/yazi/init.lua <- @REPO@/home/ahrymx.yazi/init.lua
+      file   @SCRATCH@/status-modified/config/yazi/keymap.toml <- @REPO@/home/ahrymx.yazi/keymap.toml
+      file   @SCRATCH@/status-modified/config/yazi/yazi.toml <- @REPO@/home/ahrymx.yazi/yazi.toml
+      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-actions.yazi <- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi
+      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-bookmarks.yazi <- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi
+      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-bordered.yazi <- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi
+      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-confirm-open.yazi <- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi
+      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-confirm-quit.yazi <- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi
+      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-defaults.yazi <- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi
+      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-groups.yazi <- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi
+      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-preview.yazi <- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi
+      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-projects.yazi <- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi
+      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-smart-tab.yazi <- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi
+      dir    @SCRATCH@/status-modified/config/yazi/plugins/ahrymx-wl-clipboard.yazi <- @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi
 
 == PREEXISTING ==
   [seeded]
@@ -276,27 +276,27 @@ PACKAGE ahrymx.yazi
     @HOST-DEPENDENCY-REPORT@
     
     Done. 11 plugin(s), 3 config file(s).
-    Edits in @REPO@/packages/ahrymx.yazi take effect immediately; no reinstall needed.
+    Edits in @REPO@/home/ahrymx.yazi take effect immediately; no reinstall needed.
   [filesystem]
     [@SCRATCH@/seeded/config]
       d @SCRATCH@/seeded/config/yazi
       d @SCRATCH@/seeded/config/yazi/plugins
       f @SCRATCH@/seeded/config/yazi/init.lua.bak.@STAMP@
-      l @SCRATCH@/seeded/config/yazi/init.lua -> @REPO@/packages/ahrymx.yazi/init.lua
-      l @SCRATCH@/seeded/config/yazi/keymap.toml -> @REPO@/packages/ahrymx.yazi/keymap.toml
+      l @SCRATCH@/seeded/config/yazi/init.lua -> @REPO@/home/ahrymx.yazi/init.lua
+      l @SCRATCH@/seeded/config/yazi/keymap.toml -> @REPO@/home/ahrymx.yazi/keymap.toml
       l @SCRATCH@/seeded/config/yazi/keymap.toml.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
-      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-actions.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi
-      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-bookmarks.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi
-      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-bordered.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi
-      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-confirm-open.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi
-      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-confirm-quit.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi
-      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-defaults.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi
-      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-groups.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi
-      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-preview.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi
-      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-projects.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi
-      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-smart-tab.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi
-      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-wl-clipboard.yazi -> @REPO@/packages/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi
-      l @SCRATCH@/seeded/config/yazi/yazi.toml -> @REPO@/packages/ahrymx.yazi/yazi.toml
+      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-actions.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-actions.yazi
+      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-bookmarks.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-bookmarks.yazi
+      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-bordered.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-bordered.yazi
+      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-confirm-open.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-confirm-open.yazi
+      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-confirm-quit.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-confirm-quit.yazi
+      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-defaults.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-defaults.yazi
+      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-groups.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-groups.yazi
+      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-preview.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-preview.yazi
+      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-projects.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-projects.yazi
+      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-smart-tab.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-smart-tab.yazi
+      l @SCRATCH@/seeded/config/yazi/plugins/ahrymx-wl-clipboard.yazi -> @REPO@/home/ahrymx.yazi/yazi-plugins/ahrymx-wl-clipboard.yazi
+      l @SCRATCH@/seeded/config/yazi/yazi.toml -> @REPO@/home/ahrymx.yazi/yazi.toml
   [backed-up contents]
     @SCRATCH@/seeded/config/yazi/init.lua.bak.@STAMP@: do not eat me
     @SCRATCH@/seeded/config/yazi/keymap.toml.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf

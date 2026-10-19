@@ -6,9 +6,11 @@
 # this installer with these flags, and tell me what it says it places -- and a
 # second copy of either answer is a second thing to keep right.
 #
-# The caller sets CONF_REPO (the checkout) and CONF_SCRATCH (a mktemp -d it
-# owns) before sourcing, and must have sourced lib/meta.sh with META_PACKAGES
-# pointing at CONF_REPO/packages.
+# The caller sets CONF_SCRATCH (a mktemp -d it owns) before sourcing, and must
+# have sourced lib/meta.sh with META_REPO pointing at the checkout. There used
+# to be a CONF_REPO as well, holding the same path a second time, and it went
+# when conf_run started asking meta_dir where a package is instead of joining
+# the repo root to a name itself.
 
 # shellcheck shell=bash
 
@@ -22,12 +24,24 @@ conf_home() { printf '%s/home' "$CONF_SCRATCH"; }
 # conf_run PKG ARGS... -- run that package's installer against the scratch
 # HOME, so no probe can read or write the real one. Sets OUT, ERR and RC.
 conf_run() {
-    local pkg="$1" home
+    local pkg="$1" home dir
     shift
+
+    # Loudly, because the alternative is a `cd` into an empty string, an
+    # installer that is never run, and an RC of 127 attributed to whatever the
+    # caller happened to be asserting. A name that does not resolve is a
+    # mistake in the test, not a state of the repo. This is the shape that hid
+    # test_waybar_asset_paths.sh skipping itself for a whole restructure.
+    if ! dir="$(meta_dir "$pkg")"; then
+        printf 'conf_run: no such package: %s\n' "$pkg" >&2
+        RC=127
+        return 1
+    fi
+
     home="$(conf_home)"
     mkdir -p "$home"
 
-    ( cd "$CONF_REPO/packages/$pkg" \
+    ( cd "$dir" \
       && HOME="$home" \
          XDG_CONFIG_HOME="$home/.config" \
          XDG_DATA_HOME="$home/.local/share" \

@@ -31,13 +31,13 @@ htmlcov/
 *.tmp
 *.log
 .wf-record-yad.state
-packages/wf-record-yad/recordings/
+home/ahrymx.wf-record-yad/recordings/
 
 # Backups made by the installers (<name>.bak.<timestamp>).
 *.bak.*
 
 # ---- Screenshots -------------------------------------------------------------
 # Dated screenshots from dev sessions. Deliberately NOT a blanket *.png:
-# packages/ahrymx.yazi/.../assets/preview.png is a tracked doc asset.
+# home/ahrymx.yazi/.../assets/preview.png is a tracked doc asset.
 [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_*.png
 Screenshot*.png

@@ -4,10 +4,18 @@
 #
 #   git clone <this repo> && cd linux_configs_n_scripts && ./bootstrap --all
 #
-# Reads packages/<pkg>/package.meta, orders packages by their declared
-# `needs`, and delegates to each package's own install.sh. Every package
-# stays independently installable: this script adds ordering, dependency
-# reporting and one place to say "all of it", nothing else.
+# Reads <scope>/<pkg>/package.meta, orders packages by scope and then by their
+# declared `needs`, and delegates to each package's own install.sh. Every
+# package stays independently installable: this script adds ordering,
+# dependency reporting, a menu, and one place to say "all of it".
+#
+# Three scopes, and the only thing that says which a package is in is the
+# directory it sits in (see lib/meta.sh):
+#
+#   system/  needs root. --all does NOT select it; you opt in by name or with
+#            --with-system, and the password is asked for once, up front.
+#   home/    the user's own files. Never run as root -- refused if it would be.
+#   tools/   copied to ~/Programs. Never root.
 #
 # Pure shell, because it runs on a Debian box that has just finished
 # installing and may not have much else. In particular it does not need make
@@ -33,14 +41,25 @@ HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lib/meta.sh"
 # shellcheck source=lib/pkgmgr.sh
 . "$HERE/lib/pkgmgr.sh"
+# shellcheck source=lib/menu.sh
+. "$HERE/lib/menu.sh"
 
 # Overridable only so lib/tests can point this at a scratch tree of fake
-# packages; a real run always uses the packages next to this script. A separate
-# name rather than META_PACKAGES itself, so it reads as the test seam it is.
-META_PACKAGES="${BOOTSTRAP_PACKAGES:-$HERE/packages}"
+# packages; a real run always uses the scopes next to this script. (META_ROOTS,
+# the scope names inside it, is overridable the same way from lib/meta.sh.)
+META_REPO="${BOOTSTRAP_REPO:-$HERE}"
+
+# What --all means. system/ is deliberately not in it: a tool that installs
+# system packages as a side effect of being run is hard to trust, which is the
+# same argument that makes --install-deps opt-in. So --all is "everything that
+# needs no root" and the privileged half is always named.
+ALL_SCOPES="home tools"
 
 ACTION="install"
 WANT_ALL=0
+WANT_MENU=0
+WANT_SYSTEM=0
+SCOPES=()
 DEPS_MODE="report"       # report | install | skip
 ASSUME_YES=0
 FAILED=()
@@ -50,17 +69,26 @@ usage() {
 bootstrap -- install this repo's userspace tooling.
 
 Usage:
+  ./bootstrap                        pick from a menu (this is the usual way)
   ./bootstrap --list                 what is here, what it needs, what is missing
-  ./bootstrap --all                  install everything, in dependency order
+  ./bootstrap --all                  install everything that needs no root
+  ./bootstrap --all --with-system    ...and the system packages too (asks for sudo)
   ./bootstrap waybar kitty-plugins   install these, pulling in what they need
+  ./bootstrap --scope system         install every package in one scope
   ./bootstrap --dry-run --all        print the whole plan, touch nothing
   ./bootstrap --uninstall waybar     remove, in reverse dependency order
   ./bootstrap --check                run each package's own checks
   ./bootstrap --status               what is installed on this machine
 
+A package may be named in full (ahrymx.waybar) or by the part after the dot
+(waybar), as long as that is unambiguous.
+
 Options:
+      --menu        pick from the checklist, with or without a terminal
   -l, --list        list packages and exit
-  -a, --all         select every package
+  -a, --all         select every package that needs no root (home, tools)
+      --with-system  add the system scope to --all
+      --scope SCOPE  select every package in SCOPE (system|home|tools)
       --check       run checks instead of installing
       --status      report what is installed, per package and destination
   -n, --dry-run     pass --dry-run to each installer; never writes
@@ -70,8 +98,13 @@ Options:
   -y, --yes         do not ask anything
   -h, --help        this
 
+With no arguments at all and a terminal to read from, you get a checklist:
+scopes in install order, a tick per package, and the root ones flagged and
+unticked. It is the same selection the flags above make, so anything the menu
+can do can also be scripted.
+
 --status writes nothing, so it needs no --dry-run and names no packages by
-default: with none given it reports on all of them. Naming packages reports on
+default: with none given it reports on all of them, every scope included. Naming packages reports on
 exactly those, never on what they need -- a package is installed or it is not,
 regardless of who else wanted it.
 
@@ -92,6 +125,10 @@ while [ $# -gt 0 ]; do
     case "$1" in
         -l|--list)      ACTION="list" ;;
         -a|--all)       WANT_ALL=1 ;;
+        --menu)         WANT_MENU=1 ;;
+        --with-system)  WANT_SYSTEM=1 ;;
+        --scope)        SCOPES+=("${2-}"); [ -n "${2-}" ] || die "--scope needs a scope name"; shift ;;
+        --scope=*)      SCOPES+=("${1#*=}") ;;
         --check)        ACTION="check" ;;
         --status)       ACTION="status" ;;
         --uninstall)    ACTION="uninstall" ;;
@@ -113,20 +150,35 @@ pkg_detect
 #=============================================================================
 
 select_packages() {
-    local names=()
+    local names=() pkg scope full
+
+    # Scopes first, then --all, then names, and they add up rather than
+    # override: `--scope system --all` is a legitimate way to say everything.
+    for scope in ${SCOPES[@]+"${SCOPES[@]}"}; do
+        case " $META_ROOTS " in
+            *" $scope "*) ;;
+            *) die "no such scope: $scope (have: $META_ROOTS)" ;;
+        esac
+        while IFS= read -r pkg; do names+=("$pkg"); done < <(meta_list "$scope")
+    done
 
     if [ "$WANT_ALL" -eq 1 ]; then
-        local pkg
-        while IFS= read -r pkg; do
-            names+=("$pkg")
-        done < <(meta_list)
-    elif [ "${#SELECTED[@]}" -gt 0 ]; then
-        names=("${SELECTED[@]}")
-    else
-        die "nothing selected -- name a package, or pass --all (--help for more)"
+        local want="$ALL_SCOPES"
+        [ "$WANT_SYSTEM" -eq 0 ] || want="$META_ROOTS"
+        # shellcheck disable=SC2086  # intentional split into arguments
+        while IFS= read -r pkg; do names+=("$pkg"); done < <(meta_list $want)
     fi
 
-    [ "${#names[@]}" -gt 0 ] || die "no packages found in $META_PACKAGES"
+    # A name may be the part after the dot; meta_resolve says which package
+    # that is, or refuses rather than guessing between two.
+    for pkg in ${SELECTED[@]+"${SELECTED[@]}"}; do
+        full="$(meta_resolve "$pkg")" || exit 2
+        names+=("$full")
+    done
+
+    if [ "${#names[@]}" -eq 0 ]; then
+        die "nothing selected -- name a package, or pass --all (--help for more)"
+    fi
 
     meta_order "${names[@]}" || exit 1
 
@@ -168,7 +220,7 @@ warn_remaining_dependents() {
         case " ${MO_ORDER[*]} " in
             *" $pkg "*) continue ;;   # it is going away too
         esac
-        meta_load "$META_PACKAGES/$pkg" || continue
+        meta_load "$(meta_dir "$pkg")" || continue
         for needed in $META_needs; do
             case " ${MO_ORDER[*]} " in
                 *" $needed "*)
@@ -212,7 +264,8 @@ STATE_OUT=""
 # installer printed. META_* must already hold PKG's metadata; every caller
 # loads it to decide what to print anyway.
 pkg_state() {
-    local pkg="$1" dir="$META_PACKAGES/$1" script args=() verdict
+    local pkg="$1" script args=() verdict dir
+    dir="$(meta_dir "$1")"
 
     STATE_WORD=""
     STATE_OUT=""
@@ -248,21 +301,49 @@ print_state_rows() {
 }
 
 #=============================================================================
+# Scopes
+#=============================================================================
+
+# One line saying what a scope means. Shown by --list and by the menu, from
+# here rather than twice, because it is the sentence that tells someone whether
+# ticking a row is going to ask for their password.
+scope_blurb() {
+    # shellcheck disable=SC2016  # $PATH below is the words shown, not a value
+    case "$1" in
+        system) printf '!! ROOT: writes /etc and runs %s. Not reversible.' "$PKG_BACKEND" ;;
+        home)   printf 'your own files, reversible with --uninstall' ;;
+        tools)  printf 'copied to ~/Programs, not added to $PATH' ;;
+        *)      printf '' ;;
+    esac
+}
+
+#=============================================================================
 # --list
 #=============================================================================
 
 do_list() {
     local pkg deps_state missing
 
-    say "Packages in $META_PACKAGES"
+    local scope last_area
+    say "Packages in $META_REPO"
     say "Detected $PKG_DISTRO; package manager backend: $PKG_BACKEND"
     if ! pkg_backend_implemented; then
         say "(no backend for $PKG_DISTRO yet -- dependencies are listed, never installed)"
     fi
     say
 
-    while IFS= read -r pkg; do
-        meta_load "$META_PACKAGES/$pkg" || continue
+    for scope in $META_ROOTS; do
+      [ -n "$(meta_list "$scope")" ] || continue
+      say "== $scope ==  $(scope_blurb "$scope")"
+      last_area=""
+      while IFS= read -r pkg; do
+        meta_load "$(meta_dir "$pkg")" || continue
+
+        if [ "${META_area:-misc}" != "$last_area" ]; then
+            say
+            say "  ${META_area:-misc}"
+            last_area="${META_area:-misc}"
+        fi
 
         if [ "$DEPS_MODE" = "skip" ] || ! pkg_backend_implemented; then
             deps_state="deps not checked"
@@ -277,25 +358,28 @@ do_list() {
             fi
         fi
 
-        say "$pkg"
-        [ -z "$META_summary" ] || say "    $META_summary"
-        [ -z "$META_needs" ]   || say "    needs:   $META_needs"
-        [ "$META_surface" = "any" ] || say "    surface: $META_surface"
+        say "    $pkg"
+        [ -z "$META_summary" ] || say "        $META_summary"
+        [ -z "$META_needs" ]   || say "        needs:   $META_needs"
+        [ "$META_surface" = "any" ] || say "        surface: $META_surface"
         # Two states, deliberately on two lines: whether this repo's files are
         # in place, and whether the system packages they need are. Either can
         # be true without the other.
         pkg_state "$pkg"
-        say "    $STATE_WORD"
-        say "    $deps_state"
-        say
-    done < <(meta_list)
+        say "        $STATE_WORD"
+        say "        $deps_state"
+      done < <(meta_list_grouped "$scope")
+      say
+    done
 
     say "Install order for --all:"
     local all=()
-    while IFS= read -r pkg; do all+=("$pkg"); done < <(meta_list)
+    # shellcheck disable=SC2086  # intentional split into arguments
+    while IFS= read -r pkg; do all+=("$pkg"); done < <(meta_list $ALL_SCOPES)
     if meta_order "${all[@]}"; then
         say "    ${MO_ORDER[*]}"
     fi
+    say "system/ is not in --all: name a system package, or add --with-system."
 }
 
 #=============================================================================
@@ -303,21 +387,25 @@ do_list() {
 #
 # Exits the way a single installer's --status does -- 0 everything installed,
 # 1 nothing installed, 2 anything else -- so `./bootstrap --status waybar` can
-# stand in for `packages/waybar/install.sh --status` in a script.
+# stand in for `home/ahrymx.waybar/install.sh --status` in a script.
 #=============================================================================
 
 do_status() {
-    local pkg names=() state total=0 installed=0 absent=0 other=0 bad=0
+    local pkg full names=() state total=0 installed=0 absent=0 other=0 bad=0
 
     if [ "$WANT_ALL" -eq 1 ] || [ "${#SELECTED[@]}" -eq 0 ]; then
         while IFS= read -r pkg; do names+=("$pkg"); done < <(meta_list)
-        [ "${#names[@]}" -gt 0 ] || die "no packages found in $META_PACKAGES"
+        [ "${#names[@]}" -gt 0 ] || die "no packages found in $META_REPO"
     else
         # Exactly what was named. `needs` is an install-time edge; asking about
         # waybar is not asking about settuings.
+        # Resolved the same way as an install target, so `--status waybar`
+        # and `waybar` mean the same package. They did not: this loop asked
+        # meta_exists directly, so the short form worked for installing and
+        # reported "no such package" for asking.
         for pkg in "${SELECTED[@]}"; do
-            if meta_exists "$pkg"; then
-                names+=("$pkg")
+            if full="$(meta_resolve "$pkg" 2>/dev/null)"; then
+                names+=("$full")
             else
                 warn "no such package: $pkg"
                 bad=$((bad + 1))
@@ -326,7 +414,7 @@ do_status() {
     fi
 
     for pkg in "${names[@]}"; do
-        if ! meta_load "$META_PACKAGES/$pkg"; then
+        if ! meta_load "$(meta_dir "$pkg")"; then
             bad=$((bad + 1))
             continue
         fi
@@ -399,7 +487,7 @@ check_dependencies() {
     fi
 
     for pkg in "${MO_ORDER[@]}"; do
-        meta_load "$META_PACKAGES/$pkg" || continue
+        meta_load "$(meta_dir "$pkg")" || continue
         say "$pkg:"
         # shellcheck disable=SC2086  # intentional split into arguments
         note_missing "$pkg" required $META_deps
@@ -425,6 +513,70 @@ check_dependencies() {
 }
 
 #=============================================================================
+# Privilege
+#
+# Two separate guards, because the two mistakes are not symmetrical.
+#
+# Running the home scope as root is the quiet one: every installer would
+# succeed, and leave root-owned files in a user's ~/.config that the user then
+# cannot rewrite. Nothing later would report it. So it is refused outright.
+#
+# Running the system scope without root is the loud one: apt-get and /etc both
+# fail with a clear message. It needs no guard, only a courtesy -- ask for the
+# password once, here, before anything is written, instead of three installers
+# in asking for it separately halfway through their own output.
+#=============================================================================
+
+# Which selected packages need root. Prints names, one per line.
+root_packages() {
+    local pkg
+    for pkg in "${MO_ORDER[@]}"; do
+        [ "$(meta_scope_of "$pkg")" = system ] && printf '%s\n' "$pkg"
+    done
+}
+
+refuse_root_for_user_scopes() {
+    local pkg offenders=()
+
+    [ "$(id -u)" -eq 0 ] || return 0
+
+    for pkg in "${MO_ORDER[@]}"; do
+        [ "$(meta_scope_of "$pkg")" = system ] || offenders+=("$pkg")
+    done
+    [ "${#offenders[@]}" -gt 0 ] || return 0
+
+    warn "running as root, but these write the user's own files: ${offenders[*]}"
+    warn "they would leave root-owned files in a home directory that the user"
+    warn "cannot then rewrite. Run bootstrap as yourself; the system scope asks"
+    warn "for sudo when it needs it."
+    exit 2
+}
+
+# Ask for the password once, up front, so it is not asked for mid-install.
+# Never under --dry-run: a dry run that prompts for a password is not a dry run.
+prime_sudo() {
+    local pkgs=()
+    while IFS= read -r pkg; do pkgs+=("$pkg"); done < <(root_packages)
+    [ "${#pkgs[@]}" -gt 0 ] || return 0
+
+    say "These need root: ${pkgs[*]}"
+    if [ "$LIB_DRY" -eq 1 ]; then
+        say "(dry run -- no password asked, and nothing privileged will run)"
+        say
+        return 0
+    fi
+    if ! command -v sudo >/dev/null 2>&1; then
+        warn "sudo is not installed; the system scope will fail. Run as root, or"
+        warn "install sudo first."
+        say
+        return 0
+    fi
+    say "Asking for your password now, so nothing stops to ask later."
+    sudo -v || die "could not get root; nothing has been written"
+    say
+}
+
+#=============================================================================
 # Running a package
 #=============================================================================
 
@@ -441,7 +593,8 @@ surface_available() {
 }
 
 run_one() {
-    local pkg="$1" dir="$META_PACKAGES/$1"
+    local pkg="$1" dir
+    dir="$(meta_dir "$1")"
     local script args=()
 
     meta_load "$dir" || { FAILED+=("$pkg"); return 1; }
@@ -510,6 +663,35 @@ if [ "$ACTION" = "status" ]; then
     exit $?
 fi
 
+# No arguments at all is a request for the menu, not an error. It used to be
+# `die "nothing selected"`, which is why this costs no behaviour: every flag
+# path below reaches select_packages exactly as it did before.
+#
+# Two ways in, because a terminal and a pipe cannot be told apart by intent.
+# With a terminal, no arguments means the menu -- that is the ergonomic case
+# and the one a person gets. Without one, no arguments stays an error: a script
+# that ran ./bootstrap bare has not asked for anything, and silently doing
+# nothing is the worst available answer. --menu is the explicit request, which
+# works either way, and is how a test drives the thing:
+#
+#     printf '1\ni\n' | ./bootstrap --menu --dry-run
+if [ "$ACTION" = "install" ] && [ "$WANT_ALL" -eq 0 ] \
+   && [ "${#SELECTED[@]}" -eq 0 ] && [ "${#SCOPES[@]}" -eq 0 ]; then
+    if [ "$WANT_MENU" -eq 0 ] && [ ! -t 0 ]; then
+        printf 'nothing selected, and no terminal to ask on\n\n' >&2
+        usage >&2
+        exit 2
+    fi
+    menu_run || exit 1
+    case "$MENU_ACTION" in
+        quit)    say "Nothing done."; exit 0 ;;
+        dry-run) LIB_DRY=1 ;;
+    esac
+    SELECTED=("${MENU_PICKED[@]}")
+    ASSUME_YES=1       # the menu's [i] *was* the confirmation
+    say
+fi
+
 select_packages
 
 say "Detected $PKG_DISTRO; package manager backend: $PKG_BACKEND"
@@ -520,6 +702,13 @@ case "$ACTION" in
 esac
 [ "$LIB_DRY" -eq 0 ] || say "(dry run -- nothing will be written)"
 say
+
+# Both guards before anything is written, and before the dependency report, so
+# a refusal costs nothing and a password is asked for once.
+if [ "$ACTION" = "install" ] || [ "$ACTION" = "uninstall" ]; then
+    refuse_root_for_user_scopes
+    prime_sudo
+fi
 
 if [ "$ACTION" = "install" ]; then
     check_dependencies

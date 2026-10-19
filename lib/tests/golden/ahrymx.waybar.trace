@@ -1,0 +1,381 @@
+PACKAGE ahrymx.waybar
+
+== DRYRUN ==
+    Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
+      would: mkdir -p -- @SCRATCH@/clean/config/waybar
+      would: mkdir -p -- @SCRATCH@/clean/config/waybar/scripts
+      would: mkdir -p -- @SCRATCH@/clean/bin
+      copying @REPO@/home/ahrymx.waybar/config.jsonc -> @SCRATCH@/clean/config/waybar/config.base.jsonc
+      would: cp -R -- @REPO@/home/ahrymx.waybar/config.jsonc @SCRATCH@/clean/config/waybar/config.base.jsonc
+      copying @REPO@/home/ahrymx.waybar/style.css -> @SCRATCH@/clean/config/waybar/style.css
+      would: cp -R -- @REPO@/home/ahrymx.waybar/style.css @SCRATCH@/clean/config/waybar/style.css
+      linking @SCRATCH@/clean/config/waybar/config -> config.jsonc
+      would: ln -s -- config.jsonc @SCRATCH@/clean/config/waybar/config
+      copying @REPO@/home/ahrymx.waybar/scripts/settuings-launch.sh -> @SCRATCH@/clean/bin/settuings-launch
+      would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/settuings-launch.sh @SCRATCH@/clean/bin/settuings-launch
+      copying @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py -> @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
+      would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
+      copying @REPO@/home/ahrymx.waybar/scripts/disks.py -> @SCRATCH@/clean/config/waybar/scripts/disks.py
+      would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/disks.py @SCRATCH@/clean/config/waybar/scripts/disks.py
+      copying @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py -> @SCRATCH@/clean/bin/waybar-cpu-sensors
+      would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py @SCRATCH@/clean/bin/waybar-cpu-sensors
+      copying @REPO@/home/ahrymx.waybar/scripts/waybar-config.py -> @SCRATCH@/clean/config/waybar/scripts/waybar-config.py
+      would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/waybar-config.py @SCRATCH@/clean/config/waybar/scripts/waybar-config.py
+      copying @REPO@/home/ahrymx.waybar/scripts/waybar-config.py -> @SCRATCH@/clean/bin/waybar-config
+      would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/waybar-config.py @SCRATCH@/clean/bin/waybar-config
+      copying @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py -> @SCRATCH@/clean/config/waybar/scripts/audio-cycle.py
+      would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py @SCRATCH@/clean/config/waybar/scripts/audio-cycle.py
+      copying @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py -> @SCRATCH@/clean/bin/waybar-audio-cycle
+      would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py @SCRATCH@/clean/bin/waybar-audio-cycle
+      would: chmod +x @SCRATCH@/clean/bin/settuings-launch
+      would: chmod +x @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
+      would: chmod +x @SCRATCH@/clean/config/waybar/scripts/disks.py
+      would: chmod +x @SCRATCH@/clean/bin/waybar-cpu-sensors
+      would: chmod +x @SCRATCH@/clean/config/waybar/scripts/waybar-config.py
+      would: chmod +x @SCRATCH@/clean/bin/waybar-config
+      would: chmod +x @SCRATCH@/clean/config/waybar/scripts/audio-cycle.py
+      would: chmod +x @SCRATCH@/clean/bin/waybar-audio-cycle
+      would: generate @SCRATCH@/clean/config/waybar/config.jsonc from config.base.jsonc
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    Waybar taskbar installation complete!
+    To reload running Waybar: pkill -SIGUSR2 waybar
+  [filesystem after dry-run]
+    [@SCRATCH@/clean/config]
+        (nothing)
+    [@SCRATCH@/clean/bin]
+        (nothing)
+
+== INSTALL ==
+    Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
+      copying @REPO@/home/ahrymx.waybar/config.jsonc -> @SCRATCH@/clean/config/waybar/config.base.jsonc
+      copying @REPO@/home/ahrymx.waybar/style.css -> @SCRATCH@/clean/config/waybar/style.css
+      linking @SCRATCH@/clean/config/waybar/config -> config.jsonc
+      copying @REPO@/home/ahrymx.waybar/scripts/settuings-launch.sh -> @SCRATCH@/clean/bin/settuings-launch
+      copying @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py -> @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
+      copying @REPO@/home/ahrymx.waybar/scripts/disks.py -> @SCRATCH@/clean/config/waybar/scripts/disks.py
+      copying @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py -> @SCRATCH@/clean/bin/waybar-cpu-sensors
+      copying @REPO@/home/ahrymx.waybar/scripts/waybar-config.py -> @SCRATCH@/clean/config/waybar/scripts/waybar-config.py
+      copying @REPO@/home/ahrymx.waybar/scripts/waybar-config.py -> @SCRATCH@/clean/bin/waybar-config
+      copying @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py -> @SCRATCH@/clean/config/waybar/scripts/audio-cycle.py
+      copying @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py -> @SCRATCH@/clean/bin/waybar-audio-cycle
+      generated @SCRATCH@/clean/config/waybar/config.jsonc from config.base.jsonc
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    Waybar taskbar installation complete!
+    To reload running Waybar: pkill -SIGUSR2 waybar
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/waybar
+    d @SCRATCH@/clean/config/waybar/scripts
+    f @SCRATCH@/clean/config/waybar/config.base.jsonc
+    f @SCRATCH@/clean/config/waybar/config.jsonc
+    f @SCRATCH@/clean/config/waybar/scripts/audio-cycle.py
+    f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
+    f @SCRATCH@/clean/config/waybar/scripts/disks.py
+    f @SCRATCH@/clean/config/waybar/scripts/waybar-config.py
+    f @SCRATCH@/clean/config/waybar/style.css
+    l @SCRATCH@/clean/config/waybar/config -> config.jsonc
+  [@SCRATCH@/clean/bin]
+    f @SCRATCH@/clean/bin/settuings-launch
+    f @SCRATCH@/clean/bin/waybar-audio-cycle
+    f @SCRATCH@/clean/bin/waybar-config
+    f @SCRATCH@/clean/bin/waybar-cpu-sensors
+
+== REINSTALL ==
+    Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
+      copying @REPO@/home/ahrymx.waybar/config.jsonc -> @SCRATCH@/clean/config/waybar/config.base.jsonc
+      copying @REPO@/home/ahrymx.waybar/style.css -> @SCRATCH@/clean/config/waybar/style.css
+      linking @SCRATCH@/clean/config/waybar/config -> config.jsonc
+      copying @REPO@/home/ahrymx.waybar/scripts/settuings-launch.sh -> @SCRATCH@/clean/bin/settuings-launch
+      copying @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py -> @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
+      copying @REPO@/home/ahrymx.waybar/scripts/disks.py -> @SCRATCH@/clean/config/waybar/scripts/disks.py
+      copying @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py -> @SCRATCH@/clean/bin/waybar-cpu-sensors
+      copying @REPO@/home/ahrymx.waybar/scripts/waybar-config.py -> @SCRATCH@/clean/config/waybar/scripts/waybar-config.py
+      copying @REPO@/home/ahrymx.waybar/scripts/waybar-config.py -> @SCRATCH@/clean/bin/waybar-config
+      copying @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py -> @SCRATCH@/clean/config/waybar/scripts/audio-cycle.py
+      copying @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py -> @SCRATCH@/clean/bin/waybar-audio-cycle
+      generated @SCRATCH@/clean/config/waybar/config.jsonc from config.base.jsonc
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    Waybar taskbar installation complete!
+    To reload running Waybar: pkill -SIGUSR2 waybar
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/waybar
+    d @SCRATCH@/clean/config/waybar/scripts
+    f @SCRATCH@/clean/config/waybar/config.base.jsonc
+    f @SCRATCH@/clean/config/waybar/config.jsonc
+    f @SCRATCH@/clean/config/waybar/scripts/audio-cycle.py
+    f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
+    f @SCRATCH@/clean/config/waybar/scripts/disks.py
+    f @SCRATCH@/clean/config/waybar/scripts/waybar-config.py
+    f @SCRATCH@/clean/config/waybar/style.css
+    l @SCRATCH@/clean/config/waybar/config -> config.jsonc
+  [@SCRATCH@/clean/bin]
+    f @SCRATCH@/clean/bin/settuings-launch
+    f @SCRATCH@/clean/bin/waybar-audio-cycle
+    f @SCRATCH@/clean/bin/waybar-config
+    f @SCRATCH@/clean/bin/waybar-cpu-sensors
+
+== UNINSTALL ==
+    Uninstalling Waybar taskbar configs linked from @REPO@/home/ahrymx.waybar...
+      removed @SCRATCH@/clean/bin/waybar-audio-cycle
+      removed @SCRATCH@/clean/config/waybar/scripts/audio-cycle.py
+      removed @SCRATCH@/clean/bin/waybar-config
+      removed @SCRATCH@/clean/config/waybar/scripts/waybar-config.py
+      removed @SCRATCH@/clean/bin/waybar-cpu-sensors
+      removed @SCRATCH@/clean/config/waybar/scripts/disks.py
+      removed @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
+      removed @SCRATCH@/clean/bin/settuings-launch
+      removed @SCRATCH@/clean/config/waybar/config
+      removed @SCRATCH@/clean/config/waybar/style.css
+      removed @SCRATCH@/clean/config/waybar/config.jsonc
+      removed @SCRATCH@/clean/config/waybar/config.base.jsonc
+    Uninstall finished: 12 removed, 0 kept.
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/waybar
+    d @SCRATCH@/clean/config/waybar/scripts
+  [@SCRATCH@/clean/bin]
+
+== STATUS ==
+  [before anything is installed]
+    ahrymx.waybar install state:
+      absent    file   @SCRATCH@/status/config/waybar/config.base.jsonc
+      absent    gen    @SCRATCH@/status/config/waybar/config.jsonc
+      absent    file   @SCRATCH@/status/config/waybar/style.css
+      absent    link   @SCRATCH@/status/config/waybar/config
+      absent    file   @SCRATCH@/status/bin/settuings-launch
+      absent    file   @SCRATCH@/status/config/waybar/scripts/cpu-sensors.py
+      absent    file   @SCRATCH@/status/config/waybar/scripts/disks.py
+      absent    file   @SCRATCH@/status/bin/waybar-cpu-sensors
+      absent    file   @SCRATCH@/status/config/waybar/scripts/waybar-config.py
+      absent    file   @SCRATCH@/status/bin/waybar-config
+      absent    file   @SCRATCH@/status/config/waybar/scripts/audio-cycle.py
+      absent    file   @SCRATCH@/status/bin/waybar-audio-cycle
+      absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
+    status: absent (0 of 12 installed)
+    [exit 1]
+  [after a clean install]
+    ahrymx.waybar install state:
+      installed file   @SCRATCH@/status/config/waybar/config.base.jsonc
+      installed gen    @SCRATCH@/status/config/waybar/config.jsonc
+      installed file   @SCRATCH@/status/config/waybar/style.css
+      installed link   @SCRATCH@/status/config/waybar/config
+      installed file   @SCRATCH@/status/bin/settuings-launch
+      installed file   @SCRATCH@/status/config/waybar/scripts/cpu-sensors.py
+      installed file   @SCRATCH@/status/config/waybar/scripts/disks.py
+      installed file   @SCRATCH@/status/bin/waybar-cpu-sensors
+      installed file   @SCRATCH@/status/config/waybar/scripts/waybar-config.py
+      installed file   @SCRATCH@/status/bin/waybar-config
+      installed file   @SCRATCH@/status/config/waybar/scripts/audio-cycle.py
+      installed file   @SCRATCH@/status/bin/waybar-audio-cycle
+      absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
+    status: installed (12 of 12 installed)
+  [after installing again]
+    ahrymx.waybar install state:
+      installed file   @SCRATCH@/status/config/waybar/config.base.jsonc
+      installed gen    @SCRATCH@/status/config/waybar/config.jsonc
+      installed file   @SCRATCH@/status/config/waybar/style.css
+      installed link   @SCRATCH@/status/config/waybar/config
+      installed file   @SCRATCH@/status/bin/settuings-launch
+      installed file   @SCRATCH@/status/config/waybar/scripts/cpu-sensors.py
+      installed file   @SCRATCH@/status/config/waybar/scripts/disks.py
+      installed file   @SCRATCH@/status/bin/waybar-cpu-sensors
+      installed file   @SCRATCH@/status/config/waybar/scripts/waybar-config.py
+      installed file   @SCRATCH@/status/bin/waybar-config
+      installed file   @SCRATCH@/status/config/waybar/scripts/audio-cycle.py
+      installed file   @SCRATCH@/status/bin/waybar-audio-cycle
+      absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
+    status: installed (12 of 12 installed)
+  [after uninstalling]
+    ahrymx.waybar install state:
+      absent    file   @SCRATCH@/status/config/waybar/config.base.jsonc
+      absent    gen    @SCRATCH@/status/config/waybar/config.jsonc
+      absent    file   @SCRATCH@/status/config/waybar/style.css
+      absent    link   @SCRATCH@/status/config/waybar/config
+      absent    file   @SCRATCH@/status/bin/settuings-launch
+      absent    file   @SCRATCH@/status/config/waybar/scripts/cpu-sensors.py
+      absent    file   @SCRATCH@/status/config/waybar/scripts/disks.py
+      absent    file   @SCRATCH@/status/bin/waybar-cpu-sensors
+      absent    file   @SCRATCH@/status/config/waybar/scripts/waybar-config.py
+      absent    file   @SCRATCH@/status/bin/waybar-config
+      absent    file   @SCRATCH@/status/config/waybar/scripts/audio-cycle.py
+      absent    file   @SCRATCH@/status/bin/waybar-audio-cycle
+      absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
+    status: absent (0 of 12 installed)
+    [exit 1]
+  [over a file of the user's at @SCRATCH@/status-modified/config/waybar/style.css]
+    ahrymx.waybar install state:
+      absent    file   @SCRATCH@/status-modified/config/waybar/config.base.jsonc
+      absent    gen    @SCRATCH@/status-modified/config/waybar/config.jsonc
+      modified  file   @SCRATCH@/status-modified/config/waybar/style.css
+      absent    link   @SCRATCH@/status-modified/config/waybar/config
+      absent    file   @SCRATCH@/status-modified/bin/settuings-launch
+      absent    file   @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.py
+      absent    file   @SCRATCH@/status-modified/config/waybar/scripts/disks.py
+      absent    file   @SCRATCH@/status-modified/bin/waybar-cpu-sensors
+      absent    file   @SCRATCH@/status-modified/config/waybar/scripts/waybar-config.py
+      absent    file   @SCRATCH@/status-modified/bin/waybar-config
+      absent    file   @SCRATCH@/status-modified/config/waybar/scripts/audio-cycle.py
+      absent    file   @SCRATCH@/status-modified/bin/waybar-audio-cycle
+      absent    legacy @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.sh
+    status: partial (0 of 12 installed)
+    [exit 2]
+  [and what it would place]
+    ahrymx.waybar would place:
+      file   @SCRATCH@/status-modified/config/waybar/config.base.jsonc <- @REPO@/home/ahrymx.waybar/config.jsonc
+      gen    @SCRATCH@/status-modified/config/waybar/config.jsonc (generated)
+      file   @SCRATCH@/status-modified/config/waybar/style.css <- @REPO@/home/ahrymx.waybar/style.css
+      link   @SCRATCH@/status-modified/config/waybar/config -> config.jsonc
+      file   @SCRATCH@/status-modified/bin/settuings-launch <- @REPO@/home/ahrymx.waybar/scripts/settuings-launch.sh
+      file   @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.py <- @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py
+      file   @SCRATCH@/status-modified/config/waybar/scripts/disks.py <- @REPO@/home/ahrymx.waybar/scripts/disks.py
+      file   @SCRATCH@/status-modified/bin/waybar-cpu-sensors <- @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py
+      file   @SCRATCH@/status-modified/config/waybar/scripts/waybar-config.py <- @REPO@/home/ahrymx.waybar/scripts/waybar-config.py
+      file   @SCRATCH@/status-modified/bin/waybar-config <- @REPO@/home/ahrymx.waybar/scripts/waybar-config.py
+      file   @SCRATCH@/status-modified/config/waybar/scripts/audio-cycle.py <- @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py
+      file   @SCRATCH@/status-modified/bin/waybar-audio-cycle <- @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py
+      legacy @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.sh (an older version placed this)
+
+== PREEXISTING ==
+  [seeded]
+    f @SCRATCH@/seeded/config/waybar/style.css (content: do not eat me)
+    l @SCRATCH@/seeded/bin/settuings-launch -> @SCRATCH@/seeded/elsewhere/other.conf
+  [install transcript]
+    Installing Waybar taskbar to @SCRATCH@/seeded/config/waybar (mode: copy)...
+      copying @REPO@/home/ahrymx.waybar/config.jsonc -> @SCRATCH@/seeded/config/waybar/config.base.jsonc
+      backing up existing @SCRATCH@/seeded/config/waybar/style.css to @SCRATCH@/seeded/config/waybar/style.css.bak.@STAMP@
+      copying @REPO@/home/ahrymx.waybar/style.css -> @SCRATCH@/seeded/config/waybar/style.css
+      linking @SCRATCH@/seeded/config/waybar/config -> config.jsonc
+      backing up existing @SCRATCH@/seeded/bin/settuings-launch to @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@
+      copying @REPO@/home/ahrymx.waybar/scripts/settuings-launch.sh -> @SCRATCH@/seeded/bin/settuings-launch
+      copying @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py -> @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.py
+      copying @REPO@/home/ahrymx.waybar/scripts/disks.py -> @SCRATCH@/seeded/config/waybar/scripts/disks.py
+      copying @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py -> @SCRATCH@/seeded/bin/waybar-cpu-sensors
+      copying @REPO@/home/ahrymx.waybar/scripts/waybar-config.py -> @SCRATCH@/seeded/config/waybar/scripts/waybar-config.py
+      copying @REPO@/home/ahrymx.waybar/scripts/waybar-config.py -> @SCRATCH@/seeded/bin/waybar-config
+      copying @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py -> @SCRATCH@/seeded/config/waybar/scripts/audio-cycle.py
+      copying @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py -> @SCRATCH@/seeded/bin/waybar-audio-cycle
+      generated @SCRATCH@/seeded/config/waybar/config.jsonc from config.base.jsonc
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    Waybar taskbar installation complete!
+    To reload running Waybar: pkill -SIGUSR2 waybar
+  [filesystem]
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/waybar
+      d @SCRATCH@/seeded/config/waybar/scripts
+      f @SCRATCH@/seeded/config/waybar/config.base.jsonc
+      f @SCRATCH@/seeded/config/waybar/config.jsonc
+      f @SCRATCH@/seeded/config/waybar/scripts/audio-cycle.py
+      f @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.py
+      f @SCRATCH@/seeded/config/waybar/scripts/disks.py
+      f @SCRATCH@/seeded/config/waybar/scripts/waybar-config.py
+      f @SCRATCH@/seeded/config/waybar/style.css
+      f @SCRATCH@/seeded/config/waybar/style.css.bak.@STAMP@
+      l @SCRATCH@/seeded/config/waybar/config -> config.jsonc
+    [@SCRATCH@/seeded/bin]
+      f @SCRATCH@/seeded/bin/settuings-launch
+      f @SCRATCH@/seeded/bin/waybar-audio-cycle
+      f @SCRATCH@/seeded/bin/waybar-config
+      f @SCRATCH@/seeded/bin/waybar-cpu-sensors
+      l @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [backed-up contents]
+    @SCRATCH@/seeded/config/waybar/style.css.bak.@STAMP@: do not eat me
+    @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [uninstall transcript]
+    Uninstalling Waybar taskbar configs linked from @REPO@/home/ahrymx.waybar...
+      removed @SCRATCH@/seeded/bin/waybar-audio-cycle
+      removed @SCRATCH@/seeded/config/waybar/scripts/audio-cycle.py
+      removed @SCRATCH@/seeded/bin/waybar-config
+      removed @SCRATCH@/seeded/config/waybar/scripts/waybar-config.py
+      removed @SCRATCH@/seeded/bin/waybar-cpu-sensors
+      removed @SCRATCH@/seeded/config/waybar/scripts/disks.py
+      removed @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.py
+      removed @SCRATCH@/seeded/bin/settuings-launch
+      removed @SCRATCH@/seeded/config/waybar/config
+      removed @SCRATCH@/seeded/config/waybar/style.css
+      removed @SCRATCH@/seeded/config/waybar/config.jsonc
+      removed @SCRATCH@/seeded/config/waybar/config.base.jsonc
+    Uninstall finished: 12 removed, 0 kept.
+  [filesystem]
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/waybar
+      d @SCRATCH@/seeded/config/waybar/scripts
+      f @SCRATCH@/seeded/config/waybar/style.css.bak.@STAMP@
+    [@SCRATCH@/seeded/bin]
+      l @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+  [foreign file still intact]
+    yes
+
+== UNINSTALL-FOREIGN ==
+  [seeded]
+    f @SCRATCH@/foreign/config/waybar/style.css
+    l @SCRATCH@/foreign/bin/settuings-launch -> @SCRATCH@/foreign/elsewhere/other.conf
+  [uninstall transcript]
+    Uninstalling Waybar taskbar configs linked from @REPO@/home/ahrymx.waybar...
+      kept @SCRATCH@/foreign/bin/settuings-launch (not installed by this repo, or locally modified)
+      kept @SCRATCH@/foreign/config/waybar/style.css (not installed by this repo, or locally modified)
+    Uninstall finished: 0 removed, 2 kept.
+  [filesystem -- must be unchanged from seeded]
+    [@SCRATCH@/foreign/config]
+      d @SCRATCH@/foreign/config/waybar
+      f @SCRATCH@/foreign/config/waybar/style.css
+    [@SCRATCH@/foreign/bin]
+      l @SCRATCH@/foreign/bin/settuings-launch -> @SCRATCH@/foreign/elsewhere/other.conf
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --link]
+    Installing Waybar taskbar to @SCRATCH@/othermode/config/waybar (mode: link)...
+      linking @SCRATCH@/othermode/config/waybar/config.base.jsonc -> @REPO@/home/ahrymx.waybar/config.jsonc
+      linking @SCRATCH@/othermode/config/waybar/style.css -> @REPO@/home/ahrymx.waybar/style.css
+      linking @SCRATCH@/othermode/config/waybar/config -> config.jsonc
+      linking @SCRATCH@/othermode/bin/settuings-launch -> @REPO@/home/ahrymx.waybar/scripts/settuings-launch.sh
+      linking @SCRATCH@/othermode/config/waybar/scripts/cpu-sensors.py -> @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py
+      linking @SCRATCH@/othermode/config/waybar/scripts/disks.py -> @REPO@/home/ahrymx.waybar/scripts/disks.py
+      linking @SCRATCH@/othermode/bin/waybar-cpu-sensors -> @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py
+      linking @SCRATCH@/othermode/config/waybar/scripts/waybar-config.py -> @REPO@/home/ahrymx.waybar/scripts/waybar-config.py
+      linking @SCRATCH@/othermode/bin/waybar-config -> @REPO@/home/ahrymx.waybar/scripts/waybar-config.py
+      linking @SCRATCH@/othermode/config/waybar/scripts/audio-cycle.py -> @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py
+      linking @SCRATCH@/othermode/bin/waybar-audio-cycle -> @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py
+      generated @SCRATCH@/othermode/config/waybar/config.jsonc from config.base.jsonc
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    Waybar taskbar installation complete!
+    To reload running Waybar: pkill -SIGUSR2 waybar
+  [filesystem]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/waybar
+      d @SCRATCH@/othermode/config/waybar/scripts
+      f @SCRATCH@/othermode/config/waybar/config.jsonc
+      l @SCRATCH@/othermode/config/waybar/config -> config.jsonc
+      l @SCRATCH@/othermode/config/waybar/config.base.jsonc -> @REPO@/home/ahrymx.waybar/config.jsonc
+      l @SCRATCH@/othermode/config/waybar/scripts/audio-cycle.py -> @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py
+      l @SCRATCH@/othermode/config/waybar/scripts/cpu-sensors.py -> @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py
+      l @SCRATCH@/othermode/config/waybar/scripts/disks.py -> @REPO@/home/ahrymx.waybar/scripts/disks.py
+      l @SCRATCH@/othermode/config/waybar/scripts/waybar-config.py -> @REPO@/home/ahrymx.waybar/scripts/waybar-config.py
+      l @SCRATCH@/othermode/config/waybar/style.css -> @REPO@/home/ahrymx.waybar/style.css
+    [@SCRATCH@/othermode/bin]
+      l @SCRATCH@/othermode/bin/settuings-launch -> @REPO@/home/ahrymx.waybar/scripts/settuings-launch.sh
+      l @SCRATCH@/othermode/bin/waybar-audio-cycle -> @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py
+      l @SCRATCH@/othermode/bin/waybar-config -> @REPO@/home/ahrymx.waybar/scripts/waybar-config.py
+      l @SCRATCH@/othermode/bin/waybar-cpu-sensors -> @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py
+  [uninstall transcript]
+    Uninstalling Waybar taskbar configs linked from @REPO@/home/ahrymx.waybar...
+      removed @SCRATCH@/othermode/bin/waybar-audio-cycle
+      removed @SCRATCH@/othermode/config/waybar/scripts/audio-cycle.py
+      removed @SCRATCH@/othermode/bin/waybar-config
+      removed @SCRATCH@/othermode/config/waybar/scripts/waybar-config.py
+      removed @SCRATCH@/othermode/bin/waybar-cpu-sensors
+      removed @SCRATCH@/othermode/config/waybar/scripts/disks.py
+      removed @SCRATCH@/othermode/config/waybar/scripts/cpu-sensors.py
+      removed @SCRATCH@/othermode/bin/settuings-launch
+      removed @SCRATCH@/othermode/config/waybar/config
+      removed @SCRATCH@/othermode/config/waybar/style.css
+      removed @SCRATCH@/othermode/config/waybar/config.jsonc
+      removed @SCRATCH@/othermode/config/waybar/config.base.jsonc
+    Uninstall finished: 12 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/waybar
+      d @SCRATCH@/othermode/config/waybar/scripts
+    [@SCRATCH@/othermode/bin]

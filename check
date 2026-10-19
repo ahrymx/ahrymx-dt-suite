@@ -3,7 +3,7 @@
 # check -- run every verification this repo has.
 #
 #   ./check                 everything
-#   ./check waybar settuings    just those packages (lint and lib still run)
+#   ./check waybar settuings    just those packages (short names are fine)
 #   ./check --only-packages waybar   just those, nothing else
 #   ./check --list          what would run
 #   ./check --strict        a missing tool is a failure, not a skip (use in CI)
@@ -43,7 +43,7 @@ cd -- "$HERE" || exit 1
 # shellcheck source=lib/meta.sh
 . "$HERE/lib/meta.sh"
 
-META_PACKAGES="$HERE/packages"
+META_REPO="$HERE"
 
 VERBOSE=0
 QUIET=0
@@ -227,7 +227,9 @@ if [ "$WANT_LIB" -eq 1 ]; then
     step "lib/meta"      "$HERE" bash lib/tests/test_meta.sh
     step "lib/pkgmgr"    "$HERE" bash lib/tests/test_pkgmgr.sh
     step "lib/payload"   "$HERE" bash lib/tests/test_payload.sh
+    step "lib/install-tool" "$HERE" bash lib/tests/test_install_tool.sh
     step "bootstrap/status" "$HERE" bash lib/tests/test_bootstrap_status.sh
+    step "bootstrap/menu" "$HERE" bash lib/tests/test_menu.sh
     step "conformance/flags" "$HERE" bash lib/tests/test_installer_flags.sh
     step "conformance/isolation" "$HERE" bash lib/tests/test_no_cross_package.sh
     step "conformance/conflicts" "$HERE" bash lib/tests/test_payload_conflicts.sh
@@ -243,8 +245,8 @@ fi
 
 [ "$QUIET" -eq 1 ] || say "Packages:"
 for pkg in "${NAMES[@]}"; do
-    meta_load "$META_PACKAGES/$pkg" || { FAILED=$((FAILED + 1)); FAILED_STEPS+=("$pkg (meta)"); continue; }
-    dir="$META_PACKAGES/$pkg"
+    meta_load "$(meta_dir "$pkg")" || { FAILED=$((FAILED + 1)); FAILED_STEPS+=("$pkg (meta)"); continue; }
+    dir="$(meta_dir "$pkg")"
 
     if [ -n "$META_check" ]; then
         # Unquoted on purpose: the field is a command line, and check.sh is

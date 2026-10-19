@@ -1,0 +1,10 @@
+name: ahrymx.wf-record-yad
+area: desktop
+summary: Screen recording front end for wf-recorder, with a yad dialog
+surface: wayland
+deps: wf-recorder yad
+deps-optional: slurp jq pulseaudio-utils wl-clipboard libnotify-bin
+install: install.sh
+uninstall-args: --uninstall
+check: check.sh
+test: bash tests/test_wf_record.sh

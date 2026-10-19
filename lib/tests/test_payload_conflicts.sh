@@ -47,7 +47,7 @@ REPO="$(cd -- "$HERE/../.." && pwd)"
 # shellcheck source=lib/meta.sh
 . "$REPO/lib/meta.sh"
 
-META_PACKAGES="$REPO/packages"
+META_REPO="$REPO"
 
 PASS=0
 FAIL=0
@@ -60,7 +60,6 @@ no() {
 }
 is() { if [ "$2" = "$3" ]; then ok; else no "$1" "$2" "$3"; fi; }
 
-CONF_REPO="$REPO"
 CONF_SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$CONF_SCRATCH"' EXIT
 # shellcheck source=lib/tests/conformance.sh

@@ -1,0 +1,9 @@
+name: ahrymx.yazi
+area: terminal
+summary: Yazi file manager config, keymap, theme and eleven plugins
+surface: any
+deps: yazi
+deps-optional: wl-clipboard
+install: install.sh
+uninstall-args: --uninstall
+check: check.sh

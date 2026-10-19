@@ -1,0 +1,123 @@
+PACKAGE ahrymx.devpods
+
+== DRYRUN ==
+    Installing ahrymx.devpods (mode: copy)...
+      would: mkdir -p -- @SCRATCH@/clean/programs
+      copying @REPO@/tools/ahrymx.devpods/payload -> @SCRATCH@/clean/programs/devpods
+      would: cp -R -- @REPO@/tools/ahrymx.devpods/payload @SCRATCH@/clean/programs/devpods
+    ahrymx.devpods installed at: @SCRATCH@/clean/programs/devpods
+    Not on $PATH by design -- run it from there when you need it.
+  [filesystem after dry-run]
+    [@SCRATCH@/clean/programs]
+        (nothing)
+
+== INSTALL ==
+    Installing ahrymx.devpods (mode: copy)...
+      copying @REPO@/tools/ahrymx.devpods/payload -> @SCRATCH@/clean/programs/devpods
+    ahrymx.devpods installed at: @SCRATCH@/clean/programs/devpods
+    Not on $PATH by design -- run it from there when you need it.
+  [@SCRATCH@/clean/programs]
+    d @SCRATCH@/clean/programs/devpods
+    f @SCRATCH@/clean/programs/devpods/devpods
+    f @SCRATCH@/clean/programs/devpods/devpods.conf.example
+
+== REINSTALL ==
+    Installing ahrymx.devpods (mode: copy)...
+      copying @REPO@/tools/ahrymx.devpods/payload -> @SCRATCH@/clean/programs/devpods
+    ahrymx.devpods installed at: @SCRATCH@/clean/programs/devpods
+    Not on $PATH by design -- run it from there when you need it.
+  [@SCRATCH@/clean/programs]
+    d @SCRATCH@/clean/programs/devpods
+    f @SCRATCH@/clean/programs/devpods/devpods
+    f @SCRATCH@/clean/programs/devpods/devpods.conf.example
+
+== UNINSTALL ==
+    Uninstalling ahrymx.devpods from @SCRATCH@/clean/programs/devpods...
+      removed @SCRATCH@/clean/programs/devpods
+    Uninstall finished: 1 removed, 0 kept.
+  [@SCRATCH@/clean/programs]
+
+== STATUS ==
+  [before anything is installed]
+    ahrymx.devpods install state:
+      absent    dir    @SCRATCH@/status/programs/devpods
+    status: absent (0 of 1 installed)
+    [exit 1]
+  [after a clean install]
+    ahrymx.devpods install state:
+      installed dir    @SCRATCH@/status/programs/devpods
+    status: installed (1 of 1 installed)
+  [after installing again]
+    ahrymx.devpods install state:
+      installed dir    @SCRATCH@/status/programs/devpods
+    status: installed (1 of 1 installed)
+  [after uninstalling]
+    ahrymx.devpods install state:
+      absent    dir    @SCRATCH@/status/programs/devpods
+    status: absent (0 of 1 installed)
+    [exit 1]
+  [over a file of the user's at @SCRATCH@/status-modified/programs/devpods/devpods]
+    ahrymx.devpods install state:
+      modified  dir    @SCRATCH@/status-modified/programs/devpods
+    status: partial (0 of 1 installed)
+    [exit 2]
+  [and what it would place]
+    ahrymx.devpods would place:
+      dir    @SCRATCH@/status-modified/programs/devpods <- @REPO@/tools/ahrymx.devpods/payload
+
+== PREEXISTING ==
+  [seeded]
+    f @SCRATCH@/seeded/programs/devpods/devpods (content: do not eat me)
+  [install transcript]
+    Installing ahrymx.devpods (mode: copy)...
+      backing up existing @SCRATCH@/seeded/programs/devpods to @SCRATCH@/seeded/programs/devpods.bak.@STAMP@
+      copying @REPO@/tools/ahrymx.devpods/payload -> @SCRATCH@/seeded/programs/devpods
+    ahrymx.devpods installed at: @SCRATCH@/seeded/programs/devpods
+    Not on $PATH by design -- run it from there when you need it.
+  [filesystem]
+    [@SCRATCH@/seeded/programs]
+      d @SCRATCH@/seeded/programs/devpods
+      d @SCRATCH@/seeded/programs/devpods.bak.@STAMP@
+      f @SCRATCH@/seeded/programs/devpods.bak.@STAMP@/devpods
+      f @SCRATCH@/seeded/programs/devpods/devpods
+      f @SCRATCH@/seeded/programs/devpods/devpods.conf.example
+  [backed-up contents]
+    (nothing was backed up)
+  [uninstall transcript]
+    Uninstalling ahrymx.devpods from @SCRATCH@/seeded/programs/devpods...
+      removed @SCRATCH@/seeded/programs/devpods
+    Uninstall finished: 1 removed, 0 kept.
+  [filesystem]
+    [@SCRATCH@/seeded/programs]
+      d @SCRATCH@/seeded/programs/devpods.bak.@STAMP@
+      f @SCRATCH@/seeded/programs/devpods.bak.@STAMP@/devpods
+  [foreign file still intact]
+    yes
+
+== UNINSTALL-FOREIGN ==
+  [seeded]
+    f @SCRATCH@/foreign/programs/devpods/devpods
+  [uninstall transcript]
+    Uninstalling ahrymx.devpods from @SCRATCH@/foreign/programs/devpods...
+      kept @SCRATCH@/foreign/programs/devpods (not installed by this repo, or locally modified)
+    Uninstall finished: 0 removed, 1 kept.
+  [filesystem -- must be unchanged from seeded]
+    [@SCRATCH@/foreign/programs]
+      d @SCRATCH@/foreign/programs/devpods
+      f @SCRATCH@/foreign/programs/devpods/devpods
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --link]
+    Installing ahrymx.devpods (mode: link)...
+      linking @SCRATCH@/othermode/programs/devpods -> @REPO@/tools/ahrymx.devpods/payload
+    ahrymx.devpods installed at: @SCRATCH@/othermode/programs/devpods
+    Not on $PATH by design -- run it from there when you need it.
+  [filesystem]
+    [@SCRATCH@/othermode/programs]
+      l @SCRATCH@/othermode/programs/devpods -> @REPO@/tools/ahrymx.devpods/payload
+  [uninstall transcript]
+    Uninstalling ahrymx.devpods from @SCRATCH@/othermode/programs/devpods...
+      removed @SCRATCH@/othermode/programs/devpods
+    Uninstall finished: 1 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/programs]

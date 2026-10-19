@@ -1,0 +1,9 @@
+name: ahrymx.devpods
+area: devel
+summary: Podman-backed per-project development containers
+surface: any
+deps: podman fzf
+install: install.sh
+uninstall-args: --uninstall
+check: check.sh
+test: bash tests/test_devpods.sh

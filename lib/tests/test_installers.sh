@@ -17,7 +17,7 @@ HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 GOLDEN="$HERE/golden"
 TRACE="$HERE/installer-trace.sh"
 
-ALL=(ahrymx.yazi waybar wf-record-yad devpods kitty-plugins settuings)
+ALL=(ahrymx.yazi ahrymx.waybar ahrymx.wf-record-yad ahrymx.devpods ahrymx.kitty-plugins ahrymx.settuings)
 
 update=0
 pkgs=()

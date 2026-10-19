@@ -1,6 +1,6 @@
 # Lint settings for the whole repo.
 #
-# These are packages/settuings/pyproject.toml's settings, adopted repo-wide:
+# These are home/ahrymx.settuings/pyproject.toml's settings, adopted repo-wide:
 # it is the largest package by far, it already had a working config, and
 # having two different standards in one repo would mean neither is enforced.
 # settuings keeps its own copy in its pyproject.toml so that it stays
@@ -29,7 +29,7 @@ ignore = ["E501"]
 # `python3 keybindings.py` as well as loaded by kitty. The imports cannot
 # move above that, so module-level-import-not-at-top-of-file is correct here
 # and not a finding.
-"packages/kitty-plugins/keybindings.py" = ["E402"]
+"home/ahrymx.kitty-plugins/keybindings.py" = ["E402"]
 
 # W291/W293 inside a string literal are not stray whitespace in the source,
 # they are part of a value, and "fixing" them changes what the program does.
@@ -38,4 +38,4 @@ ignore = ["E501"]
 # exporter.py's findings are all inside the f-string that generates the HTML
 # export's JavaScript; the whitespace is in the generated file, not the
 # source.
-"packages/kitty-plugins/keybindings/exporter.py" = ["W291", "W293"]
+"home/ahrymx.kitty-plugins/keybindings/exporter.py" = ["W291", "W293"]

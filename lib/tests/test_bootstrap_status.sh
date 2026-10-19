@@ -73,16 +73,21 @@ hasnt() {  # hasnt LABEL NEEDLE
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "$SCRATCH"' EXIT
 
-FAKE="$SCRATCH/packages"
+# The fake tree is a repo root with scope directories, because that is what
+# bootstrap resolves names through now. Every fixture goes in home/: these are
+# testing --status, and a fixture in system/ would drop out of --all and change
+# what the counts mean.
+FAKE="$SCRATCH/fakerepo"
+FAKE_HOME="$FAKE/home"
 HOMEDIR="$SCRATCH/home"
-mkdir -p "$FAKE" "$HOMEDIR"
+mkdir -p "$FAKE_HOME" "$FAKE/system" "$FAKE/tools" "$HOMEDIR"
 
 OUT=""
 RC=0
 
 # bs ARGS... -- run bootstrap against the fake tree, capturing both streams.
 bs() {
-    OUT="$(BOOTSTRAP_PACKAGES="$FAKE" HOME="$HOMEDIR" "$REPO/bootstrap" "$@" 2>&1)"
+    OUT="$(BOOTSTRAP_REPO="$FAKE" HOME="$HOMEDIR" "$REPO/bootstrap" "$@" 2>&1)"
     RC=$?
 }
 
@@ -98,10 +103,10 @@ bs_real() {
 # way lib/common.sh does, without owning anything.
 mkfake() {
     local name="$1" verdict="$2" n="$3"
-    mkdir -p "$FAKE/$name"
+    mkdir -p "$FAKE_HOME/$name"
     printf 'name: %s\nsummary: fake %s\ninstall: install.sh\n' "$name" "$name" \
-        > "$FAKE/$name/package.meta"
-    cat > "$FAKE/$name/install.sh" <<EOF
+        > "$FAKE_HOME/$name/package.meta"
+    cat > "$FAKE_HOME/$name/install.sh" <<EOF
 #!/usr/bin/env bash
 printf '$name install state:\n'
 printf '  %-9s file   /nowhere/$name\n' '$verdict'
@@ -125,13 +130,13 @@ is  "installed: exit 0"        0 "$RC"
 has "installed: the row"       "/nowhere/all-there"
 
 mkfake nothing-there absent 0
-rm -rf "$FAKE/all-there"
+rm -rf "$FAKE_HOME/all-there"
 bs --status nothing-there
 is  "absent: the word"         "nothing-there: not installed" "$(printf '%s\n' "$OUT" | head -1)"
 is  "absent: exit 1"           1 "$RC"
 
 mkfake half-there partial 1
-rm -rf "$FAKE/nothing-there"
+rm -rf "$FAKE_HOME/nothing-there"
 bs --status half-there
 is  "partial: the word"        "half-there: partially installed" "$(printf '%s\n' "$OUT" | head -1)"
 is  "partial: exit 2"          2 "$RC"
@@ -145,7 +150,7 @@ is  "partial: exit 2"          2 "$RC"
 #============================================================================
 
 mkfake rowsy absent 0
-rm -rf "$FAKE/half-there"
+rm -rf "$FAKE_HOME/half-there"
 bs --status rowsy
 has "a destination is named"   "/nowhere/rowsy"
 is  "rows are indented under the package" "    absent    file   /nowhere/rowsy" \
@@ -159,15 +164,15 @@ is  "rows are indented under the package" "    absent    file   /nowhere/rowsy" 
 # printed `status:` line and not from the code alone.
 #============================================================================
 
-mkdir -p "$FAKE/clueless"
+mkdir -p "$FAKE_HOME/clueless"
 printf 'name: clueless\nsummary: knows no flags\ninstall: install.sh\n' \
-    > "$FAKE/clueless/package.meta"
-cat > "$FAKE/clueless/install.sh" <<'EOF'
+    > "$FAKE_HOME/clueless/package.meta"
+cat > "$FAKE_HOME/clueless/install.sh" <<'EOF'
 #!/usr/bin/env bash
 printf 'unknown option: %s\n' "$1" >&2
 exit 2
 EOF
-rm -rf "$FAKE/rowsy"
+rm -rf "$FAKE_HOME/rowsy"
 bs --status clueless
 has   "clueless: says so"            "clueless: does not report state"
 hasnt "clueless: not called partial" "partially installed"
@@ -175,10 +180,10 @@ hasnt "clueless: not called installed" ": installed"
 is    "clueless: exit 2"             2 "$RC"
 
 # A package whose installer file is simply not there.
-mkdir -p "$FAKE/gone"
+mkdir -p "$FAKE_HOME/gone"
 printf 'name: gone\nsummary: no installer\ninstall: install.sh\n' \
-    > "$FAKE/gone/package.meta"
-rm -rf "$FAKE/clueless"
+    > "$FAKE_HOME/gone/package.meta"
+rm -rf "$FAKE_HOME/clueless"
 bs --status gone
 has "missing installer: says so" "gone: no installer"
 is  "missing installer: exit 2"  2 "$RC"
@@ -186,15 +191,15 @@ is  "missing installer: exit 2"  2 "$RC"
 # An installer with an empty payload. lib/common.sh calls that a declaration
 # bug rather than a state of the machine, and bootstrap must not translate it
 # into one.
-mkdir -p "$FAKE/empty"
+mkdir -p "$FAKE_HOME/empty"
 printf 'name: empty\nsummary: declares nothing\ninstall: install.sh\n' \
-    > "$FAKE/empty/package.meta"
-cat > "$FAKE/empty/install.sh" <<'EOF'
+    > "$FAKE_HOME/empty/package.meta"
+cat > "$FAKE_HOME/empty/install.sh" <<'EOF'
 #!/usr/bin/env bash
 printf 'empty install state:\nstatus: nothing declared\n'
 exit 2
 EOF
-rm -rf "$FAKE/gone"
+rm -rf "$FAKE_HOME/gone"
 bs --status empty
 has   "empty payload: says so"          "empty: nothing declared"
 hasnt "empty payload: not called absent" ": not installed"
@@ -207,17 +212,17 @@ is    "empty payload: exit 2"           2 "$RC"
 # destination, or --status answers about an install nobody performs.
 #============================================================================
 
-mkdir -p "$FAKE/argsy"
+mkdir -p "$FAKE_HOME/argsy"
 printf 'name: argsy\nsummary: echoes its arguments\ninstall: install.sh\ninstall-args: --bin-dir /opt/elsewhere\n' \
-    > "$FAKE/argsy/package.meta"
-cat > "$FAKE/argsy/install.sh" <<'EOF'
+    > "$FAKE_HOME/argsy/package.meta"
+cat > "$FAKE_HOME/argsy/install.sh" <<'EOF'
 #!/usr/bin/env bash
 printf 'argsy install state:\n'
 printf '  absent    file   %s\n' "$*"
 printf 'status: absent (0 of 1 installed)\n'
 exit 1
 EOF
-rm -rf "$FAKE/empty"
+rm -rf "$FAKE_HOME/empty"
 bs --status argsy
 has "install-args are passed through" "--bin-dir /opt/elsewhere --status"
 
@@ -225,10 +230,10 @@ has "install-args are passed through" "--bin-dir /opt/elsewhere --status"
 # Selection
 #============================================================================
 
-rm -rf "$FAKE/argsy"
+rm -rf "$FAKE_HOME/argsy"
 mkfake leaf installed 1
 mkfake trunk installed 1
-printf 'needs: leaf\n' >> "$FAKE/trunk/package.meta"
+printf 'needs: leaf\n' >> "$FAKE_HOME/trunk/package.meta"
 
 bs --status
 has "no names given: reports every package" "leaf: installed"
@@ -258,12 +263,14 @@ is  "unknown name: exit 2"                  2 "$RC"
 # --list carries the state word
 #============================================================================
 
-rm -rf "$FAKE/absentee" "$FAKE/trunk"
+rm -rf "$FAKE_HOME/absentee" "$FAKE_HOME/trunk"
 bs --list --no-deps
 # The exact line, indented: a bare grep for "installed" would also match
-# "not installed" and the whole point is which of the two it says.
-is  "--list says the state"       "    installed" \
-    "$(printf '%s\n' "$OUT" | grep -E '^    (not |partially )?installed$' | head -1)"
+# "not installed" and the whole point is which of the two it says. Eight spaces
+# since --list groups by scope and then by area, so a package's own lines sit
+# two levels in.
+is  "--list says the state"       "        installed" \
+    "$(printf '%s\n' "$OUT" | grep -E '^        (not |partially )?installed$' | head -1)"
 has "--list still says deps"      "deps not checked"
 is  "--list exits 0"              0 "$RC"
 
@@ -289,7 +296,7 @@ is "--status left the home directory alone" "$before" "$after"
 #============================================================================
 
 real_install() {
-    ( cd "$REPO/packages/wf-record-yad" \
+    ( cd "$REPO/home/ahrymx.wf-record-yad" \
       && HOME="$HOMEDIR" XDG_DATA_HOME="$HOMEDIR/.local/share" \
          bash install.sh "$@" ) >/dev/null 2>&1
 }
