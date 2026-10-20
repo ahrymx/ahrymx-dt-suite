@@ -90,9 +90,6 @@ window#waybar.hidden {
    kept so the sheet works on whichever one is installed.
    ============================================================================= */
 #custom-wf-record,
-#custom-removable-drives,
-#custom-removable-drives-menu,
-#custom-removable-drives-storage,
 #workspaces,
 #window,
 #clock,
@@ -116,7 +113,11 @@ window#waybar.hidden {
 #bluetooth,
 #group.bluetooth,
 .bluetooth,
-#group-bluetooth {
+#group-bluetooth,
+#removable-drives,
+#group.removable-drives,
+.removable-drives,
+#group-removable-drives {
     background-color: @bg;
     color: @fg;
     padding: 2px 10px;
@@ -129,9 +130,6 @@ window#waybar.hidden {
 /* Hover: one step lighter, one step brighter hairline. That is the entire
    interaction vocabulary -- no glow, no lift, no colour. */
 #custom-wf-record:hover,
-#custom-removable-drives:hover,
-#custom-removable-drives-menu:hover,
-#custom-removable-drives-storage:hover,
 #clock:hover,
 #custom-clock:hover,
 #network:hover,
@@ -140,6 +138,10 @@ window#waybar.hidden {
 #group.bluetooth:hover,
 .bluetooth:hover,
 #group-bluetooth:hover,
+#removable-drives:hover,
+#group.removable-drives:hover,
+.removable-drives:hover,
+#group-removable-drives:hover,
 #battery:hover,
 #power:hover,
 #group.power:hover,
@@ -176,25 +178,12 @@ window#waybar.hidden {
 #bluetooth,
 #group.bluetooth,
 .bluetooth,
-#group-bluetooth {
-    padding: 2px 3px;
-}
-
-/* The removable-drives drawer hides completely when no USB drives are plugged
-   in. GTK3 has no :empty or :has() pseudo-class, and waybar's Group widget
-   keeps its outer Gtk::Box visible even when every child custom module hides
-   itself on `{}`. Keeping the outer group wrapper borderless and zero-padded
-   While giving the card border to the child labels themselves means the group
-   collapses to 0x0 px when disconnected and renders normally when attached. */
+#group-bluetooth,
 #removable-drives,
 #group.removable-drives,
 .removable-drives,
 #group-removable-drives {
-    background-color: transparent;
-    border: none;
-    box-shadow: none;
-    padding: 0;
-    margin: 0;
+    padding: 2px 3px;
 }
 
 /* Every flat child of such a card: the drawer handles, the drawer actions, the
@@ -204,6 +193,9 @@ label#bluetooth,
 #bluetooth label,
 #bluetooth #bluetooth,
 #custom-bluetooth-devices,
+#custom-removable-drives,
+#custom-removable-drives-menu,
+#custom-removable-drives-storage,
 #custom-apps,
 #custom-power,
 #custom-cpu,
@@ -233,6 +225,9 @@ label#bluetooth:hover,
 #bluetooth label:hover,
 #bluetooth #bluetooth:hover,
 #custom-bluetooth-devices:hover,
+#custom-removable-drives:hover,
+#custom-removable-drives-menu:hover,
+#custom-removable-drives-storage:hover,
 #custom-apps:hover,
 #custom-power:hover,
 #custom-cpu:hover,
