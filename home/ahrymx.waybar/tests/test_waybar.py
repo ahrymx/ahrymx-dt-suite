@@ -749,3 +749,66 @@ def test_tooltips_valid_pango_markup():
                     ) from exc
 
 
+def test_removable_drives_drawer_styling():
+    """Removable drives drawer styling:
+
+    1. Resting group container (#group-removable-drives) has padding: 0, margin: 0,
+       border: none, and transparent background so that when all submodules return {}
+       (no USB drives attached), the group collapses completely to 0x0 px.
+    2. Expanded group container (#group-removable-drives:hover) carries the continuous
+       card background (@bg, 1px @line border, 2px radius, 2px 3px padding).
+    3. Resting handle (#custom-removable-drives) carries the card styling (@bg, 1px @line border,
+       2px 10px padding) so it renders as a normal card when closed.
+    4. Expanded handle (#group-removable-drives:hover #custom-removable-drives) flattens
+       to transparent background and border, matching child action buttons.
+    """
+    css = (PACKAGE_DIR / "style.css").read_text(encoding="utf-8")
+    blocks = _css_blocks(css)
+
+    # 1. Resting group container is zeroed out
+    found_resting_group = False
+    for selectors, body in blocks:
+        if "#group-removable-drives" in selectors:
+            assert _declared(body, "padding") == ["0"]
+            assert _declared(body, "margin") == ["0"]
+            assert _declared(body, "border") == ["none"]
+            assert _declared(body, "background-color") == ["transparent"]
+            found_resting_group = True
+            break
+    assert found_resting_group, "resting #group-removable-drives rule not found"
+
+    # 2. Expanded group container has card styling
+    found_expanded_group = False
+    for selectors, body in blocks:
+        if "#group-removable-drives:hover" in selectors:
+            assert _declared(body, "background-color") == ["@bg"]
+            assert _declared(body, "border") == ["1px solid @line"]
+            assert _declared(body, "padding") == ["2px 3px"]
+            assert _declared(body, "margin") == ["0 2px"]
+            found_expanded_group = True
+            break
+    assert found_expanded_group, "#group-removable-drives:hover rule not found"
+
+    # 3. Resting handle has card styling
+    found_resting_handle = False
+    for selectors, body in blocks:
+        if selectors == ["#custom-removable-drives"]:
+            assert _declared(body, "background-color") == ["@bg"]
+            assert _declared(body, "border") == ["1px solid @line"]
+            assert _declared(body, "padding") == ["2px 10px"]
+            found_resting_handle = True
+            break
+    assert found_resting_handle, "resting #custom-removable-drives card rule not found"
+
+    # 4. Expanded handle flattens inside open drawer
+    found_flattened_handle = False
+    for selectors, body in blocks:
+        if "#group-removable-drives:hover #custom-removable-drives" in selectors:
+            assert _declared(body, "background-color") == ["transparent"]
+            assert _declared(body, "border") == ["1px solid transparent"]
+            found_flattened_handle = True
+            break
+    assert found_flattened_handle, "flattened handle rule inside open drawer not found"
+
+
+

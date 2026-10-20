@@ -113,11 +113,7 @@ window#waybar.hidden {
 #bluetooth,
 #group.bluetooth,
 .bluetooth,
-#group-bluetooth,
-#removable-drives,
-#group.removable-drives,
-.removable-drives,
-#group-removable-drives {
+#group-bluetooth {
     background-color: @bg;
     color: @fg;
     padding: 2px 10px;
@@ -138,10 +134,6 @@ window#waybar.hidden {
 #group.bluetooth:hover,
 .bluetooth:hover,
 #group-bluetooth:hover,
-#removable-drives:hover,
-#group.removable-drives:hover,
-.removable-drives:hover,
-#group-removable-drives:hover,
 #battery:hover,
 #power:hover,
 #group.power:hover,
@@ -178,11 +170,7 @@ window#waybar.hidden {
 #bluetooth,
 #group.bluetooth,
 .bluetooth,
-#group-bluetooth,
-#removable-drives,
-#group.removable-drives,
-.removable-drives,
-#group-removable-drives {
+#group-bluetooth {
     padding: 2px 3px;
 }
 
@@ -193,7 +181,6 @@ label#bluetooth,
 #bluetooth label,
 #bluetooth #bluetooth,
 #custom-bluetooth-devices,
-#custom-removable-drives,
 #custom-removable-drives-menu,
 #custom-removable-drives-storage,
 #custom-apps,
@@ -225,7 +212,6 @@ label#bluetooth:hover,
 #bluetooth label:hover,
 #bluetooth #bluetooth:hover,
 #custom-bluetooth-devices:hover,
-#custom-removable-drives:hover,
 #custom-removable-drives-menu:hover,
 #custom-removable-drives-storage:hover,
 #custom-apps:hover,
@@ -241,6 +227,78 @@ label#bluetooth:hover,
 #custom-disks:hover,
 #network.io:hover,
 #network-io:hover {
+    background-color: @fill;
+    border-color: @line-hi;
+    color: @fg-hi;
+}
+
+/* Removable drives drawer:
+   Hides completely when no USB drives are plugged in (all submodules return {}).
+   Because GTK3 has no :empty pseudo-class and Waybar's Group widget leaves its
+   Gtk::Box visible when submodules hide, the resting group container is styled
+   borderless with zero padding/margin so it collapses to 0x0 px when empty.
+   When drives are connected:
+   - Closed: the handle (#custom-removable-drives) wears the card styling.
+   - Open: Waybar's show_group() sets STATE_FLAG_PRELIGHT (:hover) on the group
+     box, which activates the unified continuous card background, while the handle
+     flattens down into a pill alongside the revealed action buttons. */
+#removable-drives,
+#group.removable-drives,
+.removable-drives,
+#group-removable-drives {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
+}
+
+#removable-drives:hover,
+#group.removable-drives:hover,
+.removable-drives:hover,
+#group-removable-drives:hover {
+    background-color: @bg;
+    color: @fg;
+    padding: 2px 3px;
+    margin: 0 2px;
+    border: 1px solid @line;
+    border-radius: 2px;
+}
+
+#custom-removable-drives {
+    background-color: @bg;
+    color: @fg;
+    padding: 2px 10px;
+    margin: 0 2px;
+    border: 1px solid @line;
+    border-radius: 2px;
+    transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
+}
+
+#custom-removable-drives:hover {
+    background-color: @bg-hi;
+    border-color: @line-hi;
+}
+
+#group-removable-drives:hover #custom-removable-drives,
+#group.removable-drives:hover #custom-removable-drives,
+.removable-drives:hover #custom-removable-drives,
+#removable-drives:hover #custom-removable-drives {
+    background-color: transparent;
+    color: @fg;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    padding: 1px 6px;
+    margin: 0 1px;
+    min-width: 22px;
+    min-height: 0;
+    transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
+}
+
+#group-removable-drives:hover #custom-removable-drives:hover,
+#group.removable-drives:hover #custom-removable-drives:hover,
+.removable-drives:hover #custom-removable-drives:hover,
+#removable-drives:hover #custom-removable-drives:hover {
     background-color: @fill;
     border-color: @line-hi;
     color: @fg-hi;
