@@ -161,6 +161,19 @@ try:
             print(f"FAIL: module '{name}' is used but never defined in config.jsonc")
             sys.exit(1)
 
+    # Tooltip markup validation: unescaped & breaks GTK Pango parsing
+    import xml.etree.ElementTree as ET
+    for mod_name, mod in data.items():
+        if isinstance(mod, dict):
+            for key, val in mod.items():
+                if key.startswith("tooltip-format") and isinstance(val, str):
+                    dummy = re.sub(r"\{[^{}]*\}", "test", val)
+                    try:
+                        ET.fromstring(f"<markup>{dummy}</markup>")
+                    except Exception as exc:
+                        print(f"FAIL: '{mod_name}.{key}' contains invalid Pango markup: {exc}")
+                        sys.exit(1)
+
 except Exception as exc:
     print(f"JSONC parsing failed: {exc}")
     sys.exit(1)

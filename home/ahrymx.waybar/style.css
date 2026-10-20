@@ -89,11 +89,11 @@ window#waybar.hidden {
    has named group widgets differently across versions, and all four forms are
    kept so the sheet works on whichever one is installed.
    ============================================================================= */
-#custom-settuings,
 #custom-wf-record,
 #workspaces,
 #window,
 #clock,
+#custom-clock,
 #network,
 #pulseaudio,
 #bluetooth,
@@ -122,9 +122,9 @@ window#waybar.hidden {
 
 /* Hover: one step lighter, one step brighter hairline. That is the entire
    interaction vocabulary -- no glow, no lift, no colour. */
-#custom-settuings:hover,
 #custom-wf-record:hover,
 #clock:hover,
+#custom-clock:hover,
 #network:hover,
 #pulseaudio:hover,
 #bluetooth:hover,
@@ -175,14 +175,12 @@ window#waybar.hidden {
 #custom-suspend,
 #custom-reboot,
 #custom-shutdown,
+#custom-settuings,
 #custom-wf-record-launch,
 #memory,
 #custom-disks,
 #network.io,
-#network-io,
-.power-submodule,
-.apps-submodule:not(box),
-.hardware-submodule:not(box) {
+#network-io {
     background-color: transparent;
     color: @fg;
     border: 1px solid transparent;
@@ -201,6 +199,7 @@ window#waybar.hidden {
 #custom-lock:hover,
 #custom-suspend:hover,
 #custom-reboot:hover,
+#custom-settuings:hover,
 #custom-wf-record-launch:hover,
 #memory:hover,
 #custom-disks:hover,
@@ -209,6 +208,18 @@ window#waybar.hidden {
     background-color: @fill;
     border-color: @line-hi;
     color: @fg-hi;
+}
+
+/* Drawer submodules: outer eventbox containers must not add padding or borders
+   of their own so the inner label holding the tooltip fills the entire slot. */
+.power-submodule,
+.apps-submodule,
+.hardware-submodule {
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    margin: 0;
 }
 
 /* Drawer revealers and their inner boxes must not draw anything of their own,
@@ -244,29 +255,9 @@ revealer > box {
     font-size: 15px;
 }
 
-/* The cog, inside the drawer. It keeps the handle's metrics rather than the
-   card's, because inside a drawer it is a flat child like the others; an id
-   beats a class in GTK CSS as it does anywhere, so this has to be said. */
-#group-apps #custom-settuings {
-    background-color: transparent;
-    border: 1px solid transparent;
-    border-radius: 2px;
-    padding: 1px 6px;
-    margin: 0 1px;
-    min-width: 22px;
-    font-size: 14px;
-}
-
-#group-apps #custom-settuings:hover {
-    background-color: @fill;
-    border-color: @line-hi;
-    color: @fg-hi;
-}
-
-/* The settuings launcher when it is NOT in the drawer -- it is still a
-   top-level module on a bar whose answers hid the drawer. */
+/* Submodule icon sizes inside the apps drawer */
 #custom-settuings {
-    font-size: 15px;
+    font-size: 14px;
 }
 
 #custom-wf-record-launch {
@@ -313,10 +304,11 @@ revealer > box {
 }
 
 /* =============================================================================
-   Centre: the clock, and the recording that displaces it
+   Centre: the dynamic clock and recording timer
    ============================================================================= */
 
-#clock {
+#clock,
+#custom-clock {
     color: @fg-hi;
     font-weight: 700;
     padding: 2px 14px;
@@ -329,7 +321,8 @@ revealer > box {
     color: @fg;
 }
 
-#custom-wf-record.recording {
+#custom-wf-record.recording,
+#custom-clock.recording {
     background-color: @alarm;
     color: @on-fill;
     border-color: @alarm;
@@ -337,30 +330,11 @@ revealer > box {
     animation: blink-rec 1s infinite alternate;
 }
 
-/* There is deliberately NO rule here collapsing #clock while recording, and
-   one must not be added: a sibling selector between two module ids cannot work
-   in waybar, however it is written.
-
-   GTK3 does support `~` and `+`. The problem is the widget tree. waybar sets
-   the css name on the LABEL and then puts each label inside its own event box
-   (ALabel.cpp: `label_.set_name(name)` then `event_box_.add(label_)`), and the
-   .recording class goes on the label too (modules/custom.cpp). So the centre is:
-
-       box
-       |- eventbox
-       |  `- label#custom-wf-record.recording
-       `- eventbox
-          `- label#clock
-
-   #custom-wf-record and #clock are each an only child of a different parent, so
-   no combinator joins them, and GTK3 has no :has() to climb back out. A
-   `#custom-wf-record.recording ~ #clock` rule shipped here for a while and
-   never once matched.
-
-   Replacing the clock needs the centre to be ONE module, which costs waybar's
-   own {calendar} renderer, format-alt and calendar scrolling. That trade was
-   put to the user and declined: while recording, REC simply sits beside the
-   clock. test_no_sibling_rules_between_modules keeps the dead rule from coming
+/* The centre is a single custom module (#custom-clock) that renders the time
+   when idle and `● REC (MM:SS)` when capturing, because a sibling selector
+   between two separate module ids cannot match in waybar (each module's label
+   sits in its own event box, and GTK3 has no :has()).
+   test_no_sibling_rules_between_modules keeps dead sibling rules from coming
    back. */
 
 @keyframes blink-rec {

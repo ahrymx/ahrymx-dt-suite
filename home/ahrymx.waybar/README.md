@@ -29,8 +29,8 @@ it never sees the click. The hardware drawer was dead this way: its handle kept
 a `on-click-right: settuings-launch --view system` through the move to click.
 That right-click now lives on the memory and disk pills inside the drawer,
 where it was already. Release bindings are the exception — a different signal —
-but there is no reason to want one. While a recording is running a
-`● REC` pill appears in the centre, to the left of the clock.
+but there is no reason to want one. While a recording is running the centre
+clock transforms into a blinking `● REC (MM:SS)` alarm pill.
 
 Click rather than hover is deliberate. A hover-opened drawer expands whenever
 the pointer crosses the bar on the way somewhere else, which in the session
@@ -89,10 +89,12 @@ edit in the checkout and reload is the unusual case, not the normal one; pass
 ~/.config/waybar/scripts/disks.py
 ~/.config/waybar/scripts/waybar-config.py
 ~/.config/waybar/scripts/audio-cycle.py
+~/.config/waybar/scripts/clock.py
 ~/.local/bin/settuings-launch          terminal wrapper the modules call on click
 ~/.local/bin/waybar-cpu-sensors        the same sensor script, under its old name
 ~/.local/bin/waybar-config             the generator, so SettUings can call it
 ~/.local/bin/waybar-audio-cycle        output switcher the audio module calls
+~/.local/bin/waybar-clock              dynamic clock and recording timer module
 ```
 
 `~/.config/waybar/settuings.jsonc` is **not** in that list and never will be: it
@@ -215,16 +217,14 @@ one the day it has a state worth interrupting someone for.
 or glow that returns, a module that claims a resting colour, or an accent that
 spreads past what is active each fail a test by name.
 
-One thing the stylesheet deliberately does *not* do is hide the clock while a
-recording runs. waybar sets the CSS name on each module's label and wraps every
-label in its own event box, so two modules' ids are never siblings and no
-combinator joins them — GTK3 supports `~` and `+`, but there is nothing for
-them to reach, and no `:has()` to climb back out. A rule of that shape shipped
-here for a while and never matched once. Replacing the clock would mean making
-the centre a single custom module, which costs waybar's own `{calendar}`,
-`format-alt` and calendar scrolling; that trade was declined, so `● REC` sits
-beside the clock. `test_no_sibling_rules_between_modules` fails if such a rule
-comes back.
+The centre is a single custom module (`custom/clock` / `waybar-clock`) rather
+than two modules joined by a CSS sibling rule. waybar sets the CSS name on each
+module's label and wraps every label in its own event box, so two modules' ids
+are never siblings and no combinator joins them — GTK3 supports `~` and `+`,
+but there is nothing for them to reach, and no `:has()` to climb back out.
+Having one streaming worker render the clock when idle and `● REC (MM:SS)` when
+capturing switches the centre cleanly without sibling rules.
+`test_no_sibling_rules_between_modules` fails if such a rule comes back.
 
 ## Features
 
@@ -235,7 +235,7 @@ comes back.
 - **Direct SettUings Shortcuts**:
   - **Apps Drawer (`󰀻`)**: Handle with no action of its own; click expands the app shortcuts.
     - **Quick Launcher (`⚙`)**: Left-click opens SettUings; right-click jumps to Appearance & Themes.
-    - **Screen Recorder (`󰕧`)**: Left-click starts `wf-record-yad`. While recording, its `● REC` pill appears in the centre beside the clock, blinking; it is hidden entirely when idle, because the module prints no text.
+    - **Screen Recorder (`󰕧`)**: Left-click starts `wf-record-yad`. While recording, the centre clock transforms into a blinking `● REC (MM:SS)` alarm pill.
   - **Hardware Drawer (`group/hardware`)**:
     - **CPU & Sensors (`󰍛`)**: the handle, and the one pill that stays visible. It has no click of its own; clicking opens the drawer, clicking again closes it. Its tooltip carries the temperature and sensor breakdown.
     - **Memory, Drives, Network I/O**: inside the drawer. Right-click Memory for System Diagnostics (`settuings --view system`), and Drives for its Storage tab (`settuings --view storage`) — the page with the drive table and the SMART log.
@@ -255,7 +255,7 @@ comes back.
     - `waybar-audio-cycle next|prev` does the work, through `pactl` where it exists and `wpctl` otherwise — the same order SettUings' own audio service uses. `--dry-run` names the device it would pick.
   - **Bluetooth Indicator (`󰂯`)**: Click opens Bluetooth settings (`settuings --view bluetooth`).
   - **Battery Indicator (`󰁹`)**: Click opens Power & Battery settings (`settuings --view power`).
-  - **Clock & Calendar (`󰥔`)**: Left-click expands rich calendar; right-click opens System Diagnostics (`settuings --view system`).
+  - **Dynamic Clock & Recording Timer (`󰥔`)**: Displays time when idle with a Pango calendar tooltip (left-click toggles full date/seconds format). While capturing with `wf-record-yad`, transforms into `● REC (MM:SS)` (left-click stops recording). Right-click opens System Diagnostics (`settuings --view system`).
   - **System Tray (`tray`)**: Generously spaced (`icon-size: 22px`, `spacing: 12px`) with hover states for background app indicators.
   - **Power & Session Group Drawer (`group/power`)**:
     - **Drawer Activator (`󰀄`)**: Handle with no action of its own, to prevent misclicks; click expands the action buttons, and a second click closes them. It is a session glyph, not a power one — the handle no longer looks like the button it hides.

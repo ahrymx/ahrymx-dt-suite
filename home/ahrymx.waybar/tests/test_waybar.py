@@ -43,22 +43,19 @@ def test_config_jsonc_valid():
     assert "on-click" not in data["custom/apps"], \
         "custom/apps must be non-interactable to prevent misclicks"
 
-    # The recorder is two modules on purpose. The launcher is always visible,
-    # because `wf-record-yad --waybar` prints empty text while idle and waybar
-    # hides a custom module that prints nothing -- a drawer entry you can only
-    # see once you are already recording would be useless.
+    # The recorder shortcut icon lives in the applications drawer only.
     assert "custom/wf-record-launch" in group_apps["modules"]
     launcher = data["custom/wf-record-launch"]
     assert "wf-record-yad" in launcher.get("on-click", "")
     assert "exec" not in launcher, "the launcher must not depend on a status probe"
 
-    # And the status module takes the centre, ahead of the clock: the
-    # stylesheet collapses the clock with a `~` rule, which only reaches
-    # forward, so this order is load-bearing.
-    assert data["modules-center"] == ["custom/wf-record", "clock"]
-    wf_mod = data["custom/wf-record"]
-    assert wf_mod.get("exec") == "wf-record-yad --waybar"
-    assert "wf-record-yad" in wf_mod.get("on-click", "")
+    # And the centre is a single dynamic clock module that renders the time when
+    # idle and `● REC (MM:SS)` when capturing.
+    assert data["modules-center"] == ["custom/clock"]
+    clock_mod = data["custom/clock"]
+    assert clock_mod.get("exec") == "waybar-clock"
+    assert "waybar-clock --click" in clock_mod.get("on-click", "")
+    assert "settuings-launch --view system" in clock_mod.get("on-click-right", "")
 
     # Check key indicators
     assert "group/hardware" in data["modules-right"]
@@ -406,9 +403,8 @@ def test_style_css_valid():
     assert ".apps-submodule" in css
     assert "#custom-wf-record-launch" in css
     assert "#custom-shutdown" in css
-    # The centre swap. Written out in full because the order of the two
-    # selectors is the part that matters.
-    assert "#custom-wf-record.recording ~ #clock" in css
+    assert "#custom-clock" in css
+    assert "#custom-clock.recording" in css
 
 
 def test_scripts_executable():
@@ -594,3 +590,85 @@ def test_the_accent_marks_only_what_is_active():
         "#battery.plugged",
     }
     assert users == allowed, f"the accent is on: {sorted(users)}"
+
+
+def test_drawer_submodules_tooltips_and_metrics():
+    """Drawer submodules must have reliable static tooltips and seamless hitboxes.
+
+    1. Static custom action submodules (settuings launcher, wf-record-launch,
+       power menu actions) must declare interval: "once" so Waybar's delayWorker
+       thread safely emits dp.emit() and sets up tooltip markup on initialization.
+    2. #custom-settuings must NOT be styled with the top-level card rules
+       (which leak 10px padding and border inside the drawer) and must be styled
+       as a flat submodule child alongside other drawer actions.
+    3. Drawer submodule container classes (.apps-submodule, .power-submodule,
+       .hardware-submodule) must have zero padding so child labels fill the
+       entire hoverable slot without dead padding margins that retain stale tooltips.
+    """
+    config = _parse_jsonc((PACKAGE_DIR / "config.jsonc").read_text(encoding="utf-8"))
+    css = (PACKAGE_DIR / "style.css").read_text(encoding="utf-8")
+
+    # 1. Config checks: drawer static modules have interval: "once" and tooltip enabled
+    static_drawer_modules = [
+        "custom/apps",
+        "custom/settuings",
+        "custom/wf-record-launch",
+        "custom/power",
+        "custom/quit",
+        "custom/lock",
+        "custom/suspend",
+        "custom/reboot",
+        "custom/shutdown",
+    ]
+    for mod_name in static_drawer_modules:
+        mod = config[mod_name]
+        assert mod.get("interval") == "once", (
+            f"{mod_name} must set interval: 'once' for reliable tooltip initialization"
+        )
+        assert mod.get("tooltip") is True, f"{mod_name} must enable tooltips"
+        assert "tooltip-format" in mod, f"{mod_name} must declare a tooltip-format"
+
+    # 2. CSS checks: #custom-settuings is not in the card list
+    for selectors, body in _css_blocks(css):
+        if "#custom-settuings" in selectors:
+            padding = _declared(body, "padding")
+            assert padding != ["2px 10px"], "#custom-settuings must not carry card padding"
+            bg = _declared(body, "background-color")
+            assert bg != ["@bg"], "#custom-settuings must not carry card resting background"
+
+    # 3. CSS checks: drawer container classes have padding: 0
+    submodule_classes = {".apps-submodule", ".power-submodule", ".hardware-submodule"}
+    found_submodules = False
+    for selectors, body in _css_blocks(css):
+        if any(s in submodule_classes for s in selectors):
+            padding = _declared(body, "padding")
+            assert padding == ["0"], f"{selectors} must declare padding: 0 to eliminate dead hitbox gaps"
+            found_submodules = True
+    assert found_submodules, "drawer submodule classes must be configured in style.css"
+
+
+def test_tooltips_valid_pango_markup():
+    """All tooltip-format strings in config.jsonc must be valid Pango markup.
+
+    Unescaped ampersands (&) or malformed tags cause GTK's pango_parse_markup()
+    to fail with a warning, leaving the widget without a valid tooltip and
+    causing GTK to retain the previous module's tooltip on hover.
+    """
+    import xml.etree.ElementTree as ET
+
+    config = _parse_jsonc((PACKAGE_DIR / "config.jsonc").read_text(encoding="utf-8"))
+    for mod_name, mod in config.items():
+        if not isinstance(mod, dict):
+            continue
+        for key, val in mod.items():
+            if key.startswith("tooltip-format") and isinstance(val, str):
+                # Replace format placeholders {name} with dummy text before XML validation
+                dummy = re.sub(r"\{[^{}]*\}", "test", val)
+                try:
+                    ET.fromstring(f"<markup>{dummy}</markup>")
+                except Exception as exc:
+                    raise AssertionError(
+                        f"Invalid Pango markup in {mod_name}.{key}: {val!r} ({exc})"
+                    ) from exc
+
+

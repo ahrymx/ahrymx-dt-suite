@@ -13,8 +13,7 @@
         "sway/window"
     ],
     "modules-center": [
-        "custom/wf-record",
-        "clock"
+        "custom/clock"
     ],
     "modules-right": [
         "group/hardware",
@@ -42,18 +41,21 @@
     },
     "custom/apps": {
         "format": "󰀻",
+        "interval": "once",
         "tooltip": true,
         "tooltip-format": "Applications\n• Click: open the drawer"
     },
     "custom/settuings": {
         "format": "⚙",
+        "interval": "once",
         "tooltip": true,
-        "tooltip-format": "SettUings Control Center\n• Left-click: Open Settings\n• Right-click: Appearance & Theme",
+        "tooltip-format": "SettUings Control Center\n• Left-click: Open Settings\n• Right-click: Appearance &amp; Theme",
         "on-click": "settuings-launch",
         "on-click-right": "settuings-launch --view appearance"
     },
     "custom/wf-record-launch": {
         "format": "󰕧",
+        "interval": "once",
         "tooltip": true,
         "tooltip-format": "Screen Recorder (wf-record-yad)\n• Left-click: Open Menu\n• Right-click: Stop\n• Middle-click: Record Window",
         "on-click": "wf-record-yad",
@@ -65,7 +67,7 @@
         "all-outputs": true,
         "format": "{name}",
         "tooltip": true,
-        "tooltip-format": "Workspace {name}\n• Left-click: Switch\n• Right-click: Displays & Workspaces",
+        "tooltip-format": "Workspace {name}\n• Left-click: Switch\n• Right-click: Displays &amp; Workspaces",
         "on-click-right": "settuings-launch --view displays"
     },
     "sway/window": {
@@ -80,14 +82,13 @@
         },
         "separate-outputs": true
     },
-    "custom/wf-record": {
+    "custom/clock": {
         "format": "{}",
         "return-type": "json",
-        "exec": "wf-record-yad --waybar",
-        "interval": 2,
-        "on-click": "wf-record-yad",
-        "on-click-right": "wf-record-yad --stop",
-        "on-click-middle": "wf-record-yad --window",
+        "exec": "waybar-clock",
+        "restart-interval": 3,
+        "on-click": "waybar-clock --click",
+        "on-click-right": "settuings-launch --view system",
         "tooltip": true
     },
     "clock": {
@@ -170,7 +171,7 @@
             "󰁹"
         ],
         "tooltip": true,
-        "tooltip-format": "Battery: {capacity}%\nStatus: {timeTo}\n• Click: Power & Battery Settings",
+        "tooltip-format": "Battery: {capacity}%\nStatus: {timeTo}\n• Click: Power &amp; Battery Settings",
         "on-click": "settuings-launch --view power"
     },
     "tray": {
@@ -247,35 +248,41 @@
     },
     "custom/power": {
         "format": "󰀄",
+        "interval": "once",
         "tooltip": true,
-        "tooltip-format": "Session & Power Menu\n• Click: open the drawer"
+        "tooltip-format": "Session &amp; Power Menu\n• Click: open the drawer"
     },
     "custom/quit": {
         "format": "󰗼",
+        "interval": "once",
         "tooltip": true,
         "tooltip-format": "Log Out (Exit Sway)\n• Click: Exit Session",
         "on-click": "swaymsg exit"
     },
     "custom/lock": {
         "format": "󰌾",
+        "interval": "once",
         "tooltip": true,
         "tooltip-format": "Lock Screen\n• Click: Lock Session",
         "on-click": "swaylock -f || loginctl lock-session"
     },
     "custom/suspend": {
         "format": "󰤄",
+        "interval": "once",
         "tooltip": true,
         "tooltip-format": "Suspend / Sleep\n• Click: Suspend System",
         "on-click": "systemctl suspend"
     },
     "custom/reboot": {
         "format": "󰜉",
+        "interval": "once",
         "tooltip": true,
         "tooltip-format": "Reboot System\n• Click: Reboot",
         "on-click": "systemctl reboot"
     },
     "custom/shutdown": {
         "format": "󰐥",
+        "interval": "once",
         "tooltip": true,
         "tooltip-format": "Shut Down\n• Click: Power Off",
         "on-click": "systemctl poweroff"

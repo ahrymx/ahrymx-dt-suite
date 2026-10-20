@@ -292,8 +292,8 @@ is  "with its children in order" \
 has "the power drawer survives it too" "$(wb_list modules-right)" "group/power"
 has "including the shutdown action inside it" \
     "$(wb_list group/power)" "custom/shutdown"
-is  "and the centre keeps the order the stylesheet depends on" \
-    "custom/wf-record clock" "$(wb_list modules-center)"
+is  "and the centre keeps the dynamic clock module" \
+    "custom/clock" "$(wb_list modules-center)"
 
 #----------------------------------------------------------------------------
 # Un-hiding puts it back where it was

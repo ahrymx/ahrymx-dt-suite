@@ -81,7 +81,7 @@ _MODULES: dict[str, tuple[str, ...]] = {
     "show_settuings_launcher": ("custom/settuings",),
     "show_workspaces": ("sway/workspaces",),
     "show_window_title": ("sway/window",),
-    "show_clock": ("clock",),
+    "show_clock": ("clock", "custom/clock"),
     "show_hardware": ("group/hardware",),
     "show_network": ("network",),
     "show_pulseaudio": ("pulseaudio",),
