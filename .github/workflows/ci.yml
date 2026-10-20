@@ -96,13 +96,13 @@ jobs:
           set -eux
           chmod -R a+rX "$PWD"
           git config --global --add safe.directory "$PWD"
-          runuser -u testuser -l -- git config --global --add safe.directory "$PWD"
-          runuser -u testuser -l -- git clone --quiet "$PWD" /tmp/fresh
+          runuser -u testuser -- git config --global --add safe.directory "$PWD"
+          runuser -u testuser -- git clone --quiet "$PWD" /tmp/fresh
 
       - name: A clone must contain every package
         run: |
           set -eux
-          runuser -u testuser -l -- bash -eux << 'EOF'
+          runuser -u testuser -- bash -eux << 'EOF'
           cd /tmp/fresh
 
           # The gitlink regression test, stated as the thing that broke:
@@ -126,17 +126,17 @@ jobs:
           EOF
 
       - name: ./bootstrap --list
-        run: runuser -u testuser -l -- bash -c 'cd /tmp/fresh && ./bootstrap --list'
+        run: runuser -u testuser -- bash -c 'cd /tmp/fresh && ./bootstrap --list'
 
       - name: ./bootstrap --dry-run --all
         run: |
           set -eux
-          runuser -u testuser -l -- bash -eux -c 'cd /tmp/fresh && ./bootstrap --dry-run --all'
+          runuser -u testuser -- bash -eux -c 'cd /tmp/fresh && ./bootstrap --dry-run --all'
 
       - name: A dry run must write nothing
         run: |
           set -eux
-          runuser -u testuser -l -- bash -eux -c 'cd /tmp/fresh && test -z "$(git status --porcelain)"'
+          runuser -u testuser -- bash -eux -c 'cd /tmp/fresh && test -z "$(git status --porcelain)"'
 
   mypy:
     runs-on: ubuntu-latest
