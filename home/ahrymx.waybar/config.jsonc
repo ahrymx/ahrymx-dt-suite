@@ -19,7 +19,7 @@
         "group/hardware",
         "network",
         "pulseaudio",
-        "bluetooth",
+        "group/bluetooth",
         "battery",
         "tray",
         "group/power"
@@ -141,13 +141,37 @@
         "on-click-forward": "waybar-audio-cycle next",
         "on-click-right": "settuings-launch --view audio"
     },
+    "group/bluetooth": {
+        "orientation": "inherit",
+        "drawer": {
+            "transition-duration": 500,
+            "children-class": "bluetooth-submodule",
+            "transition-left-to-right": false,
+            "click-to-reveal": true
+        },
+        "spacing": 0,
+        "modules": [
+            "bluetooth",
+            "custom/bluetooth-devices"
+        ]
+    },
     "bluetooth": {
         "format": "󰂯  {status}",
-        "format-connected": "󰂱  {device_alias}",
-        "format-connected-battery": "󰂱  {device_alias} ({device_battery_percentage}%)",
-        "tooltip-format": "{controller_alias}\t{controller_address}\n• Click: Bluetooth Settings",
-        "tooltip-format-connected": "{controller_alias}\t{controller_address}\n\nConnected:\n{device_enumerate}\n• Click: Bluetooth Settings",
-        "on-click": "settuings-launch --view bluetooth"
+        "format-connected": "󰂱",
+        "format-connected-battery": "󰂱",
+        "format-disabled": "󰂲  Off",
+        "tooltip": true,
+        "tooltip-format": "{controller_alias}\t{controller_address}\n• Click: open the drawer",
+        "tooltip-format-connected": "{controller_alias}\t{controller_address}\n\nConnected:\n{device_enumerate}\n• Click: open the drawer"
+    },
+    "custom/bluetooth-devices": {
+        "exec": "$HOME/.config/waybar/scripts/bluetooth-devices.py",
+        "return-type": "json",
+        "interval": 3,
+        "format": "{}",
+        "tooltip": true,
+        "on-click": "settuings-launch --view bluetooth",
+        "on-click-right": "settuings-launch --view bluetooth"
     },
     "battery": {
         "states": {

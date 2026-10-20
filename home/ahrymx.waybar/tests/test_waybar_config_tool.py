@@ -77,10 +77,10 @@ def test_no_answers_is_the_base(tmp_path):
 
 
 def test_hidden_subtracts_from_module_lists(tmp_path):
-    data = run(tmp_path, hidden=["bluetooth"])
-    assert "bluetooth" not in data["modules-right"]
+    data = run(tmp_path, hidden=["pulseaudio"])
+    assert "pulseaudio" not in data["modules-right"]
     # The definition stays: it costs nothing and unhiding is then a list edit.
-    assert "bluetooth" in data
+    assert "pulseaudio" in data
 
 
 def test_hidden_subtracts_from_group_children(tmp_path):
@@ -185,12 +185,12 @@ def test_unreadable_answers_still_produce_a_bar(tmp_path):
 
 
 def test_reset_removes_the_answers_and_regenerates(tmp_path):
-    hidden = run(tmp_path, hidden=["bluetooth"])
-    assert "bluetooth" not in hidden["modules-right"]
+    hidden = run(tmp_path, hidden=["pulseaudio"])
+    assert "pulseaudio" not in hidden["modules-right"]
 
     data = run(tmp_path, action="reset")
     assert not (tmp_path / "settuings.jsonc").exists()
-    assert "bluetooth" in data["modules-right"]
+    assert "pulseaudio" in data["modules-right"]
 
 
 def test_reset_is_fine_with_no_answers_to_remove(tmp_path):

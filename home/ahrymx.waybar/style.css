@@ -96,7 +96,6 @@ window#waybar.hidden {
 #custom-clock,
 #network,
 #pulseaudio,
-#bluetooth,
 #battery,
 #tray,
 #power,
@@ -110,7 +109,10 @@ window#waybar.hidden {
 #apps,
 #group.apps,
 .apps,
-#group-apps {
+#group-apps,
+#group.bluetooth,
+.bluetooth,
+#group-bluetooth {
     background-color: @bg;
     color: @fg;
     padding: 2px 10px;
@@ -127,7 +129,9 @@ window#waybar.hidden {
 #custom-clock:hover,
 #network:hover,
 #pulseaudio:hover,
-#bluetooth:hover,
+#group.bluetooth:hover,
+.bluetooth:hover,
+#group-bluetooth:hover,
 #battery:hover,
 #power:hover,
 #group.power:hover,
@@ -160,13 +164,18 @@ window#waybar.hidden {
 #apps,
 #group.apps,
 .apps,
-#group-apps {
+#group-apps,
+#group.bluetooth,
+.bluetooth,
+#group-bluetooth {
     padding: 2px 3px;
 }
 
 /* Every flat child of such a card: the drawer handles, the drawer actions, the
    sensor readouts. Transparent until hovered, and the transparent border is
    there so hovering does not change the widget's size. */
+#bluetooth,
+#custom-bluetooth-devices,
 #custom-apps,
 #custom-power,
 #custom-cpu,
@@ -192,6 +201,8 @@ window#waybar.hidden {
     transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
 }
 
+#bluetooth:hover,
+#custom-bluetooth-devices:hover,
 #custom-apps:hover,
 #custom-power:hover,
 #custom-cpu:hover,
@@ -214,7 +225,8 @@ window#waybar.hidden {
    of their own so the inner label holding the tooltip fills the entire slot. */
 .power-submodule,
 .apps-submodule,
-.hardware-submodule {
+.hardware-submodule,
+.bluetooth-submodule {
     background-color: transparent;
     border: none;
     box-shadow: none;
@@ -236,6 +248,12 @@ window#waybar.hidden {
 #group-apps revealer,
 #group-apps revealer box,
 #group-apps revealer > box,
+#group-bluetooth revealer,
+#group-bluetooth revealer box,
+#group-bluetooth revealer > box,
+#bluetooth revealer,
+#bluetooth revealer box,
+#bluetooth revealer > box,
 revealer,
 revealer > box {
     background-color: transparent;

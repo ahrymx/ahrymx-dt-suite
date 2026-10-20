@@ -145,6 +145,8 @@ PAYLOAD=(
     "file|$SCRIPTS_SRC/audio-cycle.py|$bin_dir/waybar-audio-cycle"
     "file|$SCRIPTS_SRC/clock.py|$target/scripts/clock.py"
     "file|$SCRIPTS_SRC/clock.py|$bin_dir/waybar-clock"
+    "file|$SCRIPTS_SRC/bluetooth-devices.py|$target/scripts/bluetooth-devices.py"
+    "file|$SCRIPTS_SRC/bluetooth-devices.py|$bin_dir/waybar-bluetooth"
 
     "legacy|$SCRIPTS_SRC/cpu-sensors.py|$target/scripts/cpu-sensors.sh"
 )
@@ -183,6 +185,8 @@ run chmod +x "$target/scripts/audio-cycle.py"
 run chmod +x "$bin_dir/waybar-audio-cycle"
 run chmod +x "$target/scripts/clock.py"
 run chmod +x "$bin_dir/waybar-clock"
+run chmod +x "$target/scripts/bluetooth-devices.py"
+run chmod +x "$bin_dir/waybar-bluetooth"
 
 # ==============================================================================
 # The config waybar actually reads

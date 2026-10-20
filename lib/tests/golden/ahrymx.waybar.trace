@@ -31,6 +31,10 @@ PACKAGE ahrymx.waybar
       would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/clock.py @SCRATCH@/clean/config/waybar/scripts/clock.py
       copying @REPO@/home/ahrymx.waybar/scripts/clock.py -> @SCRATCH@/clean/bin/waybar-clock
       would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/clock.py @SCRATCH@/clean/bin/waybar-clock
+      copying @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py -> @SCRATCH@/clean/config/waybar/scripts/bluetooth-devices.py
+      would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py @SCRATCH@/clean/config/waybar/scripts/bluetooth-devices.py
+      copying @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py -> @SCRATCH@/clean/bin/waybar-bluetooth
+      would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py @SCRATCH@/clean/bin/waybar-bluetooth
       would: chmod +x @SCRATCH@/clean/bin/settuings-launch
       would: chmod +x @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
       would: chmod +x @SCRATCH@/clean/config/waybar/scripts/disks.py
@@ -41,6 +45,8 @@ PACKAGE ahrymx.waybar
       would: chmod +x @SCRATCH@/clean/bin/waybar-audio-cycle
       would: chmod +x @SCRATCH@/clean/config/waybar/scripts/clock.py
       would: chmod +x @SCRATCH@/clean/bin/waybar-clock
+      would: chmod +x @SCRATCH@/clean/config/waybar/scripts/bluetooth-devices.py
+      would: chmod +x @SCRATCH@/clean/bin/waybar-bluetooth
       would: generate @SCRATCH@/clean/config/waybar/config.jsonc from config.base.jsonc
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
@@ -67,6 +73,8 @@ PACKAGE ahrymx.waybar
       copying @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py -> @SCRATCH@/clean/bin/waybar-audio-cycle
       copying @REPO@/home/ahrymx.waybar/scripts/clock.py -> @SCRATCH@/clean/config/waybar/scripts/clock.py
       copying @REPO@/home/ahrymx.waybar/scripts/clock.py -> @SCRATCH@/clean/bin/waybar-clock
+      copying @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py -> @SCRATCH@/clean/config/waybar/scripts/bluetooth-devices.py
+      copying @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py -> @SCRATCH@/clean/bin/waybar-bluetooth
       generated @SCRATCH@/clean/config/waybar/config.jsonc from config.base.jsonc
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
@@ -78,6 +86,7 @@ PACKAGE ahrymx.waybar
     f @SCRATCH@/clean/config/waybar/config.base.jsonc
     f @SCRATCH@/clean/config/waybar/config.jsonc
     f @SCRATCH@/clean/config/waybar/scripts/audio-cycle.py
+    f @SCRATCH@/clean/config/waybar/scripts/bluetooth-devices.py
     f @SCRATCH@/clean/config/waybar/scripts/clock.py
     f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
     f @SCRATCH@/clean/config/waybar/scripts/disks.py
@@ -87,6 +96,7 @@ PACKAGE ahrymx.waybar
   [@SCRATCH@/clean/bin]
     f @SCRATCH@/clean/bin/settuings-launch
     f @SCRATCH@/clean/bin/waybar-audio-cycle
+    f @SCRATCH@/clean/bin/waybar-bluetooth
     f @SCRATCH@/clean/bin/waybar-clock
     f @SCRATCH@/clean/bin/waybar-config
     f @SCRATCH@/clean/bin/waybar-cpu-sensors
@@ -106,6 +116,8 @@ PACKAGE ahrymx.waybar
       copying @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py -> @SCRATCH@/clean/bin/waybar-audio-cycle
       copying @REPO@/home/ahrymx.waybar/scripts/clock.py -> @SCRATCH@/clean/config/waybar/scripts/clock.py
       copying @REPO@/home/ahrymx.waybar/scripts/clock.py -> @SCRATCH@/clean/bin/waybar-clock
+      copying @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py -> @SCRATCH@/clean/config/waybar/scripts/bluetooth-devices.py
+      copying @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py -> @SCRATCH@/clean/bin/waybar-bluetooth
       generated @SCRATCH@/clean/config/waybar/config.jsonc from config.base.jsonc
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
@@ -117,6 +129,7 @@ PACKAGE ahrymx.waybar
     f @SCRATCH@/clean/config/waybar/config.base.jsonc
     f @SCRATCH@/clean/config/waybar/config.jsonc
     f @SCRATCH@/clean/config/waybar/scripts/audio-cycle.py
+    f @SCRATCH@/clean/config/waybar/scripts/bluetooth-devices.py
     f @SCRATCH@/clean/config/waybar/scripts/clock.py
     f @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
     f @SCRATCH@/clean/config/waybar/scripts/disks.py
@@ -126,12 +139,15 @@ PACKAGE ahrymx.waybar
   [@SCRATCH@/clean/bin]
     f @SCRATCH@/clean/bin/settuings-launch
     f @SCRATCH@/clean/bin/waybar-audio-cycle
+    f @SCRATCH@/clean/bin/waybar-bluetooth
     f @SCRATCH@/clean/bin/waybar-clock
     f @SCRATCH@/clean/bin/waybar-config
     f @SCRATCH@/clean/bin/waybar-cpu-sensors
 
 == UNINSTALL ==
     Uninstalling Waybar taskbar configs linked from @REPO@/home/ahrymx.waybar...
+      removed @SCRATCH@/clean/bin/waybar-bluetooth
+      removed @SCRATCH@/clean/config/waybar/scripts/bluetooth-devices.py
       removed @SCRATCH@/clean/bin/waybar-clock
       removed @SCRATCH@/clean/config/waybar/scripts/clock.py
       removed @SCRATCH@/clean/bin/waybar-audio-cycle
@@ -146,7 +162,7 @@ PACKAGE ahrymx.waybar
       removed @SCRATCH@/clean/config/waybar/style.css
       removed @SCRATCH@/clean/config/waybar/config.jsonc
       removed @SCRATCH@/clean/config/waybar/config.base.jsonc
-    Uninstall finished: 14 removed, 0 kept.
+    Uninstall finished: 16 removed, 0 kept.
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/waybar
     d @SCRATCH@/clean/config/waybar/scripts
@@ -169,8 +185,10 @@ PACKAGE ahrymx.waybar
       absent    file   @SCRATCH@/status/bin/waybar-audio-cycle
       absent    file   @SCRATCH@/status/config/waybar/scripts/clock.py
       absent    file   @SCRATCH@/status/bin/waybar-clock
+      absent    file   @SCRATCH@/status/config/waybar/scripts/bluetooth-devices.py
+      absent    file   @SCRATCH@/status/bin/waybar-bluetooth
       absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
-    status: absent (0 of 14 installed)
+    status: absent (0 of 16 installed)
     [exit 1]
   [after a clean install]
     ahrymx.waybar install state:
@@ -188,8 +206,10 @@ PACKAGE ahrymx.waybar
       installed file   @SCRATCH@/status/bin/waybar-audio-cycle
       installed file   @SCRATCH@/status/config/waybar/scripts/clock.py
       installed file   @SCRATCH@/status/bin/waybar-clock
+      installed file   @SCRATCH@/status/config/waybar/scripts/bluetooth-devices.py
+      installed file   @SCRATCH@/status/bin/waybar-bluetooth
       absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
-    status: installed (14 of 14 installed)
+    status: installed (16 of 16 installed)
   [after installing again]
     ahrymx.waybar install state:
       installed file   @SCRATCH@/status/config/waybar/config.base.jsonc
@@ -206,8 +226,10 @@ PACKAGE ahrymx.waybar
       installed file   @SCRATCH@/status/bin/waybar-audio-cycle
       installed file   @SCRATCH@/status/config/waybar/scripts/clock.py
       installed file   @SCRATCH@/status/bin/waybar-clock
+      installed file   @SCRATCH@/status/config/waybar/scripts/bluetooth-devices.py
+      installed file   @SCRATCH@/status/bin/waybar-bluetooth
       absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
-    status: installed (14 of 14 installed)
+    status: installed (16 of 16 installed)
   [after uninstalling]
     ahrymx.waybar install state:
       absent    file   @SCRATCH@/status/config/waybar/config.base.jsonc
@@ -224,8 +246,10 @@ PACKAGE ahrymx.waybar
       absent    file   @SCRATCH@/status/bin/waybar-audio-cycle
       absent    file   @SCRATCH@/status/config/waybar/scripts/clock.py
       absent    file   @SCRATCH@/status/bin/waybar-clock
+      absent    file   @SCRATCH@/status/config/waybar/scripts/bluetooth-devices.py
+      absent    file   @SCRATCH@/status/bin/waybar-bluetooth
       absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
-    status: absent (0 of 14 installed)
+    status: absent (0 of 16 installed)
     [exit 1]
   [over a file of the user's at @SCRATCH@/status-modified/config/waybar/style.css]
     ahrymx.waybar install state:
@@ -243,8 +267,10 @@ PACKAGE ahrymx.waybar
       absent    file   @SCRATCH@/status-modified/bin/waybar-audio-cycle
       absent    file   @SCRATCH@/status-modified/config/waybar/scripts/clock.py
       absent    file   @SCRATCH@/status-modified/bin/waybar-clock
+      absent    file   @SCRATCH@/status-modified/config/waybar/scripts/bluetooth-devices.py
+      absent    file   @SCRATCH@/status-modified/bin/waybar-bluetooth
       absent    legacy @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.sh
-    status: partial (0 of 14 installed)
+    status: partial (0 of 16 installed)
     [exit 2]
   [and what it would place]
     ahrymx.waybar would place:
@@ -262,6 +288,8 @@ PACKAGE ahrymx.waybar
       file   @SCRATCH@/status-modified/bin/waybar-audio-cycle <- @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py
       file   @SCRATCH@/status-modified/config/waybar/scripts/clock.py <- @REPO@/home/ahrymx.waybar/scripts/clock.py
       file   @SCRATCH@/status-modified/bin/waybar-clock <- @REPO@/home/ahrymx.waybar/scripts/clock.py
+      file   @SCRATCH@/status-modified/config/waybar/scripts/bluetooth-devices.py <- @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py
+      file   @SCRATCH@/status-modified/bin/waybar-bluetooth <- @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py
       legacy @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.sh (an older version placed this)
 
 == PREEXISTING ==
@@ -286,6 +314,8 @@ PACKAGE ahrymx.waybar
       copying @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py -> @SCRATCH@/seeded/bin/waybar-audio-cycle
       copying @REPO@/home/ahrymx.waybar/scripts/clock.py -> @SCRATCH@/seeded/config/waybar/scripts/clock.py
       copying @REPO@/home/ahrymx.waybar/scripts/clock.py -> @SCRATCH@/seeded/bin/waybar-clock
+      copying @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py -> @SCRATCH@/seeded/config/waybar/scripts/bluetooth-devices.py
+      copying @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py -> @SCRATCH@/seeded/bin/waybar-bluetooth
       backing up existing @SCRATCH@/seeded/config/waybar/config.jsonc to @SCRATCH@/seeded/config/waybar/config.jsonc.bak.@STAMP@
       generated @SCRATCH@/seeded/config/waybar/config.jsonc from config.base.jsonc
     Dependencies:
@@ -299,6 +329,7 @@ PACKAGE ahrymx.waybar
       f @SCRATCH@/seeded/config/waybar/config.base.jsonc
       f @SCRATCH@/seeded/config/waybar/config.jsonc
       f @SCRATCH@/seeded/config/waybar/scripts/audio-cycle.py
+      f @SCRATCH@/seeded/config/waybar/scripts/bluetooth-devices.py
       f @SCRATCH@/seeded/config/waybar/scripts/clock.py
       f @SCRATCH@/seeded/config/waybar/scripts/cpu-sensors.py
       f @SCRATCH@/seeded/config/waybar/scripts/disks.py
@@ -310,6 +341,7 @@ PACKAGE ahrymx.waybar
     [@SCRATCH@/seeded/bin]
       f @SCRATCH@/seeded/bin/settuings-launch
       f @SCRATCH@/seeded/bin/waybar-audio-cycle
+      f @SCRATCH@/seeded/bin/waybar-bluetooth
       f @SCRATCH@/seeded/bin/waybar-clock
       f @SCRATCH@/seeded/bin/waybar-config
       f @SCRATCH@/seeded/bin/waybar-cpu-sensors
@@ -320,6 +352,8 @@ PACKAGE ahrymx.waybar
     @SCRATCH@/seeded/config/waybar/config.jsonc.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
   [uninstall transcript]
     Uninstalling Waybar taskbar configs linked from @REPO@/home/ahrymx.waybar...
+      removed @SCRATCH@/seeded/bin/waybar-bluetooth
+      removed @SCRATCH@/seeded/config/waybar/scripts/bluetooth-devices.py
       removed @SCRATCH@/seeded/bin/waybar-clock
       removed @SCRATCH@/seeded/config/waybar/scripts/clock.py
       removed @SCRATCH@/seeded/bin/waybar-audio-cycle
@@ -334,7 +368,7 @@ PACKAGE ahrymx.waybar
       removed @SCRATCH@/seeded/config/waybar/style.css
       removed @SCRATCH@/seeded/config/waybar/config.jsonc
       removed @SCRATCH@/seeded/config/waybar/config.base.jsonc
-    Uninstall finished: 14 removed, 0 kept.
+    Uninstall finished: 16 removed, 0 kept.
   [filesystem]
     [@SCRATCH@/seeded/config]
       d @SCRATCH@/seeded/config/waybar
@@ -381,6 +415,8 @@ PACKAGE ahrymx.waybar
       linking @SCRATCH@/othermode/bin/waybar-audio-cycle -> @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py
       linking @SCRATCH@/othermode/config/waybar/scripts/clock.py -> @REPO@/home/ahrymx.waybar/scripts/clock.py
       linking @SCRATCH@/othermode/bin/waybar-clock -> @REPO@/home/ahrymx.waybar/scripts/clock.py
+      linking @SCRATCH@/othermode/config/waybar/scripts/bluetooth-devices.py -> @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py
+      linking @SCRATCH@/othermode/bin/waybar-bluetooth -> @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py
       generated @SCRATCH@/othermode/config/waybar/config.jsonc from config.base.jsonc
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
@@ -394,6 +430,7 @@ PACKAGE ahrymx.waybar
       l @SCRATCH@/othermode/config/waybar/config -> config.jsonc
       l @SCRATCH@/othermode/config/waybar/config.base.jsonc -> @REPO@/home/ahrymx.waybar/config.jsonc
       l @SCRATCH@/othermode/config/waybar/scripts/audio-cycle.py -> @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py
+      l @SCRATCH@/othermode/config/waybar/scripts/bluetooth-devices.py -> @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py
       l @SCRATCH@/othermode/config/waybar/scripts/clock.py -> @REPO@/home/ahrymx.waybar/scripts/clock.py
       l @SCRATCH@/othermode/config/waybar/scripts/cpu-sensors.py -> @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py
       l @SCRATCH@/othermode/config/waybar/scripts/disks.py -> @REPO@/home/ahrymx.waybar/scripts/disks.py
@@ -402,11 +439,14 @@ PACKAGE ahrymx.waybar
     [@SCRATCH@/othermode/bin]
       l @SCRATCH@/othermode/bin/settuings-launch -> @REPO@/home/ahrymx.waybar/scripts/settuings-launch.sh
       l @SCRATCH@/othermode/bin/waybar-audio-cycle -> @REPO@/home/ahrymx.waybar/scripts/audio-cycle.py
+      l @SCRATCH@/othermode/bin/waybar-bluetooth -> @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py
       l @SCRATCH@/othermode/bin/waybar-clock -> @REPO@/home/ahrymx.waybar/scripts/clock.py
       l @SCRATCH@/othermode/bin/waybar-config -> @REPO@/home/ahrymx.waybar/scripts/waybar-config.py
       l @SCRATCH@/othermode/bin/waybar-cpu-sensors -> @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py
   [uninstall transcript]
     Uninstalling Waybar taskbar configs linked from @REPO@/home/ahrymx.waybar...
+      removed @SCRATCH@/othermode/bin/waybar-bluetooth
+      removed @SCRATCH@/othermode/config/waybar/scripts/bluetooth-devices.py
       removed @SCRATCH@/othermode/bin/waybar-clock
       removed @SCRATCH@/othermode/config/waybar/scripts/clock.py
       removed @SCRATCH@/othermode/bin/waybar-audio-cycle
@@ -421,7 +461,7 @@ PACKAGE ahrymx.waybar
       removed @SCRATCH@/othermode/config/waybar/style.css
       removed @SCRATCH@/othermode/config/waybar/config.jsonc
       removed @SCRATCH@/othermode/config/waybar/config.base.jsonc
-    Uninstall finished: 14 removed, 0 kept.
+    Uninstall finished: 16 removed, 0 kept.
   [filesystem -- nothing of ours should be left]
     [@SCRATCH@/othermode/config]
       d @SCRATCH@/othermode/config/waybar

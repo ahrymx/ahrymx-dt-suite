@@ -61,8 +61,21 @@ def test_config_jsonc_valid():
     assert "group/hardware" in data["modules-right"]
     assert "network" in data["modules-right"]
     assert "pulseaudio" in data["modules-right"]
+    assert "group/bluetooth" in data["modules-right"]
     assert "battery" in data["modules-right"]
     assert "group/power" in data["modules-right"]
+
+    # Check group/bluetooth drawer definition and submodules
+    assert "group/bluetooth" in data
+    group_bt = data["group/bluetooth"]
+    assert "drawer" in group_bt
+    assert group_bt["drawer"].get("transition-duration") == 500
+    assert group_bt["drawer"].get("transition-left-to-right") is False
+    assert group_bt["modules"] == ["bluetooth", "custom/bluetooth-devices"]
+    assert "bluetooth" in data
+    assert "custom/bluetooth-devices" in data
+    assert "on-click" not in data["bluetooth"], "handle must be non-interactable to allow drawer expansion"
+    assert "on-click" in data["custom/bluetooth-devices"], "device submodule must define on-click"
 
     # Check group/hardware drawer definition and submodules
     assert "group/hardware" in data
@@ -637,7 +650,12 @@ def test_drawer_submodules_tooltips_and_metrics():
             assert bg != ["@bg"], "#custom-settuings must not carry card resting background"
 
     # 3. CSS checks: drawer container classes have padding: 0
-    submodule_classes = {".apps-submodule", ".power-submodule", ".hardware-submodule"}
+    submodule_classes = {
+        ".apps-submodule",
+        ".power-submodule",
+        ".hardware-submodule",
+        ".bluetooth-submodule",
+    }
     found_submodules = False
     for selectors, body in _css_blocks(css):
         if any(s in submodule_classes for s in selectors):

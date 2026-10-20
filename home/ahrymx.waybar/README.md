@@ -12,12 +12,13 @@ Each module is a card: 2 px corners, one hairline border, no drop shadow and no 
 +-------------------------------------------------------------------------------------------------------------------------+
 ```
 
-There are three drawers: `󰀻` apps on the left (SettUings, screen recorder),
-`󰀄` session on the right (log out, lock, suspend, reboot, shutdown), and the
-CPU readout, which opens onto memory, disk and network throughput. **Click a
-handle to open one, click again to close it.** A handle carries no action of
-its own — the actions live inside, where a misclick cannot reach them, and
-shutdown sits at the far end from the handle.
+There are four drawers: `󰀻` apps on the left (SettUings, screen recorder),
+`󰂯` / `󰂱` Bluetooth on the right (connected peripherals), the CPU readout (which
+opens onto memory, disk and network throughput), and `󰀄` session on the far right
+(log out, lock, suspend, reboot, shutdown). **Click a handle to open one, click
+again to close it.** A handle carries no action of its own — the actions live
+inside, where a misclick cannot reach them, and shutdown sits at the far end from
+the handle.
 
 "No action" means **no press binding at all**, not merely no `on-click`.
 Waybar connects a module's own button-press handler if any press binding is
@@ -90,11 +91,13 @@ edit in the checkout and reload is the unusual case, not the normal one; pass
 ~/.config/waybar/scripts/waybar-config.py
 ~/.config/waybar/scripts/audio-cycle.py
 ~/.config/waybar/scripts/clock.py
+~/.config/waybar/scripts/bluetooth-devices.py
 ~/.local/bin/settuings-launch          terminal wrapper the modules call on click
 ~/.local/bin/waybar-cpu-sensors        the same sensor script, under its old name
 ~/.local/bin/waybar-config             the generator, so SettUings can call it
 ~/.local/bin/waybar-audio-cycle        output switcher the audio module calls
 ~/.local/bin/waybar-clock              dynamic clock and recording timer module
+~/.local/bin/waybar-bluetooth          bluetooth drawer devices module
 ```
 
 `~/.config/waybar/settuings.jsonc` is **not** in that list and never will be: it
@@ -253,7 +256,7 @@ capturing switches the centre cleanly without sibling rules.
     - The switch moves every stream that is already playing, not just the default: otherwise the bar would say "Headphones" while the sound carried on out of the speakers.
     - It is middle-click and not Shift+click because Waybar dispatches on the mouse button alone — `on-click` carries no modifier state, so there is no Shift+click to bind (0.12.0).
     - `waybar-audio-cycle next|prev` does the work, through `pactl` where it exists and `wpctl` otherwise — the same order SettUings' own audio service uses. `--dry-run` names the device it would pick.
-  - **Bluetooth Indicator (`󰂯`)**: Click opens Bluetooth settings (`settuings --view bluetooth`).
+  - **Bluetooth Drawer (`group/bluetooth`)**: Left-click the handle (`󰂯` / `󰂱`) expands the drawer to reveal each connected peripheral (`󰋋` headset, `󰍽` mouse, `󰌌` keyboard, etc.) with battery percentages; left-click any device opens Bluetooth settings (`settuings --view bluetooth`).
   - **Battery Indicator (`󰁹`)**: Click opens Power & Battery settings (`settuings --view power`).
   - **Dynamic Clock & Recording Timer (`󰥔`)**: Displays time when idle with a Pango calendar tooltip (left-click toggles full date/seconds format). While capturing with `wf-record-yad`, transforms into `● REC (MM:SS)` (left-click stops recording). Right-click opens System Diagnostics (`settuings --view system`).
   - **System Tray (`tray`)**: Generously spaced (`icon-size: 22px`, `spacing: 12px`) with hover states for background app indicators.

@@ -85,7 +85,7 @@ _MODULES: dict[str, tuple[str, ...]] = {
     "show_hardware": ("group/hardware",),
     "show_network": ("network",),
     "show_pulseaudio": ("pulseaudio",),
-    "show_bluetooth": ("bluetooth",),
+    "show_bluetooth": ("group/bluetooth", "bluetooth"),
     "show_battery": ("battery",),
     "show_tray": ("tray",),
     "show_power": ("group/power",),
