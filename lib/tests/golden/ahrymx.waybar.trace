@@ -51,7 +51,7 @@ PACKAGE ahrymx.waybar
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
     Waybar taskbar installation complete!
-    To reload running Waybar: pkill -SIGUSR2 waybar
+    To restart running Waybar: systemctl --user restart waybar || (pkill -x waybar && waybar &)
   [filesystem after dry-run]
     [@SCRATCH@/clean/config]
         (nothing)
@@ -79,7 +79,7 @@ PACKAGE ahrymx.waybar
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
     Waybar taskbar installation complete!
-    To reload running Waybar: pkill -SIGUSR2 waybar
+    To restart running Waybar: systemctl --user restart waybar || (pkill -x waybar && waybar &)
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/waybar
     d @SCRATCH@/clean/config/waybar/scripts
@@ -122,7 +122,7 @@ PACKAGE ahrymx.waybar
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
     Waybar taskbar installation complete!
-    To reload running Waybar: pkill -SIGUSR2 waybar
+    To restart running Waybar: systemctl --user restart waybar || (pkill -x waybar && waybar &)
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/waybar
     d @SCRATCH@/clean/config/waybar/scripts
@@ -321,7 +321,7 @@ PACKAGE ahrymx.waybar
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
     Waybar taskbar installation complete!
-    To reload running Waybar: pkill -SIGUSR2 waybar
+    To restart running Waybar: systemctl --user restart waybar || (pkill -x waybar && waybar &)
   [filesystem]
     [@SCRATCH@/seeded/config]
       d @SCRATCH@/seeded/config/waybar
@@ -421,7 +421,7 @@ PACKAGE ahrymx.waybar
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
     Waybar taskbar installation complete!
-    To reload running Waybar: pkill -SIGUSR2 waybar
+    To restart running Waybar: systemctl --user restart waybar || (pkill -x waybar && waybar &)
   [filesystem]
     [@SCRATCH@/othermode/config]
       d @SCRATCH@/othermode/config/waybar

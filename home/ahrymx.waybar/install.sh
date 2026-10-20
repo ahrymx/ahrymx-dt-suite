@@ -266,8 +266,17 @@ fi
 
 say "Waybar taskbar installation complete!"
 if [ "$LIB_DRY" -eq 0 ] && command -v pkill >/dev/null 2>&1 && pgrep -x waybar >/dev/null 2>&1; then
-    say "Reloading running Waybar instance (SIGUSR2)..."
-    pkill -SIGUSR2 waybar 2>/dev/null || true
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user is-active --quiet waybar.service 2>/dev/null; then
+        say "Restarting Waybar service via systemctl..."
+        systemctl --user restart waybar.service || true
+    else
+        say "Restarting running Waybar instance..."
+        pkill -x waybar 2>/dev/null || true
+        sleep 0.5
+        if command -v waybar >/dev/null 2>&1; then
+            nohup waybar >/dev/null 2>&1 &
+        fi
+    fi
 else
-    say "To reload running Waybar: pkill -SIGUSR2 waybar"
+    say "To restart running Waybar: systemctl --user restart waybar || (pkill -x waybar && waybar &)"
 fi

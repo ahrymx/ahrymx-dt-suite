@@ -51,8 +51,8 @@ From this package directory:
 ```
 
 That copies the configs into `~/.config/waybar`, installs the launcher helpers
-into `~/.local/bin`, generates the config the bar reads, and reloads a running
-bar with `SIGUSR2`. Anything already in place is backed up to
+into `~/.local/bin`, generates the config the bar reads, and restarts a running
+bar. Anything already in place is backed up to
 `<name>.bak.<timestamp>` first.
 
 Re-running it is how you update, and it keeps whatever you have set in
@@ -272,19 +272,15 @@ capturing switches the centre cleanly without sibling rules.
 - **Configurable via SettUings Plugin**:
   - Seamlessly adjust bar placement, height, floating island mode, visible modules, and clock formats directly from the SettUings TUI — and keep them across updates. See [the generated config](#the-generated-config).
 
-## Live reloading
+## Restarting Waybar
 
-To reload Waybar after configuration changes:
-
-```bash
-pkill -SIGUSR2 waybar
-```
-
-Or restart the user systemd service:
+To restart Waybar after configuration changes:
 
 ```bash
-systemctl --user restart waybar.service
+systemctl --user restart waybar.service || (pkill -x waybar && waybar &)
 ```
+
+Avoid sending `SIGUSR2` (`pkill -SIGUSR2 waybar`). In Waybar 0.12.0, reloading via `SIGUSR2` leaks GDK display monitor signals, causing duplicate stacked bars to spawn when displays are powered off and on (DPMS/sleep). Full process restart is recommended.
 
 ## Configuration via SettUings
 

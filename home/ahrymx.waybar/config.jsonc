@@ -1,6 +1,7 @@
 {
     "layer": "top",
     "position": "top",
+    "on-sigusr2": "noop",
     "height": 38,
     "margin-top": 6,
     "margin-left": 4,

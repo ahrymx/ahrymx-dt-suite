@@ -27,6 +27,10 @@ def test_config_jsonc_valid():
     assert "modules-center" in data
     assert "modules-right" in data
 
+    # Disable SIGUSR2 reload to prevent leaking GDK monitor event handlers across reloads
+    # which causes stacked duplicate bars when screens power-cycle (Waybar issue #3344)
+    assert data.get("on-sigusr2") == "noop"
+
     # The settuings cog is reached through the apps drawer now, not off the
     # top level -- it is a launcher like any other.
     assert "custom/settuings" in data
