@@ -94,10 +94,10 @@ jobs:
       - name: Clone it the way a user would
         run: |
           set -eux
-          chmod -R a+rX "$PWD"
           git config --global --add safe.directory "$PWD"
-          runuser -u testuser -- git config --global --add safe.directory "$PWD"
-          runuser -u testuser -- git clone --quiet "$PWD" /tmp/fresh
+          git clone --quiet . /tmp/fresh
+          chown -R testuser:testuser /tmp/fresh
+          runuser -u testuser -- git config --global --add safe.directory '*'
 
       - name: A clone must contain every package
         run: |
