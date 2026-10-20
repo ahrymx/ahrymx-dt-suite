@@ -110,6 +110,7 @@ window#waybar.hidden {
 #group.apps,
 .apps,
 #group-apps,
+#bluetooth,
 #group.bluetooth,
 .bluetooth,
 #group-bluetooth {
@@ -129,6 +130,7 @@ window#waybar.hidden {
 #custom-clock:hover,
 #network:hover,
 #pulseaudio:hover,
+#bluetooth:hover,
 #group.bluetooth:hover,
 .bluetooth:hover,
 #group-bluetooth:hover,
@@ -165,6 +167,7 @@ window#waybar.hidden {
 #group.apps,
 .apps,
 #group-apps,
+#bluetooth,
 #group.bluetooth,
 .bluetooth,
 #group-bluetooth {
@@ -174,7 +177,9 @@ window#waybar.hidden {
 /* Every flat child of such a card: the drawer handles, the drawer actions, the
    sensor readouts. Transparent until hovered, and the transparent border is
    there so hovering does not change the widget's size. */
-#bluetooth,
+label#bluetooth,
+#bluetooth label,
+#bluetooth #bluetooth,
 #custom-bluetooth-devices,
 #custom-apps,
 #custom-power,
@@ -201,7 +206,9 @@ window#waybar.hidden {
     transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
 }
 
-#bluetooth:hover,
+label#bluetooth:hover,
+#bluetooth label:hover,
+#bluetooth #bluetooth:hover,
 #custom-bluetooth-devices:hover,
 #custom-apps:hover,
 #custom-power:hover,
