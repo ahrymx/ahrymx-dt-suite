@@ -67,14 +67,18 @@ def parse_device_info(mac: str) -> dict[str, str | int | None]:
         elif line.startswith("Icon:"):
             info["icon"] = line.split(":", 1)[1].strip()
         elif "Battery Percentage:" in line:
-            # Format: 'Battery Percentage: 0x55 (85)' or 'Battery Percentage: 85%'
-            match = re.search(r"\((\d+)\)|:\s*(\d+)%?", line)
-            if match:
-                val = match.group(1) or match.group(2)
-                try:
-                    info["battery"] = int(val)
-                except ValueError:
-                    pass
+            # Format: 'Battery Percentage: 0x5a (90)' or 'Battery Percentage: 85%' or 'Battery Percentage: 0x5a'
+            m_parens = re.search(r"\((\d+)\)", line)
+            if m_parens:
+                info["battery"] = int(m_parens.group(1))
+            else:
+                m_hex = re.search(r"0x([0-9a-fA-F]+)", line)
+                if m_hex:
+                    info["battery"] = int(m_hex.group(1), 16)
+                else:
+                    m_dec = re.search(r":\s*(\d+)", line)
+                    if m_dec:
+                        info["battery"] = int(m_dec.group(1))
 
     return info
 
