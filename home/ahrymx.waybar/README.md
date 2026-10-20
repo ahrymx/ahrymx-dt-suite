@@ -92,12 +92,14 @@ edit in the checkout and reload is the unusual case, not the normal one; pass
 ~/.config/waybar/scripts/audio-cycle.py
 ~/.config/waybar/scripts/clock.py
 ~/.config/waybar/scripts/bluetooth-devices.py
+~/.config/waybar/scripts/removable-drives.py
 ~/.local/bin/settuings-launch          terminal wrapper the modules call on click
 ~/.local/bin/waybar-cpu-sensors        the same sensor script, under its old name
 ~/.local/bin/waybar-config             the generator, so SettUings can call it
 ~/.local/bin/waybar-audio-cycle        output switcher the audio module calls
 ~/.local/bin/waybar-clock              dynamic clock and recording timer module
 ~/.local/bin/waybar-bluetooth          bluetooth drawer devices module
+~/.local/bin/waybar-removable-drives   removable USB and LUKS drive manager module
 ```
 
 `~/.config/waybar/settuings.jsonc` is **not** in that list and never will be: it
@@ -251,6 +253,7 @@ capturing switches the centre cleanly without sibling rules.
   - This is exact rather than approximate because the bar's font is JetBrains Mono.
   - **Workspaces**: Right-click opens the page that lists them, beside the monitors
     they sit on (`settuings --view displays`).
+  - **Removable Drives Drawer (`group/removable-drives`)**: Automatically hides when no removable USB drives are attached, and appears as a compact handle `󱊞  USB (N)` when removable media are plugged in. Clicking the handle expands the drawer to reveal interactive pills for managing partitions via a floating `yad` dialog (unlock LUKS containers, mount, unmount) and opening SettUings Storage (`settuings --view storage`).
   - **Network Indicator (`󰤨`)**: Click opens Network settings (`settuings --view network`).
   - **Volume & Audio (`󰕾`)**: Left-click toggles mute; **middle-click moves the sound to the next output device**; right-click opens Audio settings (`settuings --view audio`); scroll adjusts volume. On a mouse with side buttons, back and forward step through the devices in either direction.
     - The switch moves every stream that is already playing, not just the default: otherwise the bar would say "Headphones" while the sound carried on out of the speakers.

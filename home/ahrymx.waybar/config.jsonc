@@ -18,6 +18,7 @@
     ],
     "modules-right": [
         "group/hardware",
+        "group/removable-drives",
         "network",
         "pulseaudio",
         "group/bluetooth",
@@ -243,6 +244,46 @@
         "interval": 30,
         "format": "{}",
         "tooltip": true,
+        "on-click-right": "settuings-launch --view storage"
+    },
+    "group/removable-drives": {
+        "orientation": "inherit",
+        "drawer": {
+            "transition-duration": 500,
+            "children-class": "removable-drives-submodule",
+            "transition-left-to-right": false,
+            "click-to-reveal": true
+        },
+        "spacing": 0,
+        "modules": [
+            "custom/removable-drives",
+            "custom/removable-drives-menu",
+            "custom/removable-drives-storage"
+        ]
+    },
+    "custom/removable-drives": {
+        "exec": "$HOME/.config/waybar/scripts/removable-drives.py",
+        "return-type": "json",
+        "interval": 3,
+        "format": "{}",
+        "tooltip": true
+    },
+    "custom/removable-drives-menu": {
+        "exec": "$HOME/.config/waybar/scripts/removable-drives.py --child",
+        "return-type": "json",
+        "interval": 3,
+        "format": "{}",
+        "tooltip": true,
+        "on-click": "$HOME/.config/waybar/scripts/removable-drives.py --menu",
+        "on-click-right": "settuings-launch --view storage"
+    },
+    "custom/removable-drives-storage": {
+        "exec": "$HOME/.config/waybar/scripts/removable-drives.py --storage-btn",
+        "return-type": "json",
+        "interval": 3,
+        "format": "{}",
+        "tooltip": true,
+        "on-click": "settuings-launch --view storage",
         "on-click-right": "settuings-launch --view storage"
     },
     "network#io": {

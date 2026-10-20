@@ -147,6 +147,8 @@ PAYLOAD=(
     "file|$SCRIPTS_SRC/clock.py|$bin_dir/waybar-clock"
     "file|$SCRIPTS_SRC/bluetooth-devices.py|$target/scripts/bluetooth-devices.py"
     "file|$SCRIPTS_SRC/bluetooth-devices.py|$bin_dir/waybar-bluetooth"
+    "file|$SCRIPTS_SRC/removable-drives.py|$target/scripts/removable-drives.py"
+    "file|$SCRIPTS_SRC/removable-drives.py|$bin_dir/waybar-removable-drives"
 
     "legacy|$SCRIPTS_SRC/cpu-sensors.py|$target/scripts/cpu-sensors.sh"
 )

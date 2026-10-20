@@ -63,11 +63,32 @@ def test_config_jsonc_valid():
 
     # Check key indicators
     assert "group/hardware" in data["modules-right"]
+    assert "group/removable-drives" in data["modules-right"]
     assert "network" in data["modules-right"]
     assert "pulseaudio" in data["modules-right"]
     assert "group/bluetooth" in data["modules-right"]
     assert "battery" in data["modules-right"]
     assert "group/power" in data["modules-right"]
+
+    # Check group/removable-drives drawer definition and submodules
+    assert "group/removable-drives" in data
+    group_rd = data["group/removable-drives"]
+    assert "drawer" in group_rd
+    assert group_rd["drawer"].get("transition-duration") == 500
+    assert group_rd["drawer"].get("transition-left-to-right") is False
+    assert group_rd["modules"] == [
+        "custom/removable-drives",
+        "custom/removable-drives-menu",
+        "custom/removable-drives-storage",
+    ]
+    assert "custom/removable-drives" in data
+    assert "custom/removable-drives-menu" in data
+    assert "custom/removable-drives-storage" in data
+    assert "on-click" not in data["custom/removable-drives"], (
+        "handle must be non-interactable to allow drawer expansion"
+    )
+    assert "on-click" in data["custom/removable-drives-menu"]
+    assert "on-click" in data["custom/removable-drives-storage"]
 
     # Check group/bluetooth drawer definition and submodules
     assert "group/bluetooth" in data
@@ -423,6 +444,39 @@ def test_style_css_valid():
     assert "#custom-clock" in css
     assert "#custom-clock.recording" in css
 
+    # Validate CSS against GTK3's actual CSS parser so invalid pseudo-classes
+    # (like browser-only :empty or :has()) are caught immediately.
+    import ctypes
+
+    try:
+        gtk = ctypes.CDLL("libgtk-3.so.0")
+    except OSError:
+        gtk = None
+    if gtk is not None:
+
+        class _GError(ctypes.Structure):
+            _fields_ = [
+                ("domain", ctypes.c_uint32),
+                ("code", ctypes.c_int),
+                ("message", ctypes.c_char_p),
+            ]
+
+        gtk.gtk_css_provider_new.restype = ctypes.c_void_p
+        gtk.gtk_css_provider_load_from_path.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_char_p,
+            ctypes.POINTER(ctypes.POINTER(_GError)),
+        ]
+        gtk.gtk_css_provider_load_from_path.restype = ctypes.c_int
+
+        provider = gtk.gtk_css_provider_new()
+        err = ctypes.POINTER(_GError)()
+        ok = gtk.gtk_css_provider_load_from_path(
+            provider, str(css_path).encode("utf-8"), ctypes.byref(err)
+        )
+        msg = err.contents.message.decode("utf-8", errors="replace") if err else ""
+        assert ok == 1 and not err, f"GTK3 CssProvider rejected style.css: {msg}"
+
 
 def test_scripts_executable():
     launcher = PACKAGE_DIR / "scripts" / "settuings-launch.sh"
@@ -659,6 +713,7 @@ def test_drawer_submodules_tooltips_and_metrics():
         ".power-submodule",
         ".hardware-submodule",
         ".bluetooth-submodule",
+        ".removable-drives-submodule",
     }
     found_submodules = False
     for selectors, body in _css_blocks(css):
