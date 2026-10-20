@@ -87,18 +87,22 @@ jobs:
           set -eux
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates git
+          useradd -m -s /bin/bash testuser
 
       - uses: actions/checkout@v4
 
       - name: Clone it the way a user would
         run: |
           set -eux
+          chmod -R a+rX "$PWD"
           git config --global --add safe.directory "$PWD"
-          git clone --quiet . /tmp/fresh
+          runuser -u testuser -l -- git config --global --add safe.directory "$PWD"
+          runuser -u testuser -l -- git clone --quiet "$PWD" /tmp/fresh
 
       - name: A clone must contain every package
         run: |
           set -eux
+          runuser -u testuser -l -- bash -eux << 'EOF'
           cd /tmp/fresh
 
           # The gitlink regression test, stated as the thing that broke:
@@ -115,27 +119,24 @@ jobs:
 
           # Every package declared in a manifest must have its installer.
           for meta in system/*/package.meta home/*/package.meta tools/*/package.meta; do
+            [ -f "$meta" ] || continue
             pkg="$(dirname "$meta")"
             test -x "$pkg/install.sh" || { echo "missing installer: $pkg" >&2; exit 1; }
           done
+          EOF
 
       - name: ./bootstrap --list
-        run: cd /tmp/fresh && ./bootstrap --list
+        run: runuser -u testuser -l -- bash -c 'cd /tmp/fresh && ./bootstrap --list'
 
       - name: ./bootstrap --dry-run --all
         run: |
           set -eux
-          cd /tmp/fresh
-          ./bootstrap --dry-run --all
+          runuser -u testuser -l -- bash -eux -c 'cd /tmp/fresh && ./bootstrap --dry-run --all'
 
       - name: A dry run must write nothing
         run: |
           set -eux
-          cd /tmp/fresh
-          # The clone itself stays clean -- an installer that wrote into its
-          # own checkout would show up here. This is how the wf-record-yad
-          # state file was found writing into the repo in the first place.
-          test -z "$(git status --porcelain)" || { git status --porcelain; exit 1; }
+          runuser -u testuser -l -- bash -eux -c 'cd /tmp/fresh && test -z "$(git status --porcelain)"'
 
   mypy:
     runs-on: ubuntu-latest

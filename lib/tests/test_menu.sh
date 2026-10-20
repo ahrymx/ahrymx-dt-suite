@@ -24,9 +24,11 @@
 #
 # Everything privileged is run under --dry-run, with one exception: the
 # root-refusal checks, which exit before anything is written and need `id -u`
-# to answer 0. A stub `id` earlier on $PATH is the only way to ask that
-# question without being root, and it is safe here precisely because the answer
-# is a refusal.
+# to answer 0. A stub `id` earlier on $PATH isolates the suite from whatever
+# UID it runs under (such as root in a CI container): normal runs answer 1000
+# so the menu behaves as a regular user, and the root-refusal checks set
+# MOCK_UID=0 so `id -u` answers 0. It is safe here precisely because the
+# answer is a refusal.
 #
 # Mutants run, with the number of checks each turns red. Measured, not
 # estimated:
@@ -103,7 +105,21 @@ trap 'rm -rf "$SCRATCH"' EXIT
 FAKE="$SCRATCH/fakerepo"
 HOMEDIR="$SCRATCH/home"
 RAN="$SCRATCH/ran"
-mkdir -p "$FAKE/system" "$FAKE/home" "$FAKE/tools" "$HOMEDIR" "$RAN"
+mkdir -p "$FAKE/system" "$FAKE/home" "$FAKE/tools" "$HOMEDIR" "$RAN" "$SCRATCH/bin"
+
+# A stub `id` earlier on $PATH so the menu tests run as a regular user (UID
+# 1000) by default, and as root (UID 0) under as_root, regardless of what UID
+# the test suite itself was invoked under (e.g. root in a CI container).
+cat > "$SCRATCH/bin/id" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1-}" = "-u" ]; then
+    printf '%s\n' "${MOCK_UID-1000}"
+    exit 0
+fi
+exec /usr/bin/id "$@"
+EOF
+chmod +x "$SCRATCH/bin/id"
+PATH="$SCRATCH/bin:$PATH"
 
 # mkfake SCOPE NAME AREA [NEEDS] -- a package whose installer records that it
 # ran, answers --status, and owns nothing. Recording the run is what makes
@@ -371,20 +387,12 @@ hasnt "no root line when nothing needs root" "These need root"
 # installers record every run, and after a refusal the record is empty.
 #============================================================================
 
-mkdir -p "$SCRATCH/bin"
-cat > "$SCRATCH/bin/id" <<'EOF'
-#!/usr/bin/env bash
-[ "${1-}" = "-u" ] && { printf '0\n'; exit 0; }
-exec /usr/bin/id "$@"
-EOF
-chmod +x "$SCRATCH/bin/id"
-
 as_root() {
     local keys="" k
     for k in "$@"; do keys="$keys$k
 "; done
     rm -f "$RAN/order"
-    OUT="$(printf '%s' "$keys" | PATH="$SCRATCH/bin:$PATH" \
+    OUT="$(printf '%s' "$keys" | MOCK_UID=0 \
            BOOTSTRAP_REPO="$FAKE" HOME="$HOMEDIR" "$REPO/bootstrap" --menu 2>&1)"
     RC=$?
 }
@@ -399,7 +407,7 @@ is "the refusal happens before anything runs" "" "$(ran)"
 # system fixture is the only thing ticked here, so there is nothing to refuse;
 # --dry-run keeps the check about the guard rather than about sudo.
 rm -f "$RAN/order"
-OUT="$(printf 'n\n1\nd\n' | PATH="$SCRATCH/bin:$PATH" BOOTSTRAP_REPO="$FAKE" \
+OUT="$(printf 'n\n1\nd\n' | MOCK_UID=0 BOOTSTRAP_REPO="$FAKE" \
        HOME="$HOMEDIR" "$REPO/bootstrap" --menu --dry-run 2>&1)"
 RC=$?
 is "root installing only system packages is allowed" 0 "$RC"
