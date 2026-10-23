@@ -1,0 +1,18 @@
+[
+  {
+    "Index": "docker.io",
+    "Name": "docker.io/library/debian",
+    "Description": "Debian is a Linux distribution that's composed entirely of free and open-source software.",
+    "Stars": 4871,
+    "Official": "[OK]",
+    "Automated": ""
+  },
+  {
+    "Index": "docker.io",
+    "Name": "docker.io/bitnami/debian-base-buildpack",
+    "Description": "Debian base compilation image",
+    "Stars": 0,
+    "Official": "",
+    "Automated": ""
+  }
+]

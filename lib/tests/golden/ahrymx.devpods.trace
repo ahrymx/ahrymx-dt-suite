@@ -1,123 +1,175 @@
 PACKAGE ahrymx.devpods
 
 == DRYRUN ==
-    Installing ahrymx.devpods (mode: copy)...
-      would: mkdir -p -- @SCRATCH@/clean/programs
-      copying @REPO@/tools/ahrymx.devpods/payload -> @SCRATCH@/clean/programs/devpods
-      would: cp -R -- @REPO@/tools/ahrymx.devpods/payload @SCRATCH@/clean/programs/devpods
-    ahrymx.devpods installed at: @SCRATCH@/clean/programs/devpods
-    Not on $PATH by design -- run it from there when you need it.
+    ⚡ devpods -- development containers, rootless
+    
+    
+    Installation summary:
+      • Launcher:              @SCRATCH@/clean/bin/devpods
+      • Virtualenv & data:     @SCRATCH@/clean/data/devpods
+      • Desktop entry:         @SCRATCH@/clean/applications/devpods.desktop
+      • Terminal command:      foot -e
+    
+    
+    ℹ  Creating directories...
+      would: mkdir -p @SCRATCH@/clean/bin
+      would: mkdir -p @SCRATCH@/clean/data/devpods
+      would: mkdir -p @SCRATCH@/clean/applications
+      would: remove stale build tree @REPO@/home/ahrymx.devpods/build
+      would: create virtual environment with uv at @SCRATCH@/clean/data/devpods/venv
+      would: uv pip install devpods from @REPO@/home/ahrymx.devpods
+    ℹ  Creating launcher at @SCRATCH@/clean/bin/devpods...
+      would: write @SCRATCH@/clean/bin/devpods
+      would: chmod +x @SCRATCH@/clean/bin/devpods
+    ℹ  Creating desktop entry at @SCRATCH@/clean/applications/devpods.desktop...
+      would: write @SCRATCH@/clean/applications/devpods.desktop
+      would: write @SCRATCH@/clean/data/devpods/uninstall.sh
+      would: chmod +x @SCRATCH@/clean/data/devpods/uninstall.sh
+    
+    ✓  Dry run complete -- nothing was written.
+    
+    ⚠  Note: @SCRATCH@/clean/bin is not in your current PATH.
+      Add it to your shell configuration (e.g. ~/.bashrc):
+        export PATH="@SCRATCH@/clean/bin:$PATH"
+    
+    ℹ  Or run it directly: @SCRATCH@/clean/bin/devpods
+    
+    To uninstall: @SCRATCH@/clean/data/devpods/uninstall.sh or ./install.sh --uninstall
   [filesystem after dry-run]
-    [@SCRATCH@/clean/programs]
+    [@SCRATCH@/clean/bin]
+        (nothing)
+    [@SCRATCH@/clean/data]
+        (nothing)
+    [@SCRATCH@/clean/applications]
         (nothing)
 
 == INSTALL ==
-    Installing ahrymx.devpods (mode: copy)...
-      copying @REPO@/tools/ahrymx.devpods/payload -> @SCRATCH@/clean/programs/devpods
-    ahrymx.devpods installed at: @SCRATCH@/clean/programs/devpods
-    Not on $PATH by design -- run it from there when you need it.
-  [@SCRATCH@/clean/programs]
-    d @SCRATCH@/clean/programs/devpods
-    f @SCRATCH@/clean/programs/devpods/devpods
-    f @SCRATCH@/clean/programs/devpods/devpods.conf.example
+  UNSUPPORTED (builds a Python venv; uninstall is traced below)
 
-== REINSTALL ==
-    Installing ahrymx.devpods (mode: copy)...
-      copying @REPO@/tools/ahrymx.devpods/payload -> @SCRATCH@/clean/programs/devpods
-    ahrymx.devpods installed at: @SCRATCH@/clean/programs/devpods
-    Not on $PATH by design -- run it from there when you need it.
-  [@SCRATCH@/clean/programs]
-    d @SCRATCH@/clean/programs/devpods
-    f @SCRATCH@/clean/programs/devpods/devpods
-    f @SCRATCH@/clean/programs/devpods/devpods.conf.example
-
-== UNINSTALL ==
-    Uninstalling ahrymx.devpods from @SCRATCH@/clean/programs/devpods...
-      removed @SCRATCH@/clean/programs/devpods
-    Uninstall finished: 1 removed, 0 kept.
-  [@SCRATCH@/clean/programs]
-
-== STATUS ==
-  [before anything is installed]
-    ahrymx.devpods install state:
-      absent    dir    @SCRATCH@/status/programs/devpods
-    status: absent (0 of 1 installed)
-    [exit 1]
-  [after a clean install]
-    ahrymx.devpods install state:
-      installed dir    @SCRATCH@/status/programs/devpods
-    status: installed (1 of 1 installed)
-  [after installing again]
-    ahrymx.devpods install state:
-      installed dir    @SCRATCH@/status/programs/devpods
-    status: installed (1 of 1 installed)
-  [after uninstalling]
-    ahrymx.devpods install state:
-      absent    dir    @SCRATCH@/status/programs/devpods
-    status: absent (0 of 1 installed)
-    [exit 1]
-  [over a file of the user's at @SCRATCH@/status-modified/programs/devpods/devpods]
-    ahrymx.devpods install state:
-      modified  dir    @SCRATCH@/status-modified/programs/devpods
-    status: partial (0 of 1 installed)
-    [exit 2]
-  [and what it would place]
-    ahrymx.devpods would place:
-      dir    @SCRATCH@/status-modified/programs/devpods <- @REPO@/tools/ahrymx.devpods/payload
-
-== PREEXISTING ==
-  [seeded]
-    f @SCRATCH@/seeded/programs/devpods/devpods (content: do not eat me)
-  [install transcript]
-    Installing ahrymx.devpods (mode: copy)...
-      backing up existing @SCRATCH@/seeded/programs/devpods to @SCRATCH@/seeded/programs/devpods.bak.@STAMP@
-      copying @REPO@/tools/ahrymx.devpods/payload -> @SCRATCH@/seeded/programs/devpods
-    ahrymx.devpods installed at: @SCRATCH@/seeded/programs/devpods
-    Not on $PATH by design -- run it from there when you need it.
-  [filesystem]
-    [@SCRATCH@/seeded/programs]
-      d @SCRATCH@/seeded/programs/devpods
-      d @SCRATCH@/seeded/programs/devpods.bak.@STAMP@
-      f @SCRATCH@/seeded/programs/devpods.bak.@STAMP@/devpods
-      f @SCRATCH@/seeded/programs/devpods/devpods
-      f @SCRATCH@/seeded/programs/devpods/devpods.conf.example
-  [backed-up contents]
-    (nothing was backed up)
+== UNINSTALL-SEEDED ==
+  [seeded as if installed]
+    [@SCRATCH@/installed/bin]
+      f @SCRATCH@/installed/bin/devpods
+    [@SCRATCH@/installed/data]
+      d @SCRATCH@/installed/data/devpods
+      d @SCRATCH@/installed/data/devpods/venv
+      d @SCRATCH@/installed/data/devpods/venv/bin
+      f @SCRATCH@/installed/data/devpods/uninstall.sh
+      f @SCRATCH@/installed/data/devpods/venv/bin/devpods
+      f @SCRATCH@/installed/data/devpods/venv/bin/python
+      f @SCRATCH@/installed/data/devpods/venv/pyvenv.cfg
+    [@SCRATCH@/installed/applications]
+      f @SCRATCH@/installed/applications/devpods.desktop
   [uninstall transcript]
-    Uninstalling ahrymx.devpods from @SCRATCH@/seeded/programs/devpods...
-      removed @SCRATCH@/seeded/programs/devpods
-    Uninstall finished: 1 removed, 0 kept.
+    ⚡ devpods -- development containers, rootless
+    
+    Uninstall devpods
+    
+    
+      removed @SCRATCH@/installed/data/devpods/uninstall.sh
+      removed @SCRATCH@/installed/data/devpods/venv
+      removed @SCRATCH@/installed/applications/devpods.desktop
+      removed @SCRATCH@/installed/bin/devpods
+    ✓  Removed application directory: @SCRATCH@/installed/data/devpods
+    
+    Uninstall finished: 4 removed, 0 kept.
   [filesystem]
-    [@SCRATCH@/seeded/programs]
-      d @SCRATCH@/seeded/programs/devpods.bak.@STAMP@
-      f @SCRATCH@/seeded/programs/devpods.bak.@STAMP@/devpods
-  [foreign file still intact]
-    yes
+    [@SCRATCH@/installed/bin]
+    [@SCRATCH@/installed/data]
+    [@SCRATCH@/installed/applications]
 
 == UNINSTALL-FOREIGN ==
   [seeded]
-    f @SCRATCH@/foreign/programs/devpods/devpods
+    [@SCRATCH@/foreign/bin]
+      f @SCRATCH@/foreign/bin/devpods
+    [@SCRATCH@/foreign/data]
+      d @SCRATCH@/foreign/data/devpods
+      d @SCRATCH@/foreign/data/devpods/notes
+      f @SCRATCH@/foreign/data/devpods/notes/keep.txt
+    [@SCRATCH@/foreign/applications]
+        (nothing)
   [uninstall transcript]
-    Uninstalling ahrymx.devpods from @SCRATCH@/foreign/programs/devpods...
-      kept @SCRATCH@/foreign/programs/devpods (not installed by this repo, or locally modified)
-    Uninstall finished: 0 removed, 1 kept.
+    ⚡ devpods -- development containers, rootless
+    
+    Uninstall devpods
+    
+    
+      kept @SCRATCH@/foreign/bin/devpods (not generated by this repo, or locally modified)
+    ⚠  Kept @SCRATCH@/foreign/data/devpods (not empty; it holds files this installer did not create)
+    
+    Uninstall finished: 0 removed, 2 kept.
   [filesystem -- must be unchanged from seeded]
-    [@SCRATCH@/foreign/programs]
-      d @SCRATCH@/foreign/programs/devpods
-      f @SCRATCH@/foreign/programs/devpods/devpods
+    [@SCRATCH@/foreign/bin]
+      f @SCRATCH@/foreign/bin/devpods
+    [@SCRATCH@/foreign/data]
+      d @SCRATCH@/foreign/data/devpods
+      d @SCRATCH@/foreign/data/devpods/notes
+      f @SCRATCH@/foreign/data/devpods/notes/keep.txt
+    [@SCRATCH@/foreign/applications]
+        (nothing)
 
-== UNINSTALL-OTHER-MODE ==
-  [install transcript: --link]
-    Installing ahrymx.devpods (mode: link)...
-      linking @SCRATCH@/othermode/programs/devpods -> @REPO@/tools/ahrymx.devpods/payload
-    ahrymx.devpods installed at: @SCRATCH@/othermode/programs/devpods
-    Not on $PATH by design -- run it from there when you need it.
-  [filesystem]
-    [@SCRATCH@/othermode/programs]
-      l @SCRATCH@/othermode/programs/devpods -> @REPO@/tools/ahrymx.devpods/payload
+== UNINSTALL-SPLIT-CRASH-LOG ==
+  [seeded, with a crash log in each of the two locations]
+    [@SCRATCH@/split/bin]
+      f @SCRATCH@/split/bin/devpods
+    [@SCRATCH@/split/data]
+      d @SCRATCH@/split/data/devpods
+      d @SCRATCH@/split/data/devpods/venv
+      d @SCRATCH@/split/data/devpods/venv/bin
+      f @SCRATCH@/split/data/devpods/crash.log
+      f @SCRATCH@/split/data/devpods/uninstall.sh
+      f @SCRATCH@/split/data/devpods/venv/bin/devpods
+      f @SCRATCH@/split/data/devpods/venv/bin/python
+      f @SCRATCH@/split/data/devpods/venv/pyvenv.cfg
+    [@SCRATCH@/split/applications]
+      f @SCRATCH@/split/applications/devpods.desktop
+    [@SCRATCH@/split/xdg]
+      d @SCRATCH@/split/xdg/devpods
+      f @SCRATCH@/split/xdg/devpods/crash.log
   [uninstall transcript]
-    Uninstalling ahrymx.devpods from @SCRATCH@/othermode/programs/devpods...
-      removed @SCRATCH@/othermode/programs/devpods
-    Uninstall finished: 1 removed, 0 kept.
-  [filesystem -- nothing of ours should be left]
-    [@SCRATCH@/othermode/programs]
+    ⚡ devpods -- development containers, rootless
+    
+    Uninstall devpods
+    
+    
+      removed @SCRATCH@/split/xdg/devpods/crash.log
+      removed @SCRATCH@/split/data/devpods/crash.log
+      removed @SCRATCH@/split/data/devpods/uninstall.sh
+      removed @SCRATCH@/split/data/devpods/venv
+      removed @SCRATCH@/split/applications/devpods.desktop
+      removed @SCRATCH@/split/bin/devpods
+    ✓  Removed application directory: @SCRATCH@/split/data/devpods
+    
+    Uninstall finished: 6 removed, 0 kept.
+  [filesystem -- both crash logs must be gone]
+    [@SCRATCH@/split/bin]
+    [@SCRATCH@/split/data]
+    [@SCRATCH@/split/applications]
+    [@SCRATCH@/split/xdg]
+      d @SCRATCH@/split/xdg/devpods
+
+== STATUS ==
+  [against a fabricated install]
+    ahrymx.devpods install state:
+      installed gen    @SCRATCH@/status-seeded/bin/devpods
+      installed gen    @SCRATCH@/status-seeded/applications/devpods.desktop
+      installed tree   @SCRATCH@/status-seeded/data/devpods/venv
+      installed gen    @SCRATCH@/status-seeded/data/devpods/uninstall.sh
+      absent    app    @SCRATCH@/status-seeded/data/devpods/crash.log
+    status: installed (4 of 4 installed)
+  [over a binary of the user's at @SCRATCH@/status-foreign/bin/settuings]
+    ahrymx.devpods install state:
+      absent    gen    @SCRATCH@/status-foreign/bin/devpods
+      absent    gen    @SCRATCH@/status-foreign/applications/devpods.desktop
+      absent    tree   @SCRATCH@/status-foreign/data/devpods/venv
+      absent    gen    @SCRATCH@/status-foreign/data/devpods/uninstall.sh
+      absent    app    @SCRATCH@/status-foreign/data/devpods/crash.log
+    status: absent (0 of 4 installed)
+    [exit 1]
+  [and what it would place]
+    ahrymx.devpods would place:
+      gen    @SCRATCH@/status-foreign/bin/devpods (generated)
+      gen    @SCRATCH@/status-foreign/applications/devpods.desktop (generated)
+      tree   @SCRATCH@/status-foreign/data/devpods/venv (built; proved by pyvenv.cfg)
+      gen    @SCRATCH@/status-foreign/data/devpods/uninstall.sh (generated)
+      app    @SCRATCH@/status-foreign/data/devpods/crash.log (written by the program)

@@ -1,0 +1,309 @@
+"""What is on disk: the environments under the root, and their workspaces.
+
+The convention is the bash devpods': an environment is a directory holding a
+`Containerfile` or a `Dockerfile`, and its workspaces are the directories under
+`workspaces/`. A directory with neither recipe is not an environment -- that is
+what keeps a stray `notes/` folder out of the list.
+
+The one assertion here that is not about listing is the sharpest. **A workspace
+path is the name the listing gave, verbatim.** `_read_workspaces` reads real
+directory names, so `my project` is a directory called `my project`; a path that
+went through `workspace_dirname` would point at `my_project`, which does not
+exist -- and `podman run -v` CREATES a missing source directory, so the launch
+would succeed into an empty `/workspace` and the person's files would appear to
+be gone. Sanitising belongs to `create_workspace`, which is choosing a name
+rather than repeating one.
+
+Mutants planted one at a time, the suite run, the file restored, the count
+recorded. Baseline: **431 passing, 0 failing** -- the Phase-3 suite less
+`test_installer.py`, which no mutant in a Python file can reach. Phase 4 took
+the suite to 475 and re-measured only the rows it added, so these are the
+Phase-3 numbers: a count is a fact about a suite at a moment.
+
+    discovery.py: a directory with no recipe is an environment   7 failures
+    discovery.py: create_workspace does not sanitise             3
+    discovery.py: workspace_path sanitises the name again        3
+    discovery.py: create_workspace overwrites an existing one    2
+    paths.py: CONTAINERFILE_NAMES prefers Dockerfile             1
+    paths.py: Dockerfile no longer recognised                    1
+    discovery.py: an absent root falls through to the walk       1
+    discovery.py: resolve() stops matching case-insensitively    1
+    discovery.py: the environments list is not sorted            1
+    discovery.py: workspaces listed including plain files        1
+
+The wizard added `set_up_environment` and these four rows, measured against
+the suite it took to **516**:
+
+    discovery.py: the first workspace is never made                4
+    discovery.py: the vault is not re-read before resolving        4
+    discovery.py: a missing first workspace fails the whole act    2
+    discovery.py: the environment handed back has no workspace     1
+
+`the environments list is not sorted` measured **zero** twice before it bit.
+`iterdir` returns whatever order the directory hash gives, and on both earlier
+attempts that order was already alphabetical -- once by luck, once because the
+fixture name added to force it (`AAA-env`) sorted first anyway. It bites now
+only because the test monkeypatches `Path.iterdir` to answer *backwards*, which
+is the one way to make the sort the thing being tested rather than the disk.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from devpods.core.models import EnvironmentSpec
+from devpods.core.paths import containerfile_in
+from devpods.services.discovery import DiscoveryService
+
+
+def test_the_root_fixture_lists_both_environments(root):
+    service = DiscoveryService(root)
+    assert [e.name for e in service.environments()] == ["env-a", "ENV-B"]
+
+
+def test_a_directory_with_no_recipe_is_not_an_environment(root):
+    # `not-an-env` exists in the fixture for exactly this assertion.
+    assert (root / "not-an-env").is_dir()
+    assert "not-an-env" not in [e.name for e in DiscoveryService(root).environments()]
+
+
+def test_a_dockerfile_counts_as_a_recipe(root):
+    (root / "docker-env").mkdir()
+    (root / "docker-env" / "Dockerfile").write_text("FROM alpine\n", encoding="utf-8")
+    env = DiscoveryService(root).resolve("docker-env")
+    assert env is not None
+    assert env.recipe_name == "Dockerfile"
+
+
+def test_containerfile_wins_when_both_are_present(root):
+    # podman prefers Containerfile and so must the page that shows which file
+    # a build will use.
+    (root / "env-a" / "Dockerfile").write_text("FROM alpine\n", encoding="utf-8")
+    assert containerfile_in(root / "env-a").name == "Containerfile"
+
+
+def test_workspaces_are_listed_in_case_insensitive_order(root):
+    env = DiscoveryService(root).resolve("env-a")
+    assert env is not None
+    assert env.workspaces == ["my project", "other"]
+
+
+def test_a_file_under_workspaces_is_not_a_workspace(root):
+    (root / "env-a" / "workspaces" / "notes.txt").write_text("x", encoding="utf-8")
+    env = DiscoveryService(root).resolve("env-a")
+    assert env is not None
+    assert "notes.txt" not in env.workspaces
+
+
+def test_an_environment_with_no_workspaces_directory_lists_none(root):
+    (root / "bare").mkdir()
+    (root / "bare" / "Containerfile").write_text("FROM alpine\n", encoding="utf-8")
+    env = DiscoveryService(root).resolve("bare")
+    assert env is not None
+    assert env.workspaces == []
+
+
+def test_a_workspace_path_is_the_name_the_listing_gave(root):
+    # Verbatim. See the module docstring: this is the assertion that stops a
+    # launch landing in an empty directory podman made for it.
+    service = DiscoveryService(root)
+    env = service.resolve("env-a")
+    assert env is not None
+    path = service.workspace_path(env, "my project")
+    assert path.name == "my project"
+    assert path.is_dir()
+
+
+def test_resolve_matches_exactly_first(root):
+    service = DiscoveryService(root)
+    assert service.resolve("ENV-B").name == "ENV-B"
+
+
+def test_resolve_falls_back_to_a_case_insensitive_match(root):
+    # The name may have been typed or remembered; the directory may be `ENV-B`.
+    # Refusing it would be a refusal with no visible cause.
+    assert DiscoveryService(root).resolve("env-b").name == "ENV-B"
+
+
+def test_resolve_says_nothing_for_a_name_that_is_not_there(root):
+    assert DiscoveryService(root).resolve("gone") is None
+
+
+def test_an_absent_root_is_a_reason_not_an_exception(tmp_path):
+    service = DiscoveryService(tmp_path / "nowhere")
+    assert service.environments() == []
+    assert "does not exist" in (service.get_state().unavailable_reason or "")
+
+
+def test_a_root_that_is_a_file_says_so(tmp_path):
+    target = tmp_path / "root-file"
+    target.write_text("x", encoding="utf-8")
+    service = DiscoveryService(target)
+    assert "not a directory" in (service.get_state().unavailable_reason or "")
+
+
+def test_an_empty_root_says_what_an_environment_is(tmp_path):
+    # The reason is the page's whole content in that state, so it has to carry
+    # the convention rather than just "none found".
+    service = DiscoveryService(tmp_path)
+    reason = service.get_state().unavailable_reason or ""
+    assert "Containerfile" in reason and "Dockerfile" in reason
+
+
+def test_the_probe_is_deferred_until_something_asks(root):
+    # LazyState: constructing a service must not walk the disk, which is what
+    # lets the app hold one before any page is built.
+    service = DiscoveryService(root)
+    from devpods.services.lazy import LazyState
+
+    descriptor = type(service).__dict__["_state"]
+    assert isinstance(descriptor, LazyState)
+    assert not descriptor.is_loaded(service)
+    service.environments()
+    assert descriptor.is_loaded(service)
+
+
+def test_creating_a_workspace_sanitises_the_name_it_was_given(root):
+    service = DiscoveryService(root)
+    env = service.resolve("env-a")
+    outcome = service.create_workspace(env, "New Project")
+    assert outcome.ok, outcome.detail
+    assert (root / "env-a" / "workspaces" / "New_Project").is_dir()
+
+
+def test_creating_a_workspace_that_exists_is_refused(root):
+    service = DiscoveryService(root)
+    env = service.resolve("env-a")
+    outcome = service.create_workspace(env, "other")
+    assert not outcome.ok
+    assert "already exists" in outcome.message
+    assert (root / "env-a" / "workspaces" / "other").is_dir()
+
+
+def test_a_name_with_no_letters_or_digits_is_refused(root):
+    service = DiscoveryService(root)
+    env = service.resolve("env-a")
+    for name in ("", "   ", "...", "___"):
+        outcome = service.create_workspace(env, name)
+        assert not outcome.ok, name
+
+
+def test_creating_an_environment_writes_both_files(root):
+    service = DiscoveryService(root)
+    outcome = service.create_environment("new env", "FROM alpine\n", 'base = "alpine"\n')
+    assert outcome.ok, outcome.detail
+    # An environment with no recipe is not an environment -- discovery would
+    # not list it and the page you were sent to would be empty.
+    assert (root / "new_env" / "Containerfile").is_file()
+    assert (root / "new_env" / "devpods.toml").is_file()
+    assert (root / "new_env" / "workspaces").is_dir()
+    assert DiscoveryService(root).resolve("new_env") is not None
+
+
+def test_creating_an_environment_that_exists_is_refused(root):
+    outcome = DiscoveryService(root).create_environment("env-a", "FROM alpine\n", "")
+    assert not outcome.ok
+    assert (root / "env-a" / "Containerfile").read_text(encoding="utf-8").startswith("FROM debian")
+
+
+def test_the_environment_carries_its_config_source(root):
+    (root / "env-a" / "devpods.toml").write_text('container_user = "dev"\n', encoding="utf-8")
+    (root / "ENV-B" / "devpods.conf").write_text('CONTAINER_USERNAME="old"\n', encoding="utf-8")
+    service = DiscoveryService(root)
+    env_a = service.resolve("env-a")
+    env_b = service.resolve("ENV-B")
+    assert env_a.has_toml and not env_a.has_legacy_conf
+    assert env_b.has_legacy_conf and not env_b.has_toml
+    assert env_a.spec.container_user == "dev"
+    assert env_b.spec.container_user == "old"
+
+
+def test_the_root_comes_from_the_environment_when_none_was_given(root, monkeypatch):
+    # DEVPODS_ROOT is set by the fixture. A service built with no root asks
+    # `resolve_root`, which is where the variable-beats-settings order lives.
+    service = DiscoveryService()
+    assert service.root == root
+    assert [e.name for e in service.environments()] == ["env-a", "ENV-B"]
+
+
+def test_the_environments_are_sorted_rather_than_in_directory_order(root, monkeypatch):
+    # Added after measurement, twice. `iterdir` returns the order the directory
+    # hash gives, which is neither creation nor alphabetical -- and creating an
+    # environment that sorts first still measured zero, because the hash put it
+    # first anyway. So the order is FORCED here rather than hoped for: the root
+    # is listed backwards, and only the sort can put it right.
+    real_iterdir = Path.iterdir
+
+    def backwards(self: Path):
+        entries = list(real_iterdir(self))
+        if self == root:
+            entries.sort(key=lambda p: p.name.lower(), reverse=True)
+        return iter(entries)
+
+    monkeypatch.setattr(Path, "iterdir", backwards)
+    assert [e.name for e in DiscoveryService(root).environments()] == ["env-a", "ENV-B"]
+
+
+# -- setting one up ----------------------------------------------------------
+
+
+def test_setting_up_an_environment_leaves_it_ready_to_build(root):
+    """Everything the wizard needs, in one call, including the re-read.
+
+    The vault changed under a state that was read before it did, so the
+    `Environment` handed back can only exist because `set_up_environment`
+    forgets the cached read -- twice: once so `resolve` sees the directory at
+    all, and once so the environment carries the workspace, because the page
+    it lands on fills a table from exactly that list.
+    """
+    service = DiscoveryService(root)
+    assert service.resolve("My_New_Env") is None
+
+    outcome, environment = service.set_up_environment(
+        "My New Env", EnvironmentSpec(tools=["python"]), "first-project"
+    )
+    assert outcome.ok
+    assert environment is not None
+    # Not what was typed: `workspace_dirname` decides the directory name, and
+    # re-deriving it at the call site would be a second copy of that rule.
+    assert environment.name == "My_New_Env"
+    assert environment.workspaces == ["first-project"]
+    assert environment.has_toml
+    assert environment.containerfile is not None
+    assert environment.spec.tools == ["python"]
+    assert (root / "My_New_Env" / "workspaces" / "first-project").is_dir()
+
+
+def test_a_first_workspace_is_optional(root):
+    outcome, environment = service_for(root).set_up_environment("solo", EnvironmentSpec())
+    assert outcome.ok
+    assert environment is not None
+    assert environment.workspaces == []
+    assert (root / "solo" / "workspaces").is_dir()
+
+
+def test_a_first_workspace_that_could_not_be_made_is_not_a_failure(root):
+    # The environment is there and it builds. Failing the whole act would send
+    # the reader looking for an environment that exists, and the Launch page
+    # makes workspaces as its day job -- so the reason is carried in `detail`.
+    outcome, environment = service_for(root).set_up_environment(
+        "solo", EnvironmentSpec(), "..."
+    )
+    assert outcome.ok
+    assert environment is not None
+    assert environment.workspaces == []
+    assert outcome.detail is not None
+    assert "no first workspace" in outcome.detail
+
+
+def test_a_name_already_taken_is_refused_with_nothing_written(root):
+    before = sorted(p.name for p in root.iterdir())
+    outcome, environment = service_for(root).set_up_environment("env-a", EnvironmentSpec())
+    assert not outcome.ok
+    assert environment is None
+    assert "already exists" in outcome.message
+    assert sorted(p.name for p in root.iterdir()) == before
+
+
+def service_for(root: Path) -> DiscoveryService:
+    return DiscoveryService(root)

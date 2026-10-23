@@ -67,12 +67,12 @@ it is shaped for.
 | `ahrymx.wf-record-yad` | desktop | Screen recording front end for wf-recorder, with a yad dialog | — | `wf-recorder`, `yad`; optional `slurp`, `jq`, `pulseaudio-utils`, `wl-clipboard`, `libnotify-bin` | wayland |
 | `ahrymx.kitty-plugins` | terminal | Kitty keybindings browser, as a kitten bound to a hotkey | — | `kitty`, `python3` | any |
 | `ahrymx.yazi` | terminal | Yazi file manager config, keymap, theme and eleven plugins | — | `yazi`; optional `wl-clipboard` | any |
+| `ahrymx.devpods` | devel | Textual TUI for rootless-podman development containers | — | `podman`, `python3`, `python3-venv`; optional `skopeo` | any |
 
 ### `tools/` — copied to `~/Programs`, invoked by hand
 
 | Package | Area | What it does | Needs | System packages | Surface |
 | --- | --- | --- | --- | --- | --- |
-| `ahrymx.devpods` | devel | Podman-backed per-project development containers | — | `podman`, `fzf` | any |
 | `ahrymx.nftables-generator` | network | Browser page that builds an nftables ruleset from a few answers | — | — | any |
 
 Each row is read from that package's `package.meta`, which is also what
@@ -152,9 +152,10 @@ error naming both candidates, rather than a guess.
 `bootstrap` takes as an argument. Nothing on disk is renamed:
 `home/ahrymx.waybar` still installs into `~/.config/waybar/`,
 `home/ahrymx.settuings` still ships the `settuings` module and the
-`settuings-run` binary, and `tools/ahrymx.devpods` installs to
-`~/Programs/devpods` — in your own home there is no upstream devpods to be
-confused with, and the prefix would be noise in a path you type.
+`settuings-run` binary, and `tools/ahrymx.nftables-generator` installs to
+`~/Programs/nftables-generator` — in your own home there is no upstream
+nftables generator to be confused with, and the prefix would be noise in a
+path you type.
 
 **Surface does not gate installation.** You install waybar from a TTY minutes
 after the OS finished, long before sway has ever run; if `surface: wayland`
@@ -212,12 +213,19 @@ for all of them; `system/` packages write outside the home directory, ask for
 `sudo` per command, and are not offered an `--uninstall`. See
 [Scopes](#scopes).
 
-**Link or copy.** `ahrymx.yazi`, `ahrymx.kitty-plugins`, `ahrymx.settuings` and
+**Link or copy.** `ahrymx.yazi`, `ahrymx.kitty-plugins`, `ahrymx.usb-notify` and
 `ahrymx.wf-record-yad` default to symlinking out of the checkout, so editing a
-file here takes effect immediately. `ahrymx.waybar` and the `tools/` packages
+file here takes effect immediately. `ahrymx.waybar` and the `tools/` package
 default to copying — a tool in `~/Programs` should keep working when the
-checkout moves. Either default can be overridden per run with `--copy` or
-`--link`, in every package, spelled the same way.
+checkout moves. Where there is a choice, the default is overridable per run with
+`--copy` or `--link`, spelled the same way everywhere.
+
+Two packages have no choice to offer. `ahrymx.settuings` and `ahrymx.devpods`
+build a virtualenv and generate their launcher from a heredoc, so there is
+nothing to copy and nothing to symlink. Both **refuse** `--copy` and `--link`
+non-zero, naming both flags, rather than accepting one and quietly doing the
+other thing — which is the only form of this the conformance tests can tell
+apart from a flag that works.
 
 **Nothing is overwritten.** Anything already at a destination is moved to
 `<name>.bak.<timestamp>` first. Re-running is a no-op: a destination whose
@@ -267,13 +275,21 @@ Both modes are derived from one declaration per installer, the same one its
 install and uninstall walk. That is what stops `--status` claiming something
 `--uninstall` then refuses to remove.
 
-**Nothing is put on `$PATH`.** A `tools/` package is copied to
-`~/Programs/<subject>` and invoked from there: `~/Programs/devpods/devpods`.
-`devpods` used to install a `~/.local/bin` symlink and a managed `~/.bashrc`
-block, which is the half of its installer that had to find its own lines again
-at uninstall time — and the half the scope deleted. A tool you run by hand
-needs neither, and a path you type is a smaller thing to be wrong about than a
-rc file somebody else also edits.
+**Nothing a `tools/` package places is put on `$PATH`.** It is copied to
+`~/Programs/<subject>` and invoked from there:
+`~/Programs/nftables-generator/index.html`. A tool you run by hand needs no
+symlink and no managed rc block, and a path you type is a smaller thing to be
+wrong about than an rc file somebody else also edits.
+
+`devpods` is the worked example of why that is a scope rule and not a repo
+rule. It lived here, was copied to `~/Programs/devpods`, and had its
+`~/.local/bin` symlink and managed `~/.bashrc` block deleted by the move. It
+has since become a Textual TUI, moved to `home/`, and writes a generated
+launcher to `~/.local/bin/devpods` again — because a `home/` package is
+installed rather than copied, and an application you launch from a desktop
+entry has to be on `$PATH`. It still writes nothing to your shell
+configuration: a generated file carrying a marker is reclaimable, and a block
+inside a file somebody else also edits is the thing that was not.
 
 **No package touches another package's files.** `ahrymx.waybar` needs
 `ahrymx.settuings` and `ahrymx.wf-record-yad` at runtime, so `package.meta`
@@ -339,37 +355,39 @@ contract, and each package's `check.sh` and test suite:
 ```
 $ ./check
 Lint:
-  shellcheck (44 files)        ok     12s
+  shellcheck (46 files)        ok      12s
   ruff                         ok      0s  All checks passed!
 Library:
-  lib/meta                     ok      3s  61 passed, 0 failed
+  lib/meta                     ok      4s  61 passed, 0 failed
   lib/pkgmgr                   ok      0s  46 passed, 0 failed
-  lib/payload                  ok      2s  166 passed, 0 failed
-  lib/install-tool             ok      1s  52 passed, 0 failed
-  bootstrap/status             ok      2s  41 passed, 0 failed
-  bootstrap/menu               ok     23s  61 passed, 0 failed
-  conformance/flags            ok      8s  239 passed, 0 failed
-  conformance/isolation        ok      1s  24 passed, 0 failed
-  conformance/conflicts        ok      1s  14 passed, 0 failed
-  conformance/waybar assets    ok      1s  34 passed, 0 failed, 0 skipped
-  conformance/check.sh         ok      9s  161 passed, 0 failed
-  conformance/readmes          ok      1s  177 passed, 0 failed
-  installer traces             ok     10s  installer traces: all 6 match
+  lib/payload                  ok      2s  178 passed, 0 failed
+  lib/install-tool             ok      1s  49 passed, 0 failed
+  bootstrap/status             ok      3s  41 passed, 0 failed
+  bootstrap/menu               ok      27s  61 passed, 0 failed
+  conformance/flags            ok      9s  273 passed, 0 failed
+  conformance/isolation        ok      3s  27 passed, 0 failed
+  conformance/conflicts        ok      1s  15 passed, 0 failed
+  conformance/waybar assets    ok      2s  34 passed, 0 failed, 0 skipped
+  conformance/check.sh         ok      11s  181 passed, 0 failed
+  conformance/readmes          ok      2s  203 passed, 0 failed
+  installer traces             ok      14s  installer traces: all 8 match
 Packages:
+  ahrymx.devpods check         ok      0s  0 error(s), 2 warning(s)
+  ahrymx.devpods test          ok      132s  550 passed in 130.59s (0:02:10)
   ahrymx.kitty-plugins check   ok      0s  0 error(s), 0 warning(s)
   ahrymx.kitty-plugins test    ok      0s  42 passed in 0.06s
-  ahrymx.settuings check       ok      2s  0 error(s), 0 warning(s)
-  ahrymx.settuings test        ok     57s  220 passed in 56.29s
+  ahrymx.settuings check       ok      1s  0 error(s), 0 warning(s)
+  ahrymx.settuings test        ok      70s  313 passed in 69.51s (0:01:09)
+  ahrymx.usb-notify check      ok      0s  0 error(s), 1 warning(s)
+  ahrymx.usb-notify test       ok      1s  24 passed in 0.01s
   ahrymx.waybar check          ok      0s  0 error(s), 0 warning(s)
-  ahrymx.waybar test           ok      1s  50 passed in 1.32s
+  ahrymx.waybar test           ok      1s  79 passed in 1.58s
   ahrymx.wf-record-yad check   ok      0s  0 error(s), 2 warning(s)
-  ahrymx.wf-record-yad test    ok     21s  Test Results: 51 passed, 0 failed
+  ahrymx.wf-record-yad test    ok      22s  Test Results: 51 passed, 0 failed
   ahrymx.yazi check            ok      0s  0 error(s), 1 warning(s)
-  ahrymx.devpods check         ok      0s  0 error(s), 1 warning(s)
-  ahrymx.devpods test          ok      1s  All tests passed successfully!
-  ahrymx.nftables-generator check ok   0s  0 error(s), 1 warning(s)
+  ahrymx.nftables-generator check ok      0s  0 error(s), 1 warning(s)
 
-27 passed, 0 skipped. All checks green.
+29 passed, 0 skipped. All checks green.
 ```
 
 A step's output is shown only when it fails. `./check <pkg>...` narrows it and
@@ -384,11 +402,13 @@ golden transcript per installer — the dry run, a real install into a scratch
 symlink, and the uninstall of each — then byte-compares. It is what makes
 changing an installer a checkable operation instead of a hope. Re-record
 deliberately with `lib/tests/test_installers.sh --update`, and read the diff:
-every line of it is a behaviour change. There is one trace for `tools/`, not
-one per tool, because there is one installer; `system/` has none, because a
-trace of it would need root.
+every line of it is a behaviour change. There is one trace per package, the
+`tools/` one included: `tools/` packages share a single installer, but each
+drives it with its own `package.meta` and its own payload, so a trace of one
+says nothing about the next. `system/` has none, because a trace of it would
+need root.
 
-**The `conformance/` steps** are the ones that keep seven packages feeling like
+**The `conformance/` steps** are the ones that keep eight packages feeling like
 one repo. They ask every installer every shared flag, hold every `check.sh` to
 one reporting contract, read the seven sections of every README, assert no
 package's payload or code reaches into another package's directory, and prove

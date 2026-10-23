@@ -1,0 +1,16 @@
+[
+  {
+    "Type": "Images",
+    "Total": 4,
+    "Active": 2,
+    "Size": "1.7GB",
+    "Reclaimable": "340MB (20%)"
+  },
+  {
+    "Type": "Containers",
+    "Total": 1,
+    "Active": 0,
+    "Size": "512kB",
+    "Reclaimable": "512kB (100%)"
+  }
+]

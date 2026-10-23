@@ -1,0 +1,26 @@
+# >>> devpods generated >>>
+# Everything between these markers is rendered from devpods.toml. Edit the
+# answers there, not these lines: the block is re-rendered whole and anything
+# written inside it is lost. Everything BELOW the closing marker is yours and
+# is never touched.
+FROM {base}
+
+ARG USERNAME={container_user}
+ARG USER_UID={uid}
+ARG USER_GID={gid}
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+{apt_block}
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# A non-root user whose uid matches the host's, because the run uses
+# --userns=keep-id: files created in /workspace must belong to you on the host.
+RUN groupadd --gid $USER_GID $USERNAME \
+    && useradd --uid $USER_UID --gid $USER_GID -m -s /bin/bash $USERNAME \
+    && install -d -o $USER_UID -g $USER_GID /workspace
+
+USER $USERNAME
+WORKDIR /workspace
+# <<< devpods generated <<<

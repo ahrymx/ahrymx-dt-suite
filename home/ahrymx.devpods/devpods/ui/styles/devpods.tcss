@@ -1,0 +1,651 @@
+/* =============================================================================
+   DEVPODS - TUI stylesheet
+
+   One stylesheet, loaded through `App.CSS_PATH`. A view declares no
+   DEFAULT_CSS: an app stylesheet outranks a widget's DEFAULT_CSS whatever the
+   selectors say, so a copy in a view would not be a fallback, it would be a
+   rule that never applies. The two widgets that do carry DEFAULT_CSS
+   (StatusCard, Sidebar) are re-declared here for the same reason -- this file
+   is where their appearance is decided.
+   ============================================================================= */
+
+Screen {
+    background: $background;
+    color: $text;
+    scrollbar-background: transparent;
+    scrollbar-color: $surface-lighten-2;
+    scrollbar-color-hover: $primary;
+    scrollbar-color-active: $primary-lighten-1;
+}
+
+VerticalScroll {
+    scrollbar-background: transparent;
+    scrollbar-color: $surface-lighten-2;
+    scrollbar-color-hover: $primary;
+    scrollbar-color-active: $primary-lighten-1;
+}
+
+/* -- Header & Footer -------------------------------------------------------- */
+
+Header {
+    dock: top;
+    height: 3;
+    padding-left: 30;
+    background: $surface-darken-2;
+    color: $text;
+    border-bottom: solid $primary 35%;
+}
+
+HeaderIcon {
+    display: none;
+}
+
+HeaderTitle {
+    text-style: bold;
+    color: $primary-lighten-2;
+}
+
+Footer {
+    background: $surface-darken-2;
+    color: $text-muted;
+    border-top: solid $primary 30%;
+    height: 1;
+}
+
+Footer > .footer--key {
+    background: $surface-lighten-1;
+    color: $primary-lighten-2;
+    text-style: bold;
+}
+
+Footer > .footer--description {
+    color: $text-muted;
+}
+
+/* -- Sidebar ---------------------------------------------------------------- */
+
+Sidebar {
+    width: 30;
+    dock: left;
+    background: $surface-darken-1;
+    border-right: solid $primary 30%;
+    padding: 0;
+}
+
+Sidebar #sidebar-brand-box {
+    height: auto;
+    padding: 1 2;
+    border-bottom: solid $primary 30%;
+    margin-bottom: 1;
+    background: $surface-darken-2;
+}
+
+Sidebar #brand-title-row {
+    height: 1;
+}
+
+Sidebar #sidebar-app-title {
+    width: 1fr;
+    text-style: bold;
+    color: $primary-lighten-2;
+}
+
+Sidebar #sidebar-app-badge {
+    width: auto;
+    color: $text-muted;
+}
+
+Sidebar #sidebar-app-subtitle {
+    width: 1fr;
+    color: $text-muted;
+}
+
+Sidebar #sidebar-list {
+    height: 1fr;
+    background: transparent;
+    border: none;
+    padding: 0 1;
+}
+
+Sidebar #sidebar-list:focus {
+    border: none;
+}
+
+Sidebar OptionList > .option-list--option {
+    padding: 0 1;
+    color: $text;
+}
+
+/* Section headings are drawn as disabled options, so this is what makes them
+   read as headings rather than as rows you failed to click. */
+Sidebar OptionList > .option-list--option-disabled {
+    color: $primary 60%;
+    text-style: bold;
+}
+
+Sidebar OptionList > .option-list--option-hover {
+    background: $surface-lighten-1 40%;
+}
+
+Sidebar OptionList > .option-list--option-highlighted {
+    background: $primary 25%;
+    text-style: bold;
+}
+
+Sidebar:focus-within OptionList > .option-list--option-highlighted {
+    background: $primary 40%;
+    color: $text;
+}
+
+/* The two facts the whole app depends on: which root is being read, and
+   whether podman answered. Docked at the bottom so they are never scrolled
+   away from. */
+Sidebar #sidebar-footer-box {
+    height: auto;
+    dock: bottom;
+    padding: 1 2;
+    border-top: solid $primary 30%;
+    background: $surface-darken-2;
+}
+
+Sidebar #sidebar-root-label {
+    width: 1fr;
+    height: auto;
+    color: $text-muted;
+}
+
+Sidebar #sidebar-engine-label {
+    width: 1fr;
+    height: auto;
+    color: $primary-lighten-1;
+}
+
+/* -- The right-hand window -------------------------------------------------- */
+
+#right-window {
+    height: 1fr;
+    width: 1fr;
+    background: $background;
+}
+
+#main-content {
+    height: 1fr;
+    background: $background;
+}
+
+/* -- The tab ribbon --------------------------------------------------------- */
+
+SubCategoryRibbon {
+    height: auto;
+    dock: top;
+    background: $surface-darken-2;
+    border-bottom: solid $primary 35%;
+    padding: 0 1;
+}
+
+SubCategoryRibbon #ribbon-row {
+    height: auto;
+}
+
+/* A HorizontalScroll rather than a Horizontal so a domain with more tabs than
+   fit scrolls instead of clipping the last one off the edge. */
+SubCategoryRibbon #ribbon-tabs {
+    height: auto;
+    width: 1fr;
+    scrollbar-size-horizontal: 0;
+}
+
+/* One group per domain, all of them composed once and all but the active one
+   hidden. Hiding rather than re-mounting is not a style choice: a widget removed
+   while the test harness is waiting for it to drain its queue never answers, and
+   every navigation test times out at once. See the widget's docstring. */
+SubCategoryRibbon .pill-group {
+    display: none;
+    height: auto;
+    width: auto;
+}
+
+SubCategoryRibbon .pill-group.active {
+    display: block;
+}
+
+SubCategoryRibbon Button.ribbon-pill {
+    height: 1;
+    min-width: 6;
+    padding: 0 1;
+    margin-right: 1;
+    border: none;
+    background: transparent;
+    color: $text-muted;
+    text-style: none;
+}
+
+SubCategoryRibbon Button.ribbon-pill:hover {
+    color: $text;
+    background: $surface-lighten-1 40%;
+}
+
+SubCategoryRibbon Button.ribbon-pill.-active {
+    color: $primary-lighten-2;
+    background: $primary 25%;
+    text-style: bold;
+}
+
+SubCategoryRibbon #ribbon-description {
+    width: 1fr;
+    height: 1;
+    color: $text-muted;
+    padding: 0 1;
+}
+
+/* -- Views ------------------------------------------------------------------ */
+
+DevpodsView {
+    padding: 1 1 1 2;
+    height: 1fr;
+}
+
+.view-body {
+    height: auto;
+}
+
+.view-header {
+    height: auto;
+    margin-bottom: 1;
+    padding: 0 1;
+    border-left: thick $primary;
+}
+
+.view-heading {
+    width: 1fr;
+    height: auto;
+    text-style: bold;
+    color: $primary-lighten-2;
+}
+
+.view-subheading {
+    width: 1fr;
+    height: auto;
+    color: $text-muted;
+}
+
+.view-placeholder {
+    width: 1fr;
+    height: auto;
+    color: $text-muted;
+    padding: 0 1;
+}
+
+/* What a view shows instead of itself when its probe raised. */
+.view-error {
+    height: auto;
+    padding: 1;
+    margin-bottom: 1;
+    background: $error 12%;
+    border-left: thick $error;
+    color: $text;
+}
+
+.view-error Label {
+    width: 1fr;
+    height: auto;
+}
+
+/* -- Cards ------------------------------------------------------------------ */
+
+StatusCard {
+    background: $surface;
+    border: none;
+    border-left: thick $primary 50%;
+    padding: 0 1 1 1;
+    margin-bottom: 1;
+    height: auto;
+}
+
+StatusCard:focus-within {
+    border-left: thick $primary;
+    background: $surface-lighten-1 6%;
+}
+
+StatusCard > CollapsibleTitle {
+    background: transparent;
+    color: $primary-lighten-1;
+    text-style: bold;
+    padding: 0 1;
+    height: 1;
+}
+
+StatusCard > CollapsibleTitle:hover {
+    color: $primary-lighten-2;
+    background: $surface-lighten-1 15%;
+}
+
+StatusCard > Contents {
+    padding: 1 1 0 1;
+}
+
+StatusCard .card-title {
+    display: none;
+}
+
+/* -- Labels inside a card --------------------------------------------------- */
+
+/* The name of a field, to the left of the control. A fixed width rather than
+   `auto`: these sit in `.actions-row`, which wraps, and labels of three
+   different widths down one card read as three different cards. Three rows
+   high and centred, to line up with the Input beside it. */
+.field-label {
+    width: 20;
+    height: 3;
+    content-align: left middle;
+    color: $text;
+    text-style: bold;
+}
+
+.field-hint {
+    width: 1fr;
+    height: auto;
+    color: $text-muted;
+    margin-bottom: 1;
+}
+
+.field-warning {
+    width: 1fr;
+    height: auto;
+    color: $warning-lighten-1;
+    margin-bottom: 1;
+}
+
+.field-error {
+    width: 1fr;
+    height: auto;
+    color: $error-lighten-2;
+    margin-bottom: 1;
+}
+
+/* Two uses, one look: the command devpods would run -- the old `--dry-run`,
+   which is now simply what the page says -- and the Mounts page's spelled-out
+   mount under the table. Monospace is the terminal's anyway; what both need is
+   to be unmistakably a literal and to wrap rather than be truncated, because
+   an argv and a mount spec are long and every part of them matters. */
+.code-line {
+    width: 1fr;
+    height: auto;
+    padding: 1;
+    margin-bottom: 1;
+    background: $surface-darken-2;
+    border-left: thick $success 60%;
+    color: $text;
+}
+
+/* A generated Containerfile block, shown before it is written, and the Local
+   page's `podman image inspect` fields. Capped and scrollable rather than
+   `height: auto`: the block is 34 lines, and a card that tall pushes the
+   controls that act on it off the bottom of the page. */
+.code-block {
+    width: 1fr;
+    height: auto;
+    max-height: 16;
+    overflow-y: auto;
+    padding: 1;
+    margin-bottom: 1;
+    background: $surface-darken-2;
+    border-left: thick $primary 60%;
+    color: $text-muted;
+}
+
+/* -- Controls --------------------------------------------------------------- */
+
+.actions-row {
+    layout: wrap;
+    height: auto;
+    min-height: 3;
+    align: left top;
+}
+
+.actions-row Button {
+    margin-right: 1;
+    min-width: 8;
+    padding: 0;
+}
+
+.actions-row Input {
+    width: 1fr;
+    max-width: 36;
+    margin-right: 1;
+}
+
+Button {
+    min-width: 12;
+    height: 3;
+    background: $surface;
+    color: $text;
+    border: round $surface-lighten-2 50%;
+    content-align: center middle;
+    text-style: bold;
+}
+
+Button:hover {
+    background: $surface-lighten-1;
+    color: $text;
+    border: round $primary;
+}
+
+Button:focus {
+    border: round $primary;
+    color: $primary-lighten-2;
+    background: $surface-lighten-1;
+}
+
+Button.-primary {
+    background: $surface;
+    color: $primary-lighten-2;
+    border: round $primary 70%;
+}
+
+Button.-success {
+    background: $surface;
+    color: $success-lighten-2;
+    border: round $success 70%;
+}
+
+Button.-error {
+    background: $surface;
+    color: $error-lighten-2;
+    border: round $error 70%;
+}
+
+Button:disabled {
+    color: $text-disabled;
+    border: round $surface-lighten-2 30%;
+    text-style: none;
+}
+
+Input {
+    background: $surface-darken-2;
+    border: round $surface-lighten-2 50%;
+    color: $text;
+    height: 3;
+}
+
+Input:focus {
+    border: round $primary;
+}
+
+DataTable {
+    height: auto;
+    max-height: 16;
+    margin-bottom: 1;
+    background: $surface-darken-2;
+    border: round $primary 30%;
+    scrollbar-background: transparent;
+    scrollbar-color: $surface-lighten-2;
+    scrollbar-color-hover: $primary;
+    scrollbar-color-active: $primary-lighten-1;
+}
+
+DataTable > .datatable--header {
+    background: $surface-darken-1;
+    text-style: bold;
+    color: $primary-lighten-1;
+    border-bottom: solid $primary 40%;
+}
+
+/* The environment list, which is the same widget with a different job: it is
+   never the tallest thing on its page, because the card under it is about
+   whichever row is current. Lower than the general cap so that card is on
+   screen with it rather than below the fold.
+
+   One type selector each, so the later rule wins: `EnvironmentList` is a
+   `DataTable`, and Textual scores both at the same specificity. */
+EnvironmentList {
+    max-height: 10;
+}
+
+DataTable > .datatable--cursor {
+    background: $primary 35%;
+    color: $text;
+    text-style: bold;
+}
+
+/* A build's or a pull's output. Fixed height rather than `auto`: a `podman
+   build` prints hundreds of lines, and a card that grows with them pushes
+   everything else off the page while you are watching it. One rule for both
+   logs: they are the same widget doing the same job on three pages -- one
+   `StreamLog`, mounted three times -- and a second declaration is how they
+   come to look different. */
+#log-build, #log-pull, #log-rebuild {
+    height: 14;
+    margin-bottom: 1;
+    background: $surface-darken-2;
+    border: round $primary 30%;
+    color: $text-muted;
+}
+
+/* -- Chips: one button per thing you could choose ---------------------------- */
+
+/* Narrower than a `Button` wants to be, because these come in a row of as many
+   as there are tool sets, and a 12-column minimum turns eight of them into
+   four rows of whitespace.
+
+   There used to be an `.env-chip` here too, one per environment, drawn by
+   `EnvironmentChooser`. Three pages have one list shape instead -- see
+   `ui/widgets/env_list.py` -- and the chooser's own reason for not being a
+   table expired when `prevent` arrived. */
+.tool-chip {
+    min-width: 6;
+    height: 3;
+    padding: 0 1;
+    margin-right: 1;
+}
+
+/* -- The raw editor --------------------------------------------------------- */
+
+/* Tall enough to hold a Containerfile's worth of lines, and no taller: it
+   shares a `.dialog-wide` window with the two lines that say what saving it
+   does, and `.dialog`'s own `max-height: 80%` is what stops the pair
+   overflowing a short terminal. It was a card on the page once, which is the
+   reason the editor is a window now: twenty rows under three other cards meant
+   scrolling past what you came to read to reach what you came to edit. */
+#editor-raw {
+    height: 20;
+    margin-bottom: 1;
+    background: $surface-darken-2;
+    border: round $primary 30%;
+}
+
+/* -- Dialogs ---------------------------------------------------------------- */
+
+/* The dimmed ground is the whole point of a modal: it says the page behind is
+   not accepting input, which is the one thing a dialog has to communicate
+   before it is read. */
+ModalScreen {
+    align: center middle;
+    background: rgba(0, 0, 0, 0.7);
+}
+
+.dialog {
+    width: 72;
+    max-width: 90%;
+    height: auto;
+    max-height: 80%;
+    padding: 1 2;
+    background: $surface;
+    border: round $primary;
+}
+
+/* The migration report, which is a list of someone's own lines and so has no
+   length this can assume. */
+.dialog-wide {
+    width: 92;
+}
+
+.dialog-body {
+    height: auto;
+    max-height: 24;
+    margin-bottom: 1;
+}
+
+/* The question itself: the only line in a dialog that is read before the
+   buttons are looked at, so it is the only one in the heading colour. */
+.dialog-question {
+    width: 1fr;
+    height: auto;
+    margin-bottom: 1;
+    text-style: bold;
+    color: $primary-lighten-2;
+}
+
+.dialog-section {
+    width: 1fr;
+    height: auto;
+    margin-top: 1;
+    text-style: bold;
+    color: $text;
+}
+
+.dialog .actions-row {
+    align: right top;
+}
+
+/* -- The new-environment wizard --------------------------------------------- */
+
+/* All four steps are mounted at once and shown or hidden by `display`, for the
+   reason in `ui/dialogs/new_env.py`: a widget removed while Textual's test
+   harness waits for it never answers. So these are plain columns -- the
+   dialog's own body is what scrolls, and a step that scrolled inside it would
+   give the reader two scrollbars for one page of fields. */
+.wizard-step {
+    width: 1fr;
+    height: auto;
+}
+
+/* The review, which is the only place in the program showing a record that
+   does not exist yet. Set back from the fields above it so it reads as a
+   summary rather than as more things to fill in. */
+#wizard-review {
+    width: 1fr;
+    height: auto;
+    margin-top: 1;
+    padding: 0 1;
+    color: $text;
+    background: $surface-darken-1;
+}
+
+/* The one button in the program whose label changes length. `.actions-row
+   Button` caps these at `min-width: 8`, which fits "Next" and clips "Create"
+   to `Crea` -- found in a screenshot, and invisible to every assertion about
+   the label, because the label is correct and only the box is wrong. Sized for
+   the longer of the two, which also stops the row shifting on the last step. */
+#btn-wizard-next {
+    min-width: 10;
+}
+
+/* One row kept whether or not there is a problem: a line that appears only
+   when something is wrong moves the buttons out from under the pointer at the
+   moment the reader is about to press one. */
+#wizard-error {
+    width: 1fr;
+    height: auto;
+    min-height: 1;
+}

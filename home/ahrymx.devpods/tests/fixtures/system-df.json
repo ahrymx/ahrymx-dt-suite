@@ -1,0 +1,29 @@
+[
+  {
+    "Type": "Images",
+    "Total": 3,
+    "Active": 1,
+    "Size": "494.4MB",
+    "RawSize": 494406860,
+    "Reclaimable": "81.6MB (16%)",
+    "RawReclaimable": 81579212
+  },
+  {
+    "Type": "Containers",
+    "Total": 2,
+    "Active": 1,
+    "Size": "16.4kB",
+    "RawSize": 16400,
+    "Reclaimable": "8.2kB (50%)",
+    "RawReclaimable": 8200
+  },
+  {
+    "Type": "Local Volumes",
+    "Total": 0,
+    "Active": 0,
+    "Size": "0B",
+    "RawSize": 0,
+    "Reclaimable": "0B (0%)",
+    "RawReclaimable": 0
+  }
+]

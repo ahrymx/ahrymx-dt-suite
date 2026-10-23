@@ -1,0 +1,44 @@
+# devpods per-environment configuration.
+#
+# Read and written by the devpods TUI. Plain TOML: nothing here is ever
+# evaluated as shell, which is the difference from the devpods.conf this
+# replaced. Every key below is one the TUI can set for you.
+
+# Username inside the container. Must match ARG USERNAME in the generated
+# Containerfile block -- which it does, because both come from this value.
+# Setting it is what enables credential mounting.
+container_user = "youruser"
+
+# Mount ~/.claude and ~/.gemini from the host so Claude Code and the Gemini
+# CLI find existing auth tokens instead of asking you to log in again.
+auto_mount_credentials = true
+
+# The base image the generated Containerfile block FROMs. "Set as base image"
+# on the Images page writes this key and re-renders the block; nothing edits
+# the FROM line in place.
+base = "debian:trixie-slim"
+
+# Named groups of apt packages for the generated block. devpods defines
+# "build", "python", "node" and "search"; a name it does not know is reported
+# on the Containerfile page rather than quietly installing nothing.
+tools = ["python", "build"]
+
+# Extra apt packages for the generated block, beyond the ones it always
+# installs (ca-certificates, curl, git, less) and whatever the tool sets above
+# add. Duplicates are collapsed, so naming something twice is harmless.
+apt_packages = ["ripgrep", "fd-find"]
+
+# Further bind mounts, beyond the workspace and the credential dirs. Written
+# as answers rather than as `-v` strings: source, target, and options.
+# `$HOME` and `$CONTAINER_USERNAME` are expanded; nothing else is.
+[[mounts]]
+source = "$HOME/.ssh"
+target = "/home/$CONTAINER_USERNAME/.ssh"
+options = "z,ro"
+label = "ssh keys, read-only"
+
+[[mounts]]
+source = "$HOME/.npm"
+target = "/home/$CONTAINER_USERNAME/.npm"
+options = "z"
+label = "npm cache"

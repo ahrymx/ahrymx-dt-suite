@@ -1,0 +1,16 @@
+# devpods per-environment configuration for TUI-dev
+# Sourced by devpods at launch time. Bash syntax; arrays are supported.
+
+# Username inside the container (must match ARG USERNAME in the Containerfile).
+# Setting this enables automatic credential mounting from the host.
+CONTAINER_USERNAME="youruser"
+
+# Mount ~/.claude and ~/.gemini from the host into the container so Claude Code
+# and the Antigravity CLI pick up existing auth tokens without re-authentication.
+# Set to "false" to opt out for this environment.
+AUTO_MOUNT_CREDENTIALS="true"
+
+# Uncomment and extend to add further volume mounts beyond the workspace and
+# credential dirs, e.g. a shared ~/.ssh or a local package cache:
+# EXTRA_MOUNTS+=("-v" "$HOME/.ssh:/home/$CONTAINER_USERNAME/.ssh:z,ro")
+# EXTRA_MOUNTS+=("-v" "$HOME/.npm:/home/$CONTAINER_USERNAME/.npm:z")

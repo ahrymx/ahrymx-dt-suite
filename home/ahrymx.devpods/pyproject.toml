@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "devpods"
+version = "1.0.0"
+description = "A Textual TUI for rootless-podman development environments: Containerfiles, mounts, images and updates"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "textual>=8.0.0",
+    "rich>=13.0.0",
+    "pydantic>=2.0.0",
+    # Reading TOML is stdlib (`tomllib`, 3.11+, and this package targets 3.10
+    # only for the lint config -- the installer builds on Debian 13's 3.13).
+    # Writing it is not, and devpods writes `devpods.toml` from the answers the
+    # TUI collects. A dependency rather than a hand-rolled serialiser because
+    # the hard part of emitting TOML is escaping strings correctly, and a mount
+    # path is user input: a Windows-style backslash or a quote in a directory
+    # name would produce a file that `tomllib` then refuses to read back.
+    #
+    # Not an apt package and not in `package.meta`'s `deps`: it installs into
+    # this package's own virtualenv exactly as textual, rich and pydantic do.
+    "tomli-w>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.20.0",
+]
+
+[project.scripts]
+devpods = "devpods.cli:main"
+
+# Say which packages exist rather than letting setuptools guess.
+#
+# Flat-layout auto-discovery refuses to build when it finds more than one
+# top-level package candidate, and it treats any directory that is not on its
+# own exclusion list as one. `tests/` and `build/` are on that list; `legacy/`
+# -- the 0.1.0 bash devpods, kept as a fingerprint for reclaiming the
+# tools/-era install -- is not, so without this the build dies with "Multiple
+# top-level packages discovered in a flat-layout: ['legacy', 'devpods']".
+[tool.setuptools.packages.find]
+include = ["devpods*"]
+
+[tool.setuptools.package-data]
+# The stylesheet and the templates are read at runtime from inside the
+# installed package, so they have to be shipped. MANIFEST.in repeats this for
+# the sdist; check.sh asserts the two agree, because a file listed in one and
+# not the other is missing from exactly one of the two install paths.
+devpods = ["**/*.tcss", "templates/*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+# The tests do `from devpods...` with no path setup, so without this they pass
+# only under `python3 -m pytest` -- the -m form prepends the cwd to sys.path
+# and plain `pytest` does not. Same one-line fix as ahrymx.settuings, and the
+# same reason: which suites pass must not depend on how they were invoked.
+pythonpath = [".", "tests"]  # "tests" so a test can import ui_helpers
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]

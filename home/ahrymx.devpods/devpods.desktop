@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Dev Containers (devpods)
+GenericName=Development Containers
+Comment=Launch and manage rootless Podman development environments
+Exec=foot --app-id=devpods -T "devpods" -e devpods
+Icon=utilities-terminal
+Terminal=false
+Type=Application
+Categories=Development;System;
+StartupNotify=true

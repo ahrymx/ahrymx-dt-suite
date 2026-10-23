@@ -1,0 +1,120 @@
+PACKAGE ahrymx.nftables-generator
+
+== DRYRUN ==
+    Installing ahrymx.nftables-generator (mode: copy)...
+      would: mkdir -p -- @SCRATCH@/clean/programs
+      copying @REPO@/tools/ahrymx.nftables-generator/payload -> @SCRATCH@/clean/programs/nftables-generator
+      would: cp -R -- @REPO@/tools/ahrymx.nftables-generator/payload @SCRATCH@/clean/programs/nftables-generator
+    ahrymx.nftables-generator installed at: @SCRATCH@/clean/programs/nftables-generator
+    Not on $PATH by design -- run it from there when you need it.
+  [filesystem after dry-run]
+    [@SCRATCH@/clean/programs]
+        (nothing)
+
+== INSTALL ==
+    Installing ahrymx.nftables-generator (mode: copy)...
+      copying @REPO@/tools/ahrymx.nftables-generator/payload -> @SCRATCH@/clean/programs/nftables-generator
+    ahrymx.nftables-generator installed at: @SCRATCH@/clean/programs/nftables-generator
+    Not on $PATH by design -- run it from there when you need it.
+  [@SCRATCH@/clean/programs]
+    d @SCRATCH@/clean/programs/nftables-generator
+    f @SCRATCH@/clean/programs/nftables-generator/nftables-generator.html
+
+== REINSTALL ==
+    Installing ahrymx.nftables-generator (mode: copy)...
+      copying @REPO@/tools/ahrymx.nftables-generator/payload -> @SCRATCH@/clean/programs/nftables-generator
+    ahrymx.nftables-generator installed at: @SCRATCH@/clean/programs/nftables-generator
+    Not on $PATH by design -- run it from there when you need it.
+  [@SCRATCH@/clean/programs]
+    d @SCRATCH@/clean/programs/nftables-generator
+    f @SCRATCH@/clean/programs/nftables-generator/nftables-generator.html
+
+== UNINSTALL ==
+    Uninstalling ahrymx.nftables-generator from @SCRATCH@/clean/programs/nftables-generator...
+      removed @SCRATCH@/clean/programs/nftables-generator
+    Uninstall finished: 1 removed, 0 kept.
+  [@SCRATCH@/clean/programs]
+
+== STATUS ==
+  [before anything is installed]
+    ahrymx.nftables-generator install state:
+      absent    dir    @SCRATCH@/status/programs/nftables-generator
+    status: absent (0 of 1 installed)
+    [exit 1]
+  [after a clean install]
+    ahrymx.nftables-generator install state:
+      installed dir    @SCRATCH@/status/programs/nftables-generator
+    status: installed (1 of 1 installed)
+  [after installing again]
+    ahrymx.nftables-generator install state:
+      installed dir    @SCRATCH@/status/programs/nftables-generator
+    status: installed (1 of 1 installed)
+  [after uninstalling]
+    ahrymx.nftables-generator install state:
+      absent    dir    @SCRATCH@/status/programs/nftables-generator
+    status: absent (0 of 1 installed)
+    [exit 1]
+  [over a file of the user's at @SCRATCH@/status-modified/programs/nftables-generator/nftables-generator.html]
+    ahrymx.nftables-generator install state:
+      modified  dir    @SCRATCH@/status-modified/programs/nftables-generator
+    status: partial (0 of 1 installed)
+    [exit 2]
+  [and what it would place]
+    ahrymx.nftables-generator would place:
+      dir    @SCRATCH@/status-modified/programs/nftables-generator <- @REPO@/tools/ahrymx.nftables-generator/payload
+
+== PREEXISTING ==
+  [seeded]
+    f @SCRATCH@/seeded/programs/nftables-generator/nftables-generator.html (content: do not eat me)
+  [install transcript]
+    Installing ahrymx.nftables-generator (mode: copy)...
+      backing up existing @SCRATCH@/seeded/programs/nftables-generator to @SCRATCH@/seeded/programs/nftables-generator.bak.@STAMP@
+      copying @REPO@/tools/ahrymx.nftables-generator/payload -> @SCRATCH@/seeded/programs/nftables-generator
+    ahrymx.nftables-generator installed at: @SCRATCH@/seeded/programs/nftables-generator
+    Not on $PATH by design -- run it from there when you need it.
+  [filesystem]
+    [@SCRATCH@/seeded/programs]
+      d @SCRATCH@/seeded/programs/nftables-generator
+      d @SCRATCH@/seeded/programs/nftables-generator.bak.@STAMP@
+      f @SCRATCH@/seeded/programs/nftables-generator.bak.@STAMP@/nftables-generator.html
+      f @SCRATCH@/seeded/programs/nftables-generator/nftables-generator.html
+  [backed-up contents]
+    (nothing was backed up)
+  [uninstall transcript]
+    Uninstalling ahrymx.nftables-generator from @SCRATCH@/seeded/programs/nftables-generator...
+      removed @SCRATCH@/seeded/programs/nftables-generator
+    Uninstall finished: 1 removed, 0 kept.
+  [filesystem]
+    [@SCRATCH@/seeded/programs]
+      d @SCRATCH@/seeded/programs/nftables-generator.bak.@STAMP@
+      f @SCRATCH@/seeded/programs/nftables-generator.bak.@STAMP@/nftables-generator.html
+  [foreign file still intact]
+    yes
+
+== UNINSTALL-FOREIGN ==
+  [seeded]
+    f @SCRATCH@/foreign/programs/nftables-generator/nftables-generator.html
+  [uninstall transcript]
+    Uninstalling ahrymx.nftables-generator from @SCRATCH@/foreign/programs/nftables-generator...
+      kept @SCRATCH@/foreign/programs/nftables-generator (not installed by this repo, or locally modified)
+    Uninstall finished: 0 removed, 1 kept.
+  [filesystem -- must be unchanged from seeded]
+    [@SCRATCH@/foreign/programs]
+      d @SCRATCH@/foreign/programs/nftables-generator
+      f @SCRATCH@/foreign/programs/nftables-generator/nftables-generator.html
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --link]
+    Installing ahrymx.nftables-generator (mode: link)...
+      linking @SCRATCH@/othermode/programs/nftables-generator -> @REPO@/tools/ahrymx.nftables-generator/payload
+    ahrymx.nftables-generator installed at: @SCRATCH@/othermode/programs/nftables-generator
+    Not on $PATH by design -- run it from there when you need it.
+  [filesystem]
+    [@SCRATCH@/othermode/programs]
+      l @SCRATCH@/othermode/programs/nftables-generator -> @REPO@/tools/ahrymx.nftables-generator/payload
+  [uninstall transcript]
+    Uninstalling ahrymx.nftables-generator from @SCRATCH@/othermode/programs/nftables-generator...
+      removed @SCRATCH@/othermode/programs/nftables-generator
+    Uninstall finished: 1 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/programs]

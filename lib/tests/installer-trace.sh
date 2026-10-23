@@ -51,21 +51,23 @@ PKG_DIR="$(meta_dir "$pkg")" \
 # vary between runs and must not appear in a golden file.
 # ---------------------------------------------------------------------------
 normalise() {
-    # 1. Strip ANSI colour. It is presentation, not behaviour, and devpods
-    #    emits it regardless of NO_COLOR/TERM (worth fixing separately).
+    # 1. Strip ANSI colour. It is presentation, not behaviour, and these
+    #    installers emit it regardless of NO_COLOR/TERM (worth fixing
+    #    separately -- it was offered as its own change and declined).
     # 2. Rewrite the varying paths and timestamps.
-    # 3. Collapse devpods' dependency report: it describes the host, not the
-    #    installer, so leaving it in would make the golden unusable on any
-    #    other machine (it prints the local fzf version).
+    #
+    # There used to be a third arm here collapsing a `==> Checking
+    # Dependencies:` block, which the bash devpods printed with the local fzf
+    # version in it. Nothing emits that string any more, and a dead arm in a
+    # normaliser is worse than no arm: the next installer to print that header
+    # would have its output silently swallowed instead of diffed.
     sed -e 's/\x1b\[[0-9;]*[A-Za-z]//g' \
         -e "s|$scratch|@SCRATCH@|g" \
         -e "s|$REPO|@REPO@|g" \
         -e 's|\.bak\.[0-9]\{8\}-[0-9]\{6\}|.bak.@STAMP@|g' \
         -e 's|[0-9]\{8\}-[0-9]\{6\}|@STAMP@|g' \
-        -e '/==> Checking Dependencies:/,/^[[:space:]]*$/c\
-@HOST-DEPENDENCY-CHECK@' \
     | awk '
-        # 4. An installers dependency report says which tools this machine
+        # 3. A dependency report says which tools this machine
         #    happens to have: jq is in /usr/bin here and absent from
         #    debian:trixie-slim, so the number of warning lines is a property
         #    of the host, not of the installer. A whole run of them collapses
@@ -134,6 +136,15 @@ SUPPORTS_STATUS=0
 # provides seed_installed(), which fabricates the layout an install would
 # have left, so --uninstall can be traced without ever building anything.
 SUPPORTS_INSTALL=1
+
+# The subject: the package name without the repo-internal `ahrymx.` prefix, and
+# so the name of the app directory, the launcher and the crash-log directory for
+# a venv-shaped package. Derived rather than declared -- it was three hardcoded
+# "settuings" strings in the SUPPORTS_INSTALL=0 sections until devpods became
+# the second package to take that path, at which point those sections were
+# seeding files in a directory its uninstall never looks at, and the golden
+# recorded a scenario that tested nothing.
+subject="${pkg#ahrymx.}"
 
 # Most of these installers can either symlink or copy, and the sequences above
 # only ever exercise whichever is the default. That matters for uninstall:
@@ -208,21 +219,46 @@ configure() {
             SEED_FOREIGN="$base/config/systemd/user/usb-notify.service"
             ;;
         ahrymx.devpods)
-            # A tools/ package, so this traces lib/install-tool.sh -- the one
-            # installer the whole scope shares. One trace covers the mechanism;
-            # a second tool would record the same transcript with a different
+            # devpods was a tools/ package and this profile traced
+            # lib/install-tool.sh through it. It is a home/ package now -- a
+            # Textual TUI with a virtualenv -- so it is traced the way
+            # ahrymx.settuings is, and lib/install-tool.sh is covered by
+            # ahrymx.nftables-generator below instead.
+            #
+            # Install is not traced: it builds a Python venv, which is slow and
+            # needs the network. Uninstall is, because it is the half that
+            # removes things, and seed_installed() can fabricate its input.
+            SUPPORTS_INSTALL=0
+            SUPPORTS_STATUS=1
+            # --copy and --link are refused by this installer, so there is no
+            # other mode to trace: OTHER_MODE_ARGS stays empty.
+            #
+            # --terminal is passed so detect_terminal's answer, which depends on
+            # which terminal emulators the host has, stays out of the golden.
+            INSTALL_ARGS=(-y --bin-dir "$base/bin" --app-dir "$base/data/devpods" \
+                          --desktop-dir "$base/applications" --terminal "foot -e")
+            UNINSTALL_ARGS=(--uninstall -y --bin-dir "$base/bin" \
+                            --app-dir "$base/data/devpods" \
+                            --desktop-dir "$base/applications")
+            TRACE_DIRS=("$base/bin" "$base/data" "$base/applications")
+            ;;
+        ahrymx.nftables-generator)
+            # The tools/ trace. This profile is devpods' old one, renamed: it
+            # exercises lib/install-tool.sh, the one installer the whole scope
+            # shares, and the scope would otherwise have no golden at all now
+            # that devpods has left it. One trace covers the mechanism; a
+            # second tool would record the same transcript with a different
             # name in it.
             #
-            # It used to edit a shell rc, which is why $HOME_DIR was in the
-            # snapshot. A tools/ package touches nothing but its own directory
-            # under ~/Programs, so the snapshot is that directory alone.
+            # A tools/ package touches nothing but its own directory under
+            # ~/Programs, so the snapshot is that directory alone.
             SUPPORTS_STATUS=1
             OTHER_MODE_ARGS=(--link)
             INSTALL_ARGS=(--programs-dir "$base/programs")
             UNINSTALL_ARGS=(--uninstall --programs-dir "$base/programs")
             TRACE_DIRS=("$base/programs")
             # A dir row, so the seed is a file inside the installed tree.
-            SEED_REAL="$base/programs/devpods/devpods"
+            SEED_REAL="$base/programs/nftables-generator/nftables-generator.html"
             ;;
         ahrymx.kitty-plugins)
             SUPPORTS_STATUS=1
@@ -294,6 +330,32 @@ seed_installed() {
             chmod +x "$app/uninstall.sh"
             printf '[Desktop Entry]\nName=System Settings (settuings)\nExec=%s/bin/settuings\n' \
                 "$base" > "$base/applications/settuings.desktop"
+            ;;
+        ahrymx.devpods)
+            # The same shape as settuings', for the same reason: a venv proved
+            # by pyvenv.cfg, the console script pip put in it, and the three
+            # generated files, each carrying the exact marker line its own
+            # ownership test greps for. A marker that drifts here would make
+            # this trace pass while the real uninstall became a no-op, so these
+            # strings are the ones in install.sh verbatim.
+            local dapp="$base/data/devpods"
+            mkdir -p "$dapp/venv/bin" "$base/bin" "$base/applications"
+            printf 'home = /usr/bin\nversion = 3.13.5\n' > "$dapp/venv/pyvenv.cfg"
+            printf '#!/usr/bin/env python3\nprint("stub")\n' > "$dapp/venv/bin/devpods"
+            chmod +x "$dapp/venv/bin/devpods"
+            printf '#!/usr/bin/env python3\nstub\n' > "$dapp/venv/bin/python"
+            chmod +x "$dapp/venv/bin/python"
+            {
+                printf '#!/usr/bin/env bash\n'
+                printf '# devpods launcher, generated by install.sh\n'
+                printf 'exec "%s/venv/bin/devpods" "$@"\n' "$dapp"
+            } > "$base/bin/devpods"
+            chmod +x "$base/bin/devpods"
+            printf '#!/usr/bin/env bash\necho "Uninstalling devpods..."\n' \
+                > "$dapp/uninstall.sh"
+            chmod +x "$dapp/uninstall.sh"
+            printf '[Desktop Entry]\nName=Dev Containers (devpods)\nExec=%s/bin/devpods\n' \
+                "$base" > "$base/applications/devpods.desktop"
             ;;
     esac
 }
@@ -406,9 +468,9 @@ if [ "$SUPPORTS_INSTALL" -eq 0 ]; then
     # was put there by this repo.
     printf '\n== UNINSTALL-FOREIGN ==\n'
     configure "$scratch/foreign"
-    mkdir -p "$scratch/foreign/data/settuings/notes" "$scratch/foreign/bin"
-    printf 'my own notes, not yours\n' > "$scratch/foreign/data/settuings/notes/keep.txt"
-    printf 'a binary this repo has nothing to do with\n' > "$scratch/foreign/bin/settuings"
+    mkdir -p "$scratch/foreign/data/$subject/notes" "$scratch/foreign/bin"
+    printf 'my own notes, not yours\n' > "$scratch/foreign/data/$subject/notes/keep.txt"
+    printf 'a binary this repo has nothing to do with\n' > "$scratch/foreign/bin/$subject"
     printf '  [seeded]\n'
     snapshot_all | sed 's/^/  /'
     printf '  [uninstall transcript]\n'
@@ -417,9 +479,9 @@ if [ "$SUPPORTS_INSTALL" -eq 0 ]; then
     snapshot_all | sed 's/^/  /'
 
     # The crash log is the one thing under the app dir that the installer did
-    # not create: settuings/cli.py's crash handler writes it, and it
-    # deliberately writes under $XDG_DATA_HOME/settuings rather than
-    # --app-dir, because --app-dir can be /opt/settuings for a system-wide
+    # not create: the app's own crash handler writes it, and both settuings and
+    # devpods deliberately write under $XDG_DATA_HOME/<subject> rather than
+    # --app-dir, because --app-dir can be /opt/<subject> for a system-wide
     # install, which the user running the app cannot write to.
     #
     # For a default install those two are the same directory, and that is all
@@ -432,11 +494,11 @@ if [ "$SUPPORTS_INSTALL" -eq 0 ]; then
     XDG_DATA="$scratch/split/xdg"
     TRACE_DIRS+=("$XDG_DATA")
     seed_installed "$scratch/split"
-    mkdir -p "$XDG_DATA/settuings"
+    mkdir -p "$XDG_DATA/$subject"
     printf 'written by the app, under XDG_DATA_HOME\n' \
-        > "$XDG_DATA/settuings/crash.log"
+        > "$XDG_DATA/$subject/crash.log"
     printf 'written by the app, under the app dir\n' \
-        > "$scratch/split/data/settuings/crash.log"
+        > "$scratch/split/data/$subject/crash.log"
     printf '  [seeded, with a crash log in each of the two locations]\n'
     snapshot_all | sed 's/^/  /'
     printf '  [uninstall transcript]\n'

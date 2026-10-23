@@ -1,12 +1,14 @@
 # CI for linux_configs_n_scripts.
 #
 # Everything runs in a `debian:trixie-slim` container, not on ubuntu-latest.
-# That is deliberate and was forced by a measurement, not a preference:
-# devpods' test suite asserts on podman being absent, and ubuntu-latest ships
-# /usr/bin/podman, so the assertion failed there. The test has since been
-# fixed to build its own stub PATH, but the container is still right --
-# Debian 13 is this repo's actual target, and it is the only environment where
-# the apt backend in lib/pkgmgr.sh is exercised at all.
+# That is deliberate and was forced by a measurement, not a preference: the
+# bash devpods' suite asserted on podman being absent, ubuntu-latest ships
+# /usr/bin/podman, and the assertion failed there. That suite is gone -- devpods
+# is a Textual app now and stands a fake engine in for every podman call -- but
+# the container is still right: Debian 13 is this repo's actual target, and it
+# is the only environment where the apt backend in lib/pkgmgr.sh is exercised at
+# all. The container having no podman is now a property the devpods suite
+# depends on rather than one it tripped over.
 #
 # Two jobs that matter, and one that only advises:
 #
@@ -59,10 +61,12 @@ jobs:
           # linter's defaults, and an unpinned runner is how a real
           # incompatibility gets noticed. Verified against pytest 9.1.1.
           /opt/ci/bin/pip install --upgrade pip
+          # tomli-w is devpods': reading TOML is stdlib, writing it is not,
+          # and devpods writes each environment's devpods.toml.
           /opt/ci/bin/pip install \
             'ruff==0.16.6' \
             pytest pytest-asyncio \
-            'textual>=8.0.0' 'rich>=13.0.0' 'pydantic>=2.0.0'
+            'textual>=8.0.0' 'rich>=13.0.0' 'pydantic>=2.0.0' 'tomli-w>=1.0'
           echo /opt/ci/bin >> "$GITHUB_PATH"
 
       - name: ./check --strict
@@ -158,7 +162,10 @@ jobs:
           set -eux
           python3 -m venv /opt/ci
           /opt/ci/bin/pip install --upgrade pip
-          /opt/ci/bin/pip install mypy 'textual>=8.0.0' 'rich>=13.0.0' 'pydantic>=2.0.0'
+          /opt/ci/bin/pip install mypy \
+            'textual>=8.0.0' 'rich>=13.0.0' 'pydantic>=2.0.0' 'tomli-w>=1.0'
           # Never a gate. Reported so the count is visible and can be driven
-          # down deliberately.
+          # down deliberately. Both Python packages, separately, so one's count
+          # cannot hide behind the other's.
           /opt/ci/bin/mypy home/ahrymx.settuings/settuings || true
+          /opt/ci/bin/mypy home/ahrymx.devpods/devpods || true
