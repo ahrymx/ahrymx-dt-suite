@@ -21,6 +21,15 @@ draw -- it is devpods writing over a line somebody wrote by hand.
   which is the invariant stated as a fact about the page rather than as six
   behaviours of a draft.
 
+* **The page's own editor is the file, and a save that touched devpods' lines
+  is refused.** The card shows the Containerfile off the disk -- markers and
+  all -- read-only until `Edit`, and the save compares the block it is about to
+  write with the block that is there. Anything different inside the markers is
+  refused by line number and nothing is written, which puts the module's one
+  invariant where the only new way to break it is. A file whose markers were
+  already unreadable has no block to protect and saves freely: that is the case
+  this page could not fix at all before.
+
 The dialogs are answered by pressing the button a person would press, which is
 what makes the test about the gesture rather than about the callback.
 
@@ -94,6 +103,44 @@ often enough -- hash order, different per process -- that the row measured zero
 with nothing wrong in the code. **A mutant whose outcome is a coin toss
 measures nothing.** The row is `tools are written in reverse drawing order`
 now, which disagrees with the original every time.
+
+**The UX round's fifteen** are the editor on the page. Measured against
+**563** -- the suite less `test_installer.py` -- except the last two rows,
+which were measured zero first and re-measured against **566** once the tests
+that catch them existed.
+
+    containerfile.py: the card previews the rendered block again        7 failures
+    containerfile.py: the preview is writable                          4
+    containerfile.py: the re-render count is not drawn                  2
+    containerfile.py: a save that changed the block is written anyway   2
+    containerfile.py: the preview can be focused                        1
+    containerfile.py: the refusal does not name the lines               1
+    containerfile.py: a file with no block is refused too               1
+    containerfile.py: a refused save loses what was typed               1
+    containerfile.py: the draft is not remembered                       1
+    containerfile.py: the draft follows you to another environment      1
+    containerfile.py: a saved file stays in edit mode                   1
+    containerfile.py: the write button is offered mid-edit              1
+    containerfile.py: the editor is never given the cursor              1
+    containerfile.py: Cancel keeps the draft                            1 (566)
+    devpods.tcss: the page editor is as tall as the window's            1 (566)
+
+**Seven for previewing the rendered block again** is the round in one number:
+the card's content changed, and almost every assertion about this page reads
+something off it.
+
+**The two zeros were both a thing nobody asserted about a page that passed.**
+`Cancel keeps the draft` leaves `_draft` and `_refusal` set while clearing
+`_editing`, and the draft half is unobservable by construction -- `_shown_text`
+reads it only while editing, and `_begin_edit` drops it. The refusal half is
+not: a cancelled edit after a refused save left a `field-error` on a preview of
+a file that was, by then, exactly what is on disk. No test refused a save and
+then cancelled, so
+`test_cancelling_after_a_refusal_takes_the_refusal_with_it` is the repair. The
+other was the editor's height, which only mattered once: with the buttons moved
+above the file, twenty rows no longer pushed them off the screen, and what it
+does push off is the bottom of the file. That is asserted now as a region
+inside the screen's, which is the arithmetic the number was chosen by.
 """
 
 from __future__ import annotations
@@ -200,7 +247,7 @@ async def test_the_page_draws_no_answer_fields(root):
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
         assert not view.query(Input)
-        assert view.query("#preview-block")
+        assert view.query("#editor-recipe")
         assert view.query("#btn-answers-open")
 
 
@@ -389,26 +436,37 @@ async def test_an_emptied_base_field_is_the_default_not_an_empty_from(root):
         await pilot.pause()
         await answer_dialog(app, pilot, "#btn-answers-save")
         view = await wait_built(app, pilot)
-        assert "FROM debian:trixie-slim" in text_of(view.query_one("#preview-block", Static))
+        # The card shows the FILE now, and the file's own first line happens to
+        # be `FROM debian:trixie-slim` -- so asserting that string on screen
+        # would pass whatever the field was saved as. The record is the proof.
+        assert "A re-render from devpods.toml" in page_text(view)
     written = tomllib.loads((env_dir(root) / "devpods.toml").read_text(encoding="utf-8"))
     assert written["base"] == "debian:trixie-slim"
 
 
-async def test_the_preview_is_rendered_from_the_saved_answers(root):
-    # The preview is the block that WOULD be written, so a saved change has to
-    # show up in it.
+async def test_the_card_counts_what_the_saved_answers_would_render(root):
+    """The one line on the card that is not the file, and a saved change moves it.
+
+    The card used to draw the rendered block itself, which is the thing the
+    editor replaced: what survives of "this is what devpods would write" is the
+    arithmetic -- the lines and the package count -- and it is still read off
+    the record rather than off the file.
+    """
     (env_dir(root) / "devpods.toml").write_text('container_user = "dev"\n', encoding="utf-8")
+    bare = len(packages_for(EnvironmentSpec()))
+    with_python = len(packages_for(_spec_with_tools("python")))
+    assert bare != with_python
     app = an_app(root)
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
-        assert "python3-venv" not in text_of(view.query_one("#preview-block", Static))
+        assert f"installing {bare} apt package(s)" in page_text(view)
         dialog = await open_dialog(app, pilot, "#btn-answers-open")
         next(b for b in dialog.query(Button) if b.name == "python").press()
         await pilot.pause()
         await answer_dialog(app, pilot, "#btn-answers-save")
         view = await wait_built(app, pilot)
-        assert "python3-venv" in text_of(view.query_one("#preview-block", Static))
-    # And the recipe itself is untouched: the preview is not a write.
+        assert f"installing {with_python} apt package(s)" in page_text(view)
+    # And the recipe itself is untouched: a count is not a write.
     assert "python3-venv" not in recipe(root).read_text(encoding="utf-8")
 
 
@@ -713,3 +771,255 @@ async def test_an_empty_root_says_so_rather_than_drawing_nothing(root, tmp_path)
         view = await wait_built(app, pilot)
         assert "No environments" in card_titles(view)
         assert str(empty) in page_text(view)
+
+
+# -- the editor on the page --------------------------------------------------
+
+
+def editor(view) -> TextArea:
+    return view.query_one("#editor-recipe", TextArea)
+
+
+async def start_editing(app, pilot, view):
+    """Press Edit and come back with the page rebuilt around a writable editor."""
+    await press_button(app, pilot, "#btn-recipe-edit")
+    return await wait_built(app, pilot)
+
+
+async def test_the_card_shows_the_file_off_the_disk(root):
+    """Not the block that would be rendered -- the file, markers and all.
+
+    The distinction is the whole of the change: a card showing a re-render
+    answers "what does devpods.toml say", and the reader arrived asking what is
+    in their Containerfile.
+    """
+    on_disk = splice(USER_LINES, render(EnvironmentSpec()))
+    recipe(root).write_text(on_disk, encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert editor(view).text == on_disk
+        assert MARKER_OPEN in editor(view).text
+        assert "COPY --chown=dev:dev requirements.txt /tmp/" in editor(view).text
+
+
+async def test_the_preview_is_read_only_and_keeps_the_pages_letters(root):
+    """A preview nobody can focus, because a focused `TextArea` eats letters.
+
+    `n`, `r`, `e` and `q` are the app's own bindings, and a page that stole
+    them merely by drawing a file would be a page you could not leave by
+    keyboard.
+    """
+    recipe(root).write_text(USER_LINES, encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert editor(view).read_only is True
+        assert editor(view).can_focus is False
+        editor(view).focus()
+        await pilot.pause()
+        assert app.screen.focused is not editor(view)
+        await pilot.press("x")
+        assert editor(view).text == USER_LINES
+
+
+async def test_edit_makes_it_writable_focused_and_swaps_the_buttons(root):
+    recipe(root).write_text(USER_LINES, encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert view.query("#btn-block-adopt")
+        view = await start_editing(app, pilot, view)
+        assert editor(view).read_only is False
+        assert editor(view).can_focus is True
+        assert app.screen.focused is editor(view)
+        assert view.query("#btn-recipe-save")
+        assert view.query("#btn-recipe-cancel")
+        # Adopting while a draft is on screen would be two writers on one file
+        # in one gesture.
+        assert not list(view.query("#btn-block-adopt").results())
+        assert not list(view.query("#btn-recipe-edit").results())
+
+
+async def test_saving_writes_the_lines_outside_the_block(root):
+    on_disk = splice(USER_LINES, render(EnvironmentSpec()))
+    recipe(root).write_text(on_disk, encoding="utf-8")
+    mine = on_disk.replace("ENV EDITOR=nvim", "ENV EDITOR=nvim\nENV PAGER=less")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        view = await start_editing(app, pilot, view)
+        editor(view).text = mine
+        await press_button(app, pilot, "#btn-recipe-save")
+        view = await wait_built(app, pilot)
+        # Saved, and back to a preview.
+        assert editor(view).read_only is True
+    assert recipe(root).read_text(encoding="utf-8") == mine
+
+
+async def test_a_save_that_changes_a_line_inside_the_block_is_refused(root):
+    """The invariant, enforced where the editor is the new way to break it."""
+    on_disk = splice(USER_LINES, render(EnvironmentSpec()))
+    recipe(root).write_text(on_disk, encoding="utf-8")
+    lines = len(render(EnvironmentSpec()).splitlines())
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        view = await start_editing(app, pilot, view)
+        editor(view).text = on_disk.replace("ca-certificates", "nothing-of-the-kind")
+        await press_button(app, pilot, "#btn-recipe-save")
+        view = await wait_built(app, pilot)
+        text = page_text(view)
+        assert f"Lines 1-{lines} are inside the devpods block" in text
+        assert "Nothing was written" in text
+        # Still editing, with what was typed still there to take back out.
+        assert editor(view).read_only is False
+        assert "nothing-of-the-kind" in editor(view).text
+    assert recipe(root).read_text(encoding="utf-8") == on_disk
+
+
+async def test_a_save_that_deletes_the_block_is_refused_too(root):
+    # Not a special case in the code and deliberately not one here: "the block
+    # is gone" and "a line in the block changed" are the same comparison.
+    on_disk = splice(USER_LINES, render(EnvironmentSpec()))
+    recipe(root).write_text(on_disk, encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        view = await start_editing(app, pilot, view)
+        editor(view).text = USER_LINES
+        await press_button(app, pilot, "#btn-recipe-save")
+        view = await wait_built(app, pilot)
+        assert "inside the devpods block" in page_text(view)
+    assert recipe(root).read_text(encoding="utf-8") == on_disk
+
+
+async def test_a_file_with_no_block_can_be_saved_however_you_like(root):
+    # There is nothing of devpods' in it, so there is nothing to protect.
+    recipe(root).write_text(USER_LINES, encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        view = await start_editing(app, pilot, view)
+        editor(view).text = "FROM alpine:3.20\nRUN apk add git\n"
+        await press_button(app, pilot, "#btn-recipe-save")
+        await wait_built(app, pilot)
+    assert recipe(root).read_text(encoding="utf-8") == "FROM alpine:3.20\nRUN apk add git\n"
+
+
+async def test_an_unreadable_pair_of_markers_can_be_repaired_on_the_page(root):
+    """The case the page could not fix at all without the window.
+
+    A file devpods cannot read has no block it can protect, so the editor is
+    unrestricted on exactly the files where a restriction would be a trap.
+    """
+    block = render(EnvironmentSpec())
+    recipe(root).write_text(f"{block}\n{block}\n", encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        # The refusal and the file, together: the refusal says which lines, and
+        # the editor is where they are.
+        assert "2 opening" in page_text(view)
+        assert editor(view).text == f"{block}\n{block}\n"
+        view = await start_editing(app, pilot, view)
+        editor(view).text = f"{block}\n"
+        await press_button(app, pilot, "#btn-recipe-save")
+        view = await wait_built(app, pilot)
+        assert row_cells(view)["env-a"][2] == "written"
+    assert recipe(root).read_text(encoding="utf-8") == f"{block}\n"
+
+
+async def test_cancel_puts_the_file_back_and_writes_nothing(root):
+    recipe(root).write_text(USER_LINES, encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        view = await start_editing(app, pilot, view)
+        editor(view).text = "FROM alpine\n"
+        await press_button(app, pilot, "#btn-recipe-cancel")
+        view = await wait_built(app, pilot)
+        assert editor(view).text == USER_LINES
+        assert editor(view).read_only is True
+        assert view.query("#btn-recipe-edit")
+    assert recipe(root).read_text(encoding="utf-8") == USER_LINES
+
+
+async def test_a_draft_survives_the_next_rebuild_of_the_page(root):
+    """The one piece of unsaved state the page holds, and why it holds it.
+
+    This page rebuilds on nearly everything, and each rebuild builds a new
+    `TextArea`. Without the draft the first redraw during an edit would revert
+    what was typed to what is on disk, silently.
+    """
+    recipe(root).write_text(USER_LINES, encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        view = await start_editing(app, pilot, view)
+        editor(view).text = "FROM alpine\n# half typed"
+        await pilot.pause()
+        view.rebuild()
+        view = await wait_built(app, pilot)
+        assert editor(view).text == "FROM alpine\n# half typed"
+        assert editor(view).read_only is False
+
+
+async def test_a_draft_does_not_follow_you_to_another_environment(root):
+    # Text typed against one Containerfile seeded into another environment's
+    # editor is how somebody else's FROM ends up in it.
+    recipe(root).write_text(USER_LINES, encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        view = await start_editing(app, pilot, view)
+        editor(view).text = "FROM alpine\n# half typed"
+        await pilot.pause()
+        await choose_env(app, pilot, view, "ENV-B")
+        view = await wait_built(app, pilot)
+        assert editor(view).text == "FROM debian:trixie-slim\n"
+        assert editor(view).read_only is True
+    assert recipe(root).read_text(encoding="utf-8") == USER_LINES
+
+
+async def test_cancelling_after_a_refusal_takes_the_refusal_with_it(root):
+    """A refusal is about a save, so it cannot outlive the edit.
+
+    Left behind, it is a `field-error` on a preview of a file that is by then
+    exactly what is on disk -- the page telling you it refused something about
+    text nobody can see any more.
+    """
+    on_disk = splice(USER_LINES, render(EnvironmentSpec()))
+    recipe(root).write_text(on_disk, encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        view = await start_editing(app, pilot, view)
+        editor(view).text = on_disk.replace("ca-certificates", "nothing-of-the-kind")
+        await press_button(app, pilot, "#btn-recipe-save")
+        view = await wait_built(app, pilot)
+        assert "inside the devpods block" in page_text(view)
+
+        await press_button(app, pilot, "#btn-recipe-cancel")
+        view = await wait_built(app, pilot)
+        assert "inside the devpods block" not in page_text(view)
+        assert editor(view).text == on_disk
+    assert recipe(root).read_text(encoding="utf-8") == on_disk
+
+
+async def test_the_editor_fits_on_the_screen_with_the_card_it_is_in(root):
+    """Fourteen rows is measured rather than chosen.
+
+    The editor sits under a card title and a count that wraps, in a page that
+    also holds the environment list -- and the window's editor is twenty rows.
+    At twenty here the bottom of the file is off the screen, which is the same
+    mistake that moved the editor into a window the first time; the buttons
+    above it are the other half of the same arithmetic.
+    """
+    recipe(root).write_text(splice(USER_LINES, render(EnvironmentSpec())), encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        screen = app.screen.region
+        assert screen.contains_region(editor(view).region), editor(view).region
+        assert screen.contains_region(view.query_one("#btn-recipe-edit", Button).region)

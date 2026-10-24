@@ -73,7 +73,6 @@ class LaunchView(DevpodsView):
     """Environment and workspace selection, the planned command, and the launch."""
 
     view_title = "Launch"
-    view_subtitle = "Choose an environment and a workspace, and go"
 
     def __init__(
         self,

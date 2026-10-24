@@ -28,6 +28,24 @@ surviving a rebuild that throws the fields away. Moving it to
 rendered from answers that disagree with `devpods.toml` cannot happen when
 there is no moment at which fields and a block are on screen together. What is
 left is a list of environments and the one card the page is named after.
+
+**The card is the file, in an editor.** It showed the block devpods *would*
+render -- which answered a question nobody arrives with ("what does
+`devpods.toml` say?") and hid the one they do ("what is in my Containerfile?").
+Now it is the file off the disk, markers and all, in a `TextArea`: read-only and
+unfocusable until `Edit` is pressed, because a focused `TextArea` eats printable
+keys and the page's own `n`/`r`/`e` bindings would die while somebody was merely
+reading. The rendered block keeps its line and package counts.
+
+**A save that changed devpods' own lines is refused.** The invariant is not
+relaxed by putting an editor on the page: the region between the markers is
+written by a render and by nothing else, so a save is compared against the
+block on disk and refused by line number if it differs at all -- markers
+included. `Open <recipe>…` keeps no such rule and stays in the row beside the
+list, because the escape from every refusal cannot itself be a restricted
+editor. A file whose markers were already unreadable has no block to protect,
+so any save of it goes through: that is the case this page could not fix
+without the window.
 """
 
 from __future__ import annotations
@@ -36,7 +54,7 @@ import logging
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal
-from textual.widgets import Button, Label, Static
+from textual.widgets import Button, Label, TextArea
 
 from devpods.core.config import migrate_legacy, read_legacy, write_spec
 from devpods.core.containerfile import (
@@ -73,7 +91,6 @@ class ContainerfileView(DevpodsView):
     """The generated block, the file around it, and the doors to both."""
 
     view_title = "Containerfile"
-    view_subtitle = "The generated block, and the file around it"
 
     def __init__(
         self, discovery: DiscoveryService | None = None, id: str | None = None
@@ -82,6 +99,19 @@ class ContainerfileView(DevpodsView):
         self.discovery = discovery or DiscoveryService()
         self._env_name: str | None = None
         self._environments: list[Environment] = []
+        #: Preview or edit. The card draws the same file either way; this says
+        #: whether the `TextArea` is writable and which buttons sit under it.
+        self._editing = False
+        #: What is typed and not saved. A rebuild throws the `TextArea` away
+        #: and this page rebuilds on nearly everything, so without the draft
+        #: the first redraw during an edit would quietly revert the file to
+        #: what is on disk. It is the one piece of unsaved state the page
+        #: holds, which is why it is dropped rather than carried whenever the
+        #: environment changes.
+        self._draft: str | None = None
+        #: Why the last save was refused, drawn above the editor. Cleared by
+        #: the next save, by Cancel, and by moving to another environment.
+        self._refusal: str | None = None
 
     # -- the page -------------------------------------------------------------
 
@@ -172,11 +202,12 @@ class ContainerfileView(DevpodsView):
     def _recipe_card(
         self, env: Environment, found: Split, text: str
     ) -> ComposeResult:
-        """The one card this page is named after: the block, and the file's own.
+        """The one card this page is named after: the file, and the doors to it.
 
-        The answers are not in it and neither is the editor, so what is left is
-        a single question -- what would devpods write, and what is already
-        there -- with the one button that acts on it.
+        Everything above the editor is arithmetic and warnings about the file on
+        disk -- never about the draft, which has not happened yet. The editor
+        itself shows the draft when there is one, because that is the thing the
+        reader is typing into.
         """
         with StatusCard(f"{env.recipe_name} in {env.name}"):
             if not found.ok:
@@ -187,43 +218,13 @@ class ContainerfileView(DevpodsView):
                 yield Label(
                     "The block is replaced whole, so devpods has to know "
                     "exactly which lines are its own. It will not guess which "
-                    "pair is real. Fix the markers in the file -- or delete "
-                    "both and adopt it again.",
-                    classes="field-hint",
-                )
-                return
-
-            block = render(env.spec)
-            packages = packages_for(env.spec)
-            yield Label(
-                f"{len(block.splitlines())} lines, installing {len(packages)} "
-                f"apt package(s). Rendered from the answers in {CONFIG_NAME}, "
-                "not read from the file.",
-                classes="field-hint",
-            )
-            yield Static(block, classes="code-block", id="preview-block")
-
-            user_lines = [line for line in found.user_text.splitlines() if line.strip()]
-            if found.has_block:
-                yield Label(
-                    f"{len(user_lines)} non-blank line(s) outside the markers. "
-                    "devpods never reads, moves or rewrites them.",
-                    classes="field-hint",
-                )
-            elif text.strip():
-                yield Label(
-                    f"{len(user_lines)} non-blank line(s), all of them yours: "
-                    "there is no devpods block in this file yet. Adopting puts "
-                    "the block above them and backs the file up first.",
+                    "pair is real. There is no block here to protect, so this "
+                    "editor will write whatever you give it -- fix the markers, "
+                    "or delete both and adopt the file again.",
                     classes="field-hint",
                 )
             else:
-                yield Label(
-                    f"{env.recipe_name} is empty."
-                    if env.containerfile
-                    else "This environment has no Containerfile.",
-                    classes="field-hint",
-                )
+                yield from self._counts(env, found, text)
 
             stray = from_lines_outside_block(text)
             if stray and found.has_block:
@@ -235,19 +236,130 @@ class ContainerfileView(DevpodsView):
                     classes="field-warning",
                 )
 
+            if self._refusal is not None:
+                yield Label(self._refusal, classes="field-error")
+
+            if self._editing and found.has_block:
+                yield Label(
+                    f"Lines {found.open_lines[0]}-{found.close_lines[0]} are "
+                    "devpods'. Change anything outside them; a save that "
+                    "changes a line inside is refused.",
+                    classes="field-warning",
+                )
+
+            # The buttons are ABOVE the file, which is where a toolbar goes
+            # and also the only place they fit: a fourteen-row editor under a
+            # card title and a count puts anything below it off the bottom of
+            # a 46-row terminal -- measured, and the same mistake that moved
+            # the editor into a window the first time.
             with Horizontal(classes="actions-row"):
-                if found.has_block:
-                    yield Button(
-                        "Write block into " + env.recipe_name,
-                        variant="primary",
-                        id="btn-block-write",
-                    )
-                else:
-                    yield Button(
-                        "Adopt " + (env.recipe_name if text.strip() else "this file"),
-                        variant="success",
-                        id="btn-block-adopt",
-                    )
+                yield from self._recipe_buttons(env, found, text)
+
+            editor = TextArea(
+                self._shown_text(text),
+                id="editor-recipe",
+                classes="" if self._editing else "-preview",
+                show_line_numbers=True,
+                read_only=not self._editing,
+                show_cursor=self._editing,
+            )
+            # A preview nobody can focus, on purpose: a focused `TextArea`
+            # consumes printable keys, and `n`/`r`/`e`/`q` would stop working
+            # on a page somebody was only looking at.
+            editor.can_focus = self._editing
+            yield editor
+
+    def _counts(self, env: Environment, found: Split, text: str) -> ComposeResult:
+        """One line of arithmetic: what is in the file, and what would be.
+
+        One `Label` and not two. `.field-hint` carries a blank row under it, and
+        a second hint under a card title was two rows that pushed the editor's
+        own buttons off a 46-row terminal -- which is the thing this page was
+        rearranged to stop doing.
+
+        The second sentence is the only thing on the card that is not the file,
+        and it stays: "would a re-render change anything" is the question the
+        button under it answers.
+        """
+        user_lines = [line for line in found.user_text.splitlines() if line.strip()]
+        if found.has_block:
+            about_file = (
+                f"{len((found.block or '').splitlines())} generated line(s) "
+                f"between the markers on {found.open_lines[0]} and "
+                f"{found.close_lines[0]}, and {len(user_lines)} non-blank "
+                "line(s) of yours around them."
+            )
+        elif text.strip():
+            about_file = (
+                f"{len(user_lines)} non-blank line(s), all of them yours: "
+                "there is no devpods block in this file yet. Adopting puts "
+                "the block above them and backs the file up first."
+            )
+        else:
+            about_file = (
+                f"{env.recipe_name} is empty."
+                if env.containerfile
+                else "This environment has no Containerfile."
+            )
+
+        block = render(env.spec)
+        packages = packages_for(env.spec)
+        yield Label(
+            f"{about_file} A re-render from {CONFIG_NAME} would be "
+            f"{len(block.splitlines())} lines, installing {len(packages)} apt "
+            "package(s).",
+            classes="field-hint",
+        )
+
+    def _recipe_buttons(
+        self, env: Environment, found: Split, text: str
+    ) -> ComposeResult:
+        """Edit, or save and cancel. The write button is not offered mid-edit.
+
+        Writing the block while a draft is on screen would be two writers on
+        one file in one gesture -- the render and the save -- and whichever ran
+        second would silently undo the other.
+        """
+        if self._editing:
+            yield Button("Cancel", id="btn-recipe-cancel")
+            yield Button("Save file", variant="primary", id="btn-recipe-save")
+            return
+
+        yield Button("Edit", id="btn-recipe-edit")
+        if not found.ok:
+            return
+        if found.has_block:
+            yield Button(
+                "Write block into " + env.recipe_name,
+                variant="primary",
+                id="btn-block-write",
+            )
+        else:
+            yield Button(
+                "Adopt " + (env.recipe_name if text.strip() else "this file"),
+                variant="success",
+                id="btn-block-adopt",
+            )
+
+    def _shown_text(self, text: str) -> str:
+        """The file, or the draft being typed over it."""
+        if self._editing and self._draft is not None:
+            return self._draft
+        return text
+
+    def after_build(self) -> None:
+        """Put the cursor in the editor whenever the editor is the point.
+
+        Every rebuild, not only the one that started the edit: a refused save
+        redraws the card with the refusal above it, and the reader's next act
+        is still typing.
+        """
+        if not self._editing:
+            return
+        try:
+            self.query_one("#editor-recipe", TextArea).focus()
+        except Exception:
+            pass
 
     # -- selection ------------------------------------------------------------
 
@@ -265,9 +377,15 @@ class ContainerfileView(DevpodsView):
         return first
 
     def env_changed(self, name: str | None) -> None:
-        """Told by the app that another page chose a different environment."""
+        """Told by the app that another page chose a different environment.
+
+        A draft does not travel. It is text for one file, and seeding another
+        environment's editor with it is how a Containerfile ends up with
+        somebody else's `FROM` in it.
+        """
         if name != self._env_name:
             self._env_name = name
+            self._end_edit()
             self.rebuild()
 
     # -- events ---------------------------------------------------------------
@@ -278,6 +396,7 @@ class ContainerfileView(DevpodsView):
             return
         self._env_name = event.name_chosen
         self.app.select_env(event.name_chosen)
+        self._end_edit()
         self.rebuild()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -292,12 +411,72 @@ class ContainerfileView(DevpodsView):
             self._write_block(env)
         elif button_id == "btn-block-adopt":
             self._adopt(env)
+        elif button_id == "btn-recipe-edit":
+            self._begin_edit()
+        elif button_id == "btn-recipe-save":
+            self._save_recipe(env)
+        elif button_id == "btn-recipe-cancel":
+            self._cancel_edit()
         elif button_id == "btn-raw-open":
             self._open_raw(env)
         elif button_id == "btn-migrate":
             self._offer_migration(env)
 
+    def on_text_area_changed(self, event: TextArea.Changed) -> None:
+        """Remember what is typed, and do not redraw: a redraw eats it."""
+        if event.text_area.id != "editor-recipe" or not self._editing:
+            return
+        self._draft = event.text_area.text
+
     # -- actions --------------------------------------------------------------
+
+    def _begin_edit(self) -> None:
+        self._editing = True
+        self._draft = None
+        self._refusal = None
+        self.rebuild()
+
+    def _cancel_edit(self) -> None:
+        self._end_edit()
+        self.rebuild()
+
+    def _end_edit(self) -> None:
+        """Back to preview, with nothing remembered."""
+        self._editing = False
+        self._draft = None
+        self._refusal = None
+
+    def _save_recipe(self, env: Environment) -> None:
+        """Write what is in the editor, unless it changed devpods' own lines.
+
+        The comparison is against the block on disk rather than against a
+        re-render of the answers: the two differ whenever the answers have
+        moved on, and refusing a save because somebody else's button is owed a
+        press would be a refusal nobody could act on.
+
+        An unreadable pair of markers has no block to protect, so the save goes
+        through -- the file is already in the state the refusal exists to
+        prevent, and this is the one editor that can get it out.
+        """
+        draft = self.query_one("#editor-recipe", TextArea).text
+        was = split(self.discovery.recipe_text(env))
+        if was.has_block and split(draft).block != was.block:
+            self._draft = draft
+            self._refusal = (
+                f"Lines {was.open_lines[0]}-{was.close_lines[0]} are inside the "
+                "devpods block. devpods renders those; edit the answers "
+                "instead. Nothing was written."
+            )
+            self.rebuild()
+            return
+
+        outcome = self.discovery.write_recipe(env, draft)
+        self.notify(outcome.message, severity="information" if outcome.ok else "error")
+        if outcome.ok:
+            self._end_edit()
+        else:
+            self._draft = draft
+        self.rebuild()
 
     def _edit_answers(self, env: Environment) -> None:
         self.app.push_screen(
@@ -376,8 +555,16 @@ class ContainerfileView(DevpodsView):
         )
 
     def _raw_given(self, env: Environment, text: str | None) -> None:
+        """What the window left, written. Any draft on the page goes with it.
+
+        The window is the other editor on the same file, and it is reachable
+        while the page's own one is open. Keeping a draft across its save would
+        leave text on screen that was typed against a file that no longer
+        exists.
+        """
         if text is None:
             return
+        self._end_edit()
         outcome = self.discovery.write_recipe(env, text)
         self.notify(outcome.message, severity="information" if outcome.ok else "error")
         self.rebuild()

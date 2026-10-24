@@ -73,7 +73,6 @@ class ImagesView(DevpodsView):
     """The local image list, what uses each one, and what to do with it."""
 
     view_title = "Local images"
-    view_subtitle = "Every image on this machine, and what uses it"
 
     def __init__(
         self,

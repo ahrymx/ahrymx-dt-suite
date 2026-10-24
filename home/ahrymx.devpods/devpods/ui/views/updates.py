@@ -67,7 +67,6 @@ class UpdatesView(DevpodsView):
     """Base-image freshness, the rebuild, and containers left behind."""
 
     view_title = "Updates"
-    view_subtitle = "What has moved on without you"
 
     def __init__(
         self,

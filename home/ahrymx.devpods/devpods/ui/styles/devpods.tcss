@@ -27,13 +27,18 @@ VerticalScroll {
 
 /* -- Header & Footer -------------------------------------------------------- */
 
+/* One row, and the block it sits in owns the border. The height and the
+   border used to be here, which left the header three rows tall with two of
+   them blank -- the row under the title is the menu now, and `#app-header`
+   below is what holds the pair together. `padding-left` keeps the centred
+   title centred over the PAGE rather than over the sidebar, which is also why
+   the column never overlaps it. */
 Header {
     dock: top;
-    height: 3;
+    height: 1;
     padding-left: 30;
     background: $surface-darken-2;
     color: $text;
-    border-bottom: solid $primary 35%;
 }
 
 HeaderIcon {
@@ -95,16 +100,43 @@ Sidebar #sidebar-app-badge {
     color: $text-muted;
 }
 
+/* Flat, one row, no border: the same reset `Button.ribbon-pill` gets, and for
+   the same reason -- a bordered Button is three rows tall and would make the
+   brand box grow around it. */
+Sidebar #btn-sidebar-collapse {
+    width: 3;
+    min-width: 3;
+    height: 1;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    color: $text-muted;
+    text-style: bold;
+}
+
+Sidebar #btn-sidebar-collapse:hover {
+    color: $text;
+    background: $surface-lighten-1 40%;
+}
+
 Sidebar #sidebar-app-subtitle {
     width: 1fr;
     color: $text-muted;
 }
 
+/* `text-align` belongs on the list and not on `.option-list--option`: the
+   component class ignores it, measured. It is what centres each row's icon
+   over its words -- and the icon alone, once the words are gone. The air in a
+   row is a blank LINE of the option's own text and not padding here: padding
+   pads both edges of every option, and an expanded tile's air is under its
+   label only. See `Sidebar._label_for`. */
 Sidebar #sidebar-list {
     height: 1fr;
     background: transparent;
     border: none;
     padding: 0 1;
+    text-align: center;
 }
 
 Sidebar #sidebar-list:focus {
@@ -137,9 +169,10 @@ Sidebar:focus-within OptionList > .option-list--option-highlighted {
     color: $text;
 }
 
-/* The two facts the whole app depends on: which root is being read, and
-   whether podman answered. Docked at the bottom so they are never scrolled
-   away from. */
+/* Whether podman answered. Docked at the bottom so it is never scrolled away
+   from. The root used to sit above it and does not any more: `app.sub_title`
+   is the root, in the header, across the whole width -- two copies of one path
+   cost four rows of the column and said the same thing twice. */
 Sidebar #sidebar-footer-box {
     height: auto;
     dock: bottom;
@@ -148,16 +181,94 @@ Sidebar #sidebar-footer-box {
     background: $surface-darken-2;
 }
 
-Sidebar #sidebar-root-label {
-    width: 1fr;
-    height: auto;
-    color: $text-muted;
-}
-
 Sidebar #sidebar-engine-label {
     width: 1fr;
     height: auto;
     color: $primary-lighten-1;
+}
+
+/* The header's second row. `Header` draws its title and its sub_title on ONE
+   line and has no second one at any height, so the menu is a widget of its
+   own -- and it is INSIDE the docked container with the header rather than
+   docked itself, because two widgets docked to the same edge overlap instead
+   of stacking. It wears the header's background so the two read as one block.
+   What it says is the menu; the root above it is `app.sub_title` and the pages
+   below it are the tab strip. */
+#app-header {
+    dock: top;
+    width: 100%;
+    height: 3;
+    background: $surface-darken-2;
+    border-bottom: solid $primary 35%;
+}
+
+#header-menu {
+    width: 100%;
+    height: 1;
+    padding-left: 30;
+    background: $surface-darken-2;
+    color: $primary-lighten-2;
+    text-align: center;
+    text-style: bold;
+}
+
+/* The column got narrower, so the padding that keeps both header rows clear of
+   it does too -- otherwise a centred title is centred over the page plus the
+   nineteen columns the drawer gave back. `app._mark_drawer` is what puts the
+   class on the screen, because nothing in a stylesheet can see sideways from
+   here to `Sidebar.-collapsed`. */
+Screen.-drawer Header,
+Screen.-drawer #header-menu {
+    padding-left: 11;
+}
+
+/* -- The drawer ------------------------------------------------------------- */
+
+/* Collapsed, the column is the same widget tree at a width where only an icon
+   fits. Two halves: the labels are swapped by the widget, because a clipped
+   word is not an icon, and everything here is the chrome that is words. */
+Sidebar.-collapsed {
+    width: 11;
+}
+
+Sidebar.-collapsed #sidebar-brand-box {
+    padding: 1 1;
+}
+
+Sidebar.-collapsed #sidebar-app-title {
+    width: auto;
+    margin-right: 0;
+}
+
+Sidebar.-collapsed #sidebar-app-badge,
+Sidebar.-collapsed #sidebar-app-subtitle {
+    display: none;
+}
+
+/* Eight columns inside the border, all of them the list's: the row padding
+   below is what holds a two-cell icon off the edge, and two paddings doing it
+   would leave the icon four columns in. */
+Sidebar.-collapsed #sidebar-list {
+    padding: 0;
+}
+
+Sidebar.-collapsed OptionList > .option-list--option {
+    padding: 0 2;
+}
+
+/* A version number is a fact you go and look up; `podman: not found` is the
+   reason nothing will work. So the drawer spends a row on the footer only when
+   there is something wrong, and the widget puts a mark there. */
+Sidebar.-collapsed #sidebar-footer-box {
+    display: none;
+}
+
+Sidebar.-collapsed.-engine-bad #sidebar-footer-box {
+    display: block;
+}
+
+Sidebar.-collapsed.-engine-bad #sidebar-engine-label {
+    color: $error;
 }
 
 /* -- The right-hand window -------------------------------------------------- */
@@ -249,26 +360,6 @@ DevpodsView {
     height: auto;
 }
 
-.view-header {
-    height: auto;
-    margin-bottom: 1;
-    padding: 0 1;
-    border-left: thick $primary;
-}
-
-.view-heading {
-    width: 1fr;
-    height: auto;
-    text-style: bold;
-    color: $primary-lighten-2;
-}
-
-.view-subheading {
-    width: 1fr;
-    height: auto;
-    color: $text-muted;
-}
-
 .view-placeholder {
     width: 1fr;
     height: auto;
@@ -293,11 +384,16 @@ DevpodsView {
 
 /* -- Cards ------------------------------------------------------------------ */
 
+/* No padding above or below the contents, and one row between cards. The two
+   used to be three blank rows per card -- one under the title, one inside the
+   bottom edge, one between -- which is nine rows of a page with four cards,
+   and the cards are the page. The bar down the left edge is what separates
+   them; the blank rows were saying it again. */
 StatusCard {
     background: $surface;
     border: none;
     border-left: thick $primary 50%;
-    padding: 0 1 1 1;
+    padding: 0 1;
     margin-bottom: 1;
     height: auto;
 }
@@ -321,7 +417,7 @@ StatusCard > CollapsibleTitle:hover {
 }
 
 StatusCard > Contents {
-    padding: 1 1 0 1;
+    padding: 0 1;
 }
 
 StatusCard .card-title {
@@ -539,19 +635,35 @@ DataTable > .datatable--cursor {
     margin-right: 1;
 }
 
-/* -- The raw editor --------------------------------------------------------- */
+/* -- The two editors -------------------------------------------------------- */
 
-/* Tall enough to hold a Containerfile's worth of lines, and no taller: it
-   shares a `.dialog-wide` window with the two lines that say what saving it
-   does, and `.dialog`'s own `max-height: 80%` is what stops the pair
-   overflowing a short terminal. It was a card on the page once, which is the
-   reason the editor is a window now: twenty rows under three other cards meant
-   scrolling past what you came to read to reach what you came to edit. */
+/* Tall enough to hold a Containerfile's worth of lines, and no taller: the
+   window's one shares a `.dialog-wide` frame with the two lines that say what
+   saving it does, and `.dialog`'s own `max-height: 80%` is what stops the pair
+   overflowing a short terminal. The page's one is six rows shorter, measured
+   rather than chosen: it sits under a card title, a count and sometimes a
+   warning, and at eighteen rows its own Save and Cancel were below the fold of
+   a 46-row terminal. */
 #editor-raw {
     height: 20;
     margin-bottom: 1;
     background: $surface-darken-2;
     border: round $primary 30%;
+}
+
+#editor-recipe {
+    height: 14;
+    margin-bottom: 1;
+    background: $surface-darken-2;
+    border: round $primary 30%;
+}
+
+/* A preview reads as part of the card, not as a control you failed to focus:
+   no cursor, no cursor line, and the dimmed text `.code-block` had when this
+   was a `Static`. The border stays -- it is what says where the file ends. */
+#editor-recipe.-preview {
+    color: $text-muted;
+    background: $surface-darken-2;
 }
 
 /* -- Dialogs ---------------------------------------------------------------- */

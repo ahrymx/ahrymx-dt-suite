@@ -49,7 +49,6 @@ class RegistryView(DevpodsView):
     """A search box, its results, and a pull that streams."""
 
     view_title = "Registry"
-    view_subtitle = "Search the registries, and pull what you need"
 
     def __init__(
         self, engine: PodmanService | None = None, id: str | None = None

@@ -34,6 +34,10 @@ class Settings(BaseModel):
     last_workspace: str = ""
     theme: str = ""
     recheck_on_open: bool = Field(default=True)
+    #: Whether the menu column opens as a drawer of icons. Stored because a
+    #: narrow terminal is a property of how someone works, not of one run --
+    #: and written only when the chevron is worked, never on a first draw.
+    sidebar_collapsed: bool = Field(default=False)
 
 
 def read_settings() -> Settings:

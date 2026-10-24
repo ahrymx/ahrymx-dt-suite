@@ -6,7 +6,7 @@ it is a `podman images` call, a walk of the environment root, a `skopeo inspect`
 across the network -- and doing that inside `compose()` means the frame does not
 go out until it finishes.
 
-* `compose()` yields the heading and an empty `ViewBody`. It touches no service.
+* `compose()` yields one empty `ViewBody`. It touches no service.
 * `build()` -- the subclass's generator -- runs on the next refresh, and its
   widgets are mounted into the body.
 
@@ -23,8 +23,8 @@ Two consequences for a subclass:
   leaves the person's answers alone, with no list of exceptions to keep.
 * Work that fills a widget `build()` already yielded -- adding columns to a
   `DataTable`, selecting a row -- goes in `after_build()`. It cannot go in
-  `on_mount()`: that fires once, when the heading appears and the body is still
-  empty.
+  `on_mount()`: that fires once, when the page is mounted and the body still
+  holds its placeholder.
 """
 
 from __future__ import annotations
@@ -208,8 +208,12 @@ class ViewBody(Vertical):
 class DevpodsView(VerticalScroll):
     """Base class for every devpods page."""
 
+    #: Named in the placeholder and in the error card, not drawn as a heading:
+    #: the tab strip above the page already says which page this is, and
+    #: `ui/widgets/subcat_ribbon.py` draws its one-line description under the
+    #: tabs. A heading here repeated both, four rows above the first thing the
+    #: page is actually for.
     view_title: ClassVar[str] = ""
-    view_subtitle: ClassVar[str] = ""
 
     def __init__(self, id: str | None = None) -> None:
         super().__init__(id=id)
@@ -246,10 +250,12 @@ class DevpodsView(VerticalScroll):
     # -- the frame -----------------------------------------------------------
 
     def compose(self) -> ComposeResult:
-        with Vertical(classes="view-header"):
-            yield Label(self.view_title, classes="view-heading")
-            if self.view_subtitle:
-                yield Label(self.view_subtitle, classes="view-subheading")
+        # The body and nothing else. Every page used to open with a heading and
+        # a subtitle, and both were already on screen: the ribbon's active tab
+        # is the title, and its description line is the subtitle -- six of the
+        # seven subtitles were character-for-character the description
+        # navigation.py already had. What they cost was four rows at the top of
+        # every page, which is the space the first card wants.
         yield self._body
 
     def on_mount(self) -> None:

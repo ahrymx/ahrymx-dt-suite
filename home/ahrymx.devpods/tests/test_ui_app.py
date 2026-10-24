@@ -1,6 +1,6 @@
 """The application shell: chrome, navigation, and the seams the pages hang on.
 
-Four contracts, each of which has a failure mode that a passing import does not
+Five contracts, each of which has a failure mode that a passing import does not
 catch:
 
 * **The stylesheet parses.** `layout: wrap` is a CUSTOM layout registered by
@@ -17,6 +17,19 @@ catch:
   is how every UI test here puts a podman in place.
 * **Startup says nothing.** A notification on open means a page failed to
   build, and in a terminal a toast on every launch trains you to ignore them.
+* **The chrome says each thing once, and gets out of the way.** The root is the
+  window's subtitle and nothing else; the page's name is the active tab and
+  nothing else; the menu you are in is the header's second row and the menu
+  column's highlight; and that column collapses to a drawer of icons that is
+  remembered across runs. Each of those is a row or a column given back to the
+  page, and each has a way of coming back that nothing else would notice -- a
+  heading re-added by the next view written by copying its neighbour, a
+  `view_subtitle` that draws nothing and reads like a declaration, a second
+  widget docked to an edge that already has one.
+* **A menu row is a three-line tile in both states.** The icon over its words,
+  or the icon alone between two blank lines. Both the content and the height
+  are asserted, and off the drawn list rather than off a prompt: a stylesheet
+  can make an option taller without changing a character of its text.
 
 Mutants planted one at a time, the suite run, the file restored, the count
 recorded. **Every row was re-measured in Phase 3** against a baseline of
@@ -45,7 +58,81 @@ app.
     app.py: action_nav ignores `exact`                                 0
     app.py: either `layouts` import removed, alone                     0
 
-The two large counts are both "the app does not start". Without `layout: wrap`
+**The drawer round's sixteen** were measured against **545** -- the suite less
+`test_installer.py`, before the last row's test existed.
+
+    sidebar.py: a drawer row keeps its full label                      3
+    app.py: the toggle does not write the settings file                2
+    sidebar.py: the chevron never flips                                1
+    sidebar.py: the brand keeps its word in a drawer                   1
+    sidebar.py: the drawer keeps its section headings                  1
+    sidebar.py: the highlight is not put back after the relabel        1
+    sidebar.py: set_collapsed announces its own state                  1
+    sidebar.py: the drawer keeps the full engine label                 1
+    sidebar.py: the root label is back in the footer                   1
+    app.py: the sidebar is not handed the remembered state             1
+    app.py: the drawer has no key                                      1
+    devpods.tcss: the drawer is not narrow                             1
+    devpods.tcss: the drawer keeps the engine card                     1
+    base.py: the page heading block is back                            1
+    mounts.py: a view_subtitle comes back                              1
+    sidebar.py: the relabel is not refused                             1 (546)
+
+**The last row measured zero first**, and it is the same zero
+`ui_helpers.watch_highlights` was written for. Putting the highlight back after
+the relabel lands on the domain the list was already on, so the guard at the
+top of `Sidebar.on_option_list_option_highlighted` swallows the announcement
+whether or not the refill was refused: every end state agrees with the mutant.
+What does not agree is whether the handler is **entered** for a move nobody
+made, so the repair counts arrivals --
+`test_the_relabel_never_reaches_the_sidebars_own_handler` -- and that test is
+why the row is measured against 546 rather than 545.
+
+**The UX round's thirteen** were measured against **563**, the suite less
+`test_installer.py`. The padding row measured zero first and was re-measured
+against **566**; the last three rows were planted after it, against **568**.
+
+    sidebar.py: a menu row is the icon beside its words                3
+    sidebar.py: a drawer row is the bare icon                          3
+    sidebar.py: the two states draw rows of different heights          3
+    sidebar.py: a row with a page count gets a fourth line             2
+    devpods.tcss: the menu rows are not centred                        1
+    devpods.tcss: the header block has room for one row                1
+    app.py: the header's menu row never changes                        1
+    app.py: the header's two rows are two docks                        1
+    app.py: the header's menu row opens empty                          1
+    devpods.tcss: the option tiles are padded vertically               1 (566)
+    devpods.tcss: the header keeps its wide padding in a drawer         2 (568)
+    app.py: the header does not notice the drawer                       1 (568)
+    app.py: a remembered drawer is not marked on open                   1 (568)
+
+**`the header's two rows are two docks`** is the round's one measured surprise,
+and it is why that row is in the table rather than in a comment. Two widgets
+docked to the same edge do not stack, they overlap: the first version of the
+header put the menu `Label` on row zero and the header underneath it, with
+every assertion about the label's own text still passing. What catches it is
+where the two end up, which is what
+`test_the_header_menu_is_a_second_row_and_not_an_overlay` asserts.
+
+The last three are one thing: **both header rows are padded by the width of
+the column beside them**, so the padding comes off with the column. A title
+padded for a thirty-column menu sits visibly right of centre in exactly the
+state the drawer exists for -- and the class that carries it goes on the
+*screen*, because nothing in a stylesheet can see sideways from `#app-header`
+to `Sidebar.-collapsed`. Being a remembered state, it also has the drawer's own
+rule: handed over and drawn on open, never noticed on the first gesture.
+
+**The zero was vertical padding on a tile.** It is honoured -- the rows were
+all still there, one row lower -- so nothing about any prompt changed and the
+tile quietly became four rows with its air in the wrong place. Repaired by
+asserting the list's `virtual_size`, which is the tile rule measured where it
+is drawn. The same probe found the trap that is NOT in the code: an option
+taller than a list sized to its own content renders blank, on an auto-height
+`OptionList`. This one is `1fr`, so it does not bite, and the first draft of
+this file's comment said it did -- a claim that was true of a nine-line probe
+and false of the widget it was written about.
+
+The first table's two large counts are both "the app does not start". Without `layout: wrap`
 registered the stylesheet fails to parse and `App.CSS_PATH` raises before the
 first frame; without `launch` in `_VIEW_SPECS` there is no page to open and
 every test that enters one fails. Neither is subtle, and both are the kind of
@@ -105,7 +192,7 @@ from pathlib import Path
 
 import pytest
 from fake_podman import CannedPodman
-from textual.widgets import Button, ContentSwitcher, Label
+from textual.widgets import Button, ContentSwitcher, Label, OptionList
 from ui_helpers import enter_view, wait_built
 
 from devpods import ui as ui_package
@@ -580,3 +667,538 @@ async def test_the_pages_are_devpods_views(root):
         await wait_built(app, pilot)
         views = list(app.query(DevpodsView))
         assert views and all(isinstance(v, DevpodsView) for v in views)
+
+
+# -- the drawer --------------------------------------------------------------
+
+
+def menu_labels(app) -> list[str]:
+    """What each menu row reads as, in order. Row text, not ids."""
+    option_list = app.query_one("#app-sidebar", Sidebar).query_one("#sidebar-list", OptionList)
+    return [str(option_list.get_option_at_index(i).prompt) for i in range(option_list.option_count)]
+
+
+def highlighted_id(app) -> str | None:
+    option_list = app.query_one("#app-sidebar", Sidebar).query_one("#sidebar-list", OptionList)
+    index = option_list.highlighted
+    return None if index is None else option_list.get_option_at_index(index).id
+
+
+async def test_the_menu_collapses_to_a_drawer_of_icons(root):
+    # The width alone is not the collapse: at nine columns a row that still
+    # said "Environments  (3)" would read as a clipped word, not an icon. The
+    # labels are swapped with it.
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        assert any("Environments" in label for label in menu_labels(app))
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        assert sidebar.outer_size.width > 20
+
+        await pilot.pause()
+        app.query_one("#btn-sidebar-collapse", Button).press()
+        await pilot.pause()
+
+        # The point of the whole thing: columns given back to the page. Bounded
+        # rather than exact, because the drawer's width is a stylesheet answer
+        # and an icon plus its padding is what it has to be.
+        assert sidebar.outer_size.width < 12
+        assert sidebar.collapsed
+        assert sidebar.has_class("-collapsed")
+        labels = menu_labels(app)
+        assert labels, "the drawer has no rows at all"
+        assert not any("Environments" in label for label in labels), labels
+        # Icons: short, and every one of them non-empty. Stripped, because a
+        # row is a three-line tile and two of those lines are the air around
+        # the icon -- see `test_a_drawer_row_is_the_icon_alone_in_its_tile`.
+        assert all(0 < len(label.strip()) <= 2 for label in labels), labels
+
+
+async def test_the_drawer_drops_the_words_around_the_rows_too(root):
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        sidebar.toggle_collapsed()
+        await pilot.pause()
+
+        assert str(sidebar.query_one("#sidebar-app-title", Label).render()) == "⚡"
+        assert str(sidebar.query_one("#btn-sidebar-collapse", Button).label) == "»"
+        assert sidebar.query_one("#sidebar-app-subtitle", Label).display is False
+
+
+async def test_working_the_chevron_again_brings_the_words_back(root):
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        for _ in range(2):
+            app.query_one("#btn-sidebar-collapse", Button).press()
+            await pilot.pause()
+
+        assert sidebar.collapsed is False
+        assert not sidebar.has_class("-collapsed")
+        assert any("Environments" in label for label in menu_labels(app))
+        assert str(sidebar.query_one("#btn-sidebar-collapse", Button).label) == "«"
+
+
+def test_a_drawer_drops_the_section_headings_and_renumbers_the_rows(monkeypatch):
+    """The half of the relabel the real menu cannot show yet.
+
+    A section heading is a word, which is exactly what does not fit in nine
+    columns, so the drawer leaves them out -- and every row under one then moves
+    up, which is why `_options` rebuilds `_row_of` instead of trusting the map
+    `compose` built. Today `populated_sections()` returns one section and
+    headings are never drawn at all, so the only way to measure either half is
+    to hand the widget a two-section menu. The same shape as
+    `a menu's pills are not grouped by menu`: the test was not wrong, the menu
+    was too small.
+    """
+    import devpods.ui.widgets.sidebar as sidebar_module
+    from devpods.ui.navigation import DomainCategory
+
+    monkeypatch.setattr(
+        sidebar_module,
+        "DOMAINS",
+        [
+            DomainCategory(id="one", label="One", icon="1", subtitle="", section="main"),
+            DomainCategory(id="two", label="Two", icon="2", subtitle="", section="extra"),
+        ],
+    )
+    monkeypatch.setattr(sidebar_module, "SECTION_LABELS", {"main": "Main", "extra": "Extra"})
+    monkeypatch.setattr(sidebar_module, "populated_sections", lambda: ["main", "extra"])
+
+    sidebar = Sidebar()
+    assert [str(option.prompt) for option in sidebar._options()] == [
+        "Main",
+        "1\nOne\n",
+        "Extra",
+        "2\nTwo\n",
+    ]
+    assert sidebar._row_of == {"one": 1, "two": 3}
+
+    sidebar._collapsed = True
+    assert [str(option.prompt) for option in sidebar._options()] == ["\n1\n", "\n2\n"]
+    assert sidebar._row_of == {"one": 0, "two": 1}
+
+
+async def test_collapsing_does_not_navigate_anywhere(root):
+    """The one way a relabel can go wrong, and the reason for the refusal.
+
+    Refilling the list announces a highlight, and an announcement is how the
+    sidebar asks the app to navigate -- so a collapse that let it through would
+    send you to whichever row the refilled list landed on. The drawer also has
+    no section headings, so the rows below one move up: the highlight has to
+    follow the domain rather than the index it was on.
+    """
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await enter_view(app, pilot, "updates")
+        assert highlighted_id(app) == "updates"
+        where = app.query_one("#main-content", ContentSwitcher).current
+
+        app.query_one("#app-sidebar", Sidebar).toggle_collapsed()
+        await pilot.pause()
+        await pilot.pause()
+
+        assert highlighted_id(app) == "updates"
+        assert app.query_one("#main-content", ContentSwitcher).current == where
+
+
+async def test_the_relabel_never_reaches_the_sidebars_own_handler(root, monkeypatch):
+    """What the refusal buys, which is not a different end state.
+
+    Putting the highlight back lands on the same domain the list was already
+    on, so the guard at the top of `on_option_list_option_highlighted` would
+    swallow the announcement anyway: with the refusal and without it, the app
+    ends up on the same page. The difference is whether the handler is entered
+    for a move nobody made -- the same measurement `ui_helpers.watch_highlights`
+    makes for the three pages that fill a `DataTable`, and the only one that
+    can tell `prevent` from its absence. Without it the mutant measured zero
+    against the whole suite.
+    """
+    heard: list[str | None] = []
+    original = Sidebar.on_option_list_option_highlighted
+
+    def counting(self, event):
+        heard.append(event.option.id)
+        original(self, event)
+
+    monkeypatch.setattr(Sidebar, "on_option_list_option_highlighted", counting)
+
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await enter_view(app, pilot, "images")
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        heard.clear()
+
+        sidebar.toggle_collapsed()
+        await pilot.pause()
+        await pilot.pause()
+        assert heard == []
+
+        # And the person's own move still arrives, so the refusal is not the
+        # handler being unreachable.
+        sidebar.query_one("#sidebar-list", OptionList).highlighted = 0
+        await pilot.pause()
+        assert heard == ["environments"]
+
+
+async def test_the_drawer_is_remembered_across_runs(root, isolated_settings):
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        app.query_one("#btn-sidebar-collapse", Button).press()
+        await pilot.pause()
+    assert read_settings().sidebar_collapsed is True
+
+    # Constructed, not opened: two Textual apps alive at once share one
+    # active-app context. The second app reads the file the way it reads
+    # `last_env`, and hands the answer to the widget.
+    assert an_app(root)._sidebar_collapsed is True
+
+
+async def test_a_drawer_that_was_remembered_opens_as_one(root, isolated_settings):
+    isolated_settings.parent.mkdir(parents=True, exist_ok=True)
+    isolated_settings.write_text("sidebar_collapsed = true\n", encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        assert sidebar.collapsed
+        assert sidebar.has_class("-collapsed")
+        assert not any("Environments" in label for label in menu_labels(app))
+
+
+async def test_opening_the_app_never_writes_the_drawer_state(root, monkeypatch):
+    """A first draw that announced its own state would write every machine's.
+
+    The widget is handed the state and draws it; only the chevron and the key
+    post the message the app writes on. Without that split, every launch
+    rewrites the settings file with the value it just read -- harmless until
+    the day a default changes, and invisible either way, which is why it is
+    asserted rather than reasoned about.
+    """
+    written: list[object] = []
+    import devpods.ui.app as app_module
+
+    real = app_module.update_settings
+    monkeypatch.setattr(
+        app_module,
+        "update_settings",
+        lambda **changes: (
+            written.append(changes["sidebar_collapsed"])
+            if "sidebar_collapsed" in changes
+            else None
+        )
+        or real(**changes),
+    )
+
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await pilot.pause()
+        assert written == []
+
+        app.query_one("#app-sidebar", Sidebar).toggle_collapsed()
+        await pilot.pause()
+        assert written == [True]
+
+
+async def test_the_key_works_the_drawer_too(root):
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await pilot.press("ctrl+b")
+        await pilot.pause()
+        assert app.query_one("#app-sidebar", Sidebar).collapsed
+
+
+async def test_the_drawer_spends_no_row_on_a_podman_that_answered(root):
+    # `podman 5.4.1` does not fit in nine columns, and it is a fact you go and
+    # look up rather than one you watch.
+    app = an_app(root)
+    app.engine = CannedPodman(version="5.4.1")
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await pilot.pause()
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        assert sidebar.query_one("#sidebar-footer-box").display is True
+        sidebar.toggle_collapsed()
+        await pilot.pause()
+        assert sidebar.query_one("#sidebar-footer-box").display is False
+
+
+async def test_the_drawer_keeps_a_mark_for_a_podman_that_did_not(root):
+    # `podman: not found` is the reason nothing on any page will work, so this
+    # is the one thing the drawer still spends a row on.
+    #
+    # Its own app, rather than a second half of the test above: the collapse is
+    # remembered in the settings file within a test as well as across runs, so
+    # a second app in one test opens collapsed and `toggle_collapsed` expands
+    # it. That cost an hour once.
+    app = an_app(root)
+    app.engine = CannedPodman(available=False)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await pilot.pause()
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        sidebar.toggle_collapsed()
+        await pilot.pause()
+        assert sidebar.query_one("#sidebar-footer-box").display is True
+        assert str(sidebar.query_one("#sidebar-engine-label", Label).render()) == "⚠"
+
+
+async def test_the_sidebar_does_not_repeat_the_root(root):
+    # The root is in the header, across the whole width -- see
+    # `test_the_subtitle_says_which_root_is_being_read`. A second copy in the
+    # bottom card cost four rows of a 30-column column to say it again.
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        assert list(sidebar.query("#sidebar-root-label")) == []
+        box = sidebar.query_one("#sidebar-footer-box")
+        # Every label in the card, rather than the card's own render: a
+        # container renders nothing, so asking it would have been an assertion
+        # that passes against any contents at all.
+        footer = " ".join(str(label.render()) for label in box.query(Label))
+        assert str(root) not in footer
+
+
+# -- what a page opens with --------------------------------------------------
+
+
+async def test_a_page_opens_with_its_content_and_no_heading_of_its_own(root):
+    """The tab strip names the page; the page does not name itself again.
+
+    Every view used to compose a heading and a subtitle above its body, and
+    both were already on screen two rows up: the ribbon's active pill is the
+    title and its description line is the subtitle. Six of the seven subtitles
+    were character-for-character the description `navigation.py` already had.
+    What they cost was four rows at the top of every page.
+    """
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        for page in ("launch", "mounts", "images", "updates"):
+            view = await enter_view(app, pilot, page)
+            assert view is not None
+            assert list(view.query(".view-header")) == [], page
+            assert list(view.query(".view-heading")) == [], page
+            # The body is the only thing the frame holds, so the first card of
+            # the page is the first thing under the ribbon.
+            assert [child.id for child in view.children] == [None], page
+            assert list(view.children) == [view._body], page
+
+
+def test_no_view_declares_a_subtitle_the_ribbon_already_draws():
+    """The seven subtitles are gone from the source, not merely unused.
+
+    A `view_subtitle` left on a class draws nothing now, which is exactly how
+    one comes back: the next page is written by copying the one beside it, and
+    a dead attribute that reads like a declaration is the thing that gets
+    copied. `view_title` stays -- the placeholder and the error card say it.
+    """
+    views_dir = Path(ui_package.__file__).parent / "views"
+    offenders = sorted(
+        path.name for path in views_dir.glob("*.py") if "view_subtitle" in path.read_text()
+    )
+    assert offenders == [], offenders
+    # Without this the test passes by looking in the wrong directory.
+    assert sum("view_title" in p.read_text() for p in views_dir.glob("*.py")) >= 7
+
+
+# -- the menu tiles ----------------------------------------------------------
+
+
+def row_lines(label: str) -> list[str]:
+    """One menu row's prompt, as the lines it draws."""
+    return label.split("\n")
+
+
+async def test_a_menu_row_is_its_icon_over_its_words(root):
+    """Expanded, a row is three lines: the icon, the label, and air.
+
+    The icon was beside the words and is above them now, which is the part of
+    this that is only a layout -- and the part that is not is the third line.
+    Without it the tiles read as a paragraph of centred text rather than as
+    three things you can point at.
+    """
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        rows = [row_lines(label) for label in menu_labels(app)]
+        assert rows, "the menu has no rows"
+        for lines in rows:
+            assert len(lines) == 3, lines
+            assert lines[2] == "", lines
+        environments = next(lines for lines in rows if "Environments" in lines[1])
+        assert environments[0] == "\U0001f4e6"
+        assert environments[1] == "Environments  (3)"
+
+
+async def test_a_drawer_row_is_the_icon_alone_in_its_tile(root):
+    """Collapsed, the same three lines are a blank, the icon, and a blank.
+
+    A terminal cannot scale a glyph, so this is the whole of "a larger icon":
+    the tile around it grows, the highlight paints all three rows, and the icon
+    sits in the middle of them.
+    """
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        app.query_one("#app-sidebar", Sidebar).toggle_collapsed()
+        await pilot.pause()
+        rows = [row_lines(label) for label in menu_labels(app)]
+        assert rows
+        for lines in rows:
+            assert len(lines) == 3, lines
+            assert lines[0] == "" and lines[2] == "", lines
+            assert 0 < len(lines[1]) <= 2, lines
+
+
+async def test_working_the_chevron_never_changes_a_rows_height(root):
+    """The rule both states are written to, as the thing it protects.
+
+    A collapse that made every row shorter would move every row under the
+    cursor, in the one gesture that is supposed to change nothing but the width
+    of the column.
+    """
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        before = [len(row_lines(label)) for label in menu_labels(app)]
+        app.query_one("#app-sidebar", Sidebar).toggle_collapsed()
+        await pilot.pause()
+        after = [len(row_lines(label)) for label in menu_labels(app)]
+        assert before == after == [3] * len(before)
+
+
+async def test_the_rows_are_centred_by_the_list_and_not_by_the_option(root):
+    """Where the centring has to live, because the other place is ignored.
+
+    `text-align` on `.option-list--option` does nothing -- measured -- so the
+    tiles are centred by a property of the list itself.
+    """
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        option_list = app.query_one("#sidebar-list", OptionList)
+        assert option_list.styles.text_align == "center"
+        # Drawn, not merely declared: the icon is in the middle of the row.
+        line = "".join(segment.text for segment in option_list.render_line(0))
+        assert line.strip() == "\U0001f4e6"
+        assert line.startswith("   ") and line.endswith("   ")
+
+
+async def test_the_tiles_are_three_rows_where_they_are_drawn(root):
+    """The tile's height is a fact about the list, not about a string.
+
+    `_label_for` returns three lines and a stylesheet can still make each
+    option taller: vertical padding on `.option-list--option` is honoured, pads
+    both edges, and would leave an expanded tile four rows with its air above
+    the icon instead of under the label. Nothing about a prompt would change,
+    which is why this is measured off the drawn list.
+    """
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        option_list = app.query_one("#sidebar-list", OptionList)
+        rows = len(menu_labels(app))
+        assert rows == 3, menu_labels(app)
+        assert option_list.virtual_size.height == rows * 3
+
+
+# -- the header's second row -------------------------------------------------
+
+
+def header_menu_text(app) -> str:
+    return str(app.query_one("#header-menu", Label).render())
+
+
+async def test_the_header_says_which_menu_you_are_in(root):
+    """The one name the drawer can take off the screen entirely.
+
+    Collapsed, the menu you are in is an icon and a highlight: the column that
+    used to spell it out is the one with no room left. So it is said once more,
+    under the root, where it is true in both states.
+    """
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        assert header_menu_text(app) == "\U0001f4e6  Environments"
+        app.action_nav("images")
+        await pilot.pause()
+        assert header_menu_text(app) == "\U0001f4bd  Images"
+        # A page of a menu is still that menu: the pages are the tab strip's
+        # job and are not repeated here.
+        app.action_nav("reclaim", exact=True)
+        await pilot.pause()
+        assert header_menu_text(app) == "\U0001f4bd  Images"
+
+
+async def test_the_header_menu_is_a_second_row_and_not_an_overlay(root):
+    """Why the two rows are inside one docked container.
+
+    Two widgets docked to the same edge do not stack, they overlap -- measured:
+    a `Label` docked top after `Header` took row zero and the header vanished
+    under it, with every assertion about the label's text still passing. The
+    only thing that catches it is where the two end up.
+    """
+    from textual.widgets import Header
+
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        header = app.query_one(Header)
+        menu = app.query_one("#header-menu", Label)
+        assert header.region.y == 0
+        assert menu.region.y == header.region.y + header.region.height
+        assert menu.region.height == 1
+        assert menu.region.width == app.size.width
+        # And the page starts below both of them.
+        assert app.query_one("#right-window").region.y >= menu.region.y + 1
+
+
+def header_pad(app) -> int:
+    return int(app.query_one("#header-menu", Label).styles.padding.left)
+
+
+async def test_the_header_gives_back_the_drawers_columns(root):
+    """Both header rows are padded by the width of the column beside them.
+
+    The padding is what keeps a centred title clear of the menu, so it has to
+    come off with the menu: a title padded for a thirty-column column sits
+    visibly right of centre in exactly the state the drawer exists for. The
+    class that carries it goes on the screen, because nothing in the stylesheet
+    can see sideways from the header to `Sidebar.-collapsed`.
+    """
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        wide = header_pad(app)
+        assert wide == sidebar.outer_size.width
+
+        sidebar.toggle_collapsed()
+        await pilot.pause()
+        narrow = header_pad(app)
+        assert narrow == sidebar.outer_size.width
+        assert narrow < wide
+
+
+async def test_a_remembered_drawer_opens_with_the_header_already_narrow(root):
+    # The same rule as the drawer itself: the state is handed over and drawn,
+    # not noticed on the first gesture.
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        app.query_one("#btn-sidebar-collapse", Button).press()
+        await pilot.pause()
+    assert read_settings().sidebar_collapsed is True
+
+    again = an_app(root)
+    async with again.run_test(size=SIZE) as pilot:
+        await wait_built(again, pilot)
+        assert header_pad(again) == again.query_one("#app-sidebar", Sidebar).outer_size.width
+        assert header_pad(again) < 30

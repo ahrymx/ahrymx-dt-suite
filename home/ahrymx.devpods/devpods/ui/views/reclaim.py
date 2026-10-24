@@ -77,7 +77,6 @@ class ReclaimView(DevpodsView):
     """`podman system df`, and a prune per category with its figure."""
 
     view_title = "Reclaim"
-    view_subtitle = "What podman is using, and what it can give back"
 
     def __init__(
         self, engine: PodmanService | None = None, id: str | None = None

@@ -267,8 +267,8 @@ it would not fail, it would replace the pytest process with a `podman run` and
 take the rest of the run with it.
 
 Every test file's docstring carries its own measured mutant table -- each mutant
-planted, the suite run, the file restored, the failure count recorded. 295 of
-them across twenty files: 288 Python mutants and 7 shell mutants against the
+planted, the suite run, the file restored, the failure count recorded. 339 of
+them across twenty files: 332 Python mutants and 7 shell mutants against the
 19 tests of `test_installer.py` on its own, which is all an `install.sh` mutant
 can reach. Every Python count through Phase 3 was re-measured on one baseline at
 the end of that phase -- **431 passing**, the suite less `test_installer.py` --
@@ -279,9 +279,10 @@ because every page added since writes a toml the reader then has to prefer; and
 `human_bytes divides by 1024`, 6 before Phase 3 and 14 now, because three new
 pages are about what things cost on disk. Phase 4's own 25 rows were measured
 against Phase 4's suite, which the phase took to **475**, the wizard's 29
-against the suite it took to **515**, and the layout round's 44 against
-**531**, the suite it took to 550 less `test_installer.py`; each table says
-which baseline its numbers belong to.
+against the suite it took to **515**, the layout round's 44 against **531**,
+the drawer round's 16 against **545**, and the UX round's 28 against **563**;
+each table says which baseline its numbers belong to, and a row planted after a
+repair says which later suite it was measured against.
 
 Where a mutant measures **zero** the table says so and says why, because a test
 proves nothing until a mutant has been measured against it. Seven rows sit at
@@ -312,8 +313,8 @@ assertion about *which* menu's pills are showing had one candidate. Registering
 `Images`, with three pages of its own, is what made the class observable; the
 row now measures 1. The test was never wrong, the application was too small.
 
-Thirty-eight more measured zero and were **answered** rather than written up,
-which is the other half of the rule -- thirty-six by repairing the test, and
+Forty-two more measured zero and were **answered** rather than written up,
+which is the other half of the rule -- forty by repairing the test, and
 two by deleting the code it could not see. Each had a passing test that could not tell
 the mutant from the original: a workspace name that was already safe, a directory
 order that happened to be alphabetical, a byte count that was never a string, a
@@ -404,6 +405,22 @@ problem: it rebuilt a two-element list from a `set`, and `list({"python",
 per process -- that the row measured zero with the code behaving correctly. **A
 mutant whose outcome is a coin toss measures nothing.**
 
+**The UX round's three zeros are each a thing nobody asserted about a page that
+passed.** Cancelling an edit left the refusal behind as well as the draft; the
+draft half is unobservable by construction, and the refusal half was a red line
+on a preview of a file that is by then exactly what is on disk -- no test
+refused a save and then cancelled. The page editor's height stopped mattering
+the moment its buttons moved above the file, and what twenty rows pushes off the
+screen is the bottom of the file, so the number is asserted as a region inside
+the screen's. And vertical padding on a menu tile is *honoured*: every row was
+still there, one row lower, the tile quietly four rows tall with its air above
+the icon instead of under the label, and not one prompt changed -- repaired by
+asserting the list's `virtual_size`, which is the tile rule measured where it is
+drawn. The same probe produced a claim that had to be withdrawn: an option
+taller than its list renders blank, which is true of an auto-height
+`OptionList` and false of this one, which is `1fr`. **A measurement is about the
+thing measured**, and a nine-line probe is not the widget it stands in for.
+
 `check.sh` is what keeps the rule alive for the files the later phases add: it
 fails if a `tests/test_*.py` has no table.
 
@@ -438,6 +455,69 @@ so the first version of the strip — which rebuilt its pills on each navigation
 was dead code while `Environments` held one page and four hanging tests the
 moment it held three.
 
+**The chrome is as small as it can be while still saying where you are.** The
+left column collapses to a drawer of icons -- the chevron in its brand box, or
+`ctrl+b` -- and eleven columns is what a two-cell icon plus the air around it
+needs. The width alone is not the collapse: a row still reading
+`📦  Environments  (3)` at eleven columns is a clipped word rather than an icon,
+so the rows are relabelled. Refilling an `OptionList` announces a highlight, and announcing one
+is how that widget asks the app to navigate, so the refill is wrapped in
+`prevent(OptionList.OptionHighlighted)` and the highlight is put back on the
+same *domain* rather than the same row number -- a drawer draws no section
+headings, so everything under one moves up. The one row the drawer still spends
+on the bottom card is `podman: not found`: a version is a fact you go and look
+up, and that is the reason nothing on any page will work. The collapse is
+remembered in `settings.toml`, which costs the rule that goes with every stored
+toggle here -- the widget is handed the state and draws it, and only the
+chevron and the key post the message the app writes on. A first draw that
+announced its own state would rewrite the file on every launch.
+
+**A menu row is a three-line tile in both states**: the icon over its words,
+or the icon alone with a blank line above and below. That is the whole of
+"a bigger icon" in a terminal, which cannot scale a glyph -- what grows is the
+space around it and the band the highlight paints. Three lines either way is a
+rule rather than a coincidence: a row that changed height when the chevron was
+worked would move every other row under the cursor, in the one gesture that is
+supposed to change nothing but the width. The tiles are centred by `text-align`
+on the list, because the same property on `.option-list--option` is ignored --
+and vertical padding there is worse than ignored: `padding: 1 0` on an option
+renders every row blank, measured, which is why the air in a tile is a line of
+text and not a style.
+
+**Both header rows are padded by the width of the column beside them.** The
+padding is what keeps a centred title clear of the menu, so it comes off with
+the menu -- a title padded for thirty columns sits visibly right of centre in
+exactly the state the drawer exists for. The class that carries it goes on the
+screen, because no selector reaches sideways from the header to
+`Sidebar.-collapsed`.
+
+**The header says which menu you are in**, under the environment root. That row
+exists because the drawer can take the name off the screen altogether:
+collapsed, the menu you are in is an icon and a highlight, and the column that
+used to spell it out is the one with no room left. It is a `Label` *inside* the
+docked container that holds the header, not a second docked widget -- two
+widgets docked to the same edge do not stack, they overlap, and the first
+version put the menu on row zero and the header underneath it where nothing but
+a region assertion could see it. The header block is the same three rows it
+always was: the title, the menu, and the rule under them.
+
+Two things left that chrome rather than moving. The root is no longer in the
+bottom card of the column: it is the window's subtitle, across the whole width,
+and two copies of one path cost four rows of a thirty-column column to say it
+twice. And every page used to open with its own heading and subtitle, four rows
+above its first card -- while the active pill two rows up was already the title
+and the ribbon's description line was already the subtitle. Six of the seven
+subtitles were character-for-character the description `navigation.py` holds.
+The frame a view composes is its body and nothing else now; `view_title`
+survives because the placeholder and the error card say it.
+
+The cards gave back two rows each on top of that. A `StatusCard` was spending a
+blank row under its title and another inside its bottom edge, over and above
+the one between cards -- nine blank rows on a four-card page, when the bar down
+the left edge is already what says where one card ends and the next begins. On
+the Launch page the three changes together move `The command` four rows up and
+bring its buttons on screen at the height the vault is normally read at.
+
 Two rules the pages that write hold to, both of them visible in the tests.
 **What the file says is what the file keeps**: a mount is stored as the person
 wrote it (`$HOME/.ssh`), with what it resolves to on this machine kept beside it
@@ -453,6 +533,29 @@ was live, whether the write had to be refused and whether to say "unsaved", and
 to survive a rebuild that throws the fields away. Moving it did not hide that
 machinery, it deleted it, along with the six tests that guarded the state it
 could get into.
+
+**The Containerfile page shows the file, in an editor.** It used to show the
+block devpods *would* render, which answers a question nobody arrives with
+("what does `devpods.toml` say?") and hides the one they do ("what is in my
+Containerfile?"). Now it is the file off the disk, markers and all, in a
+`TextArea` that is read-only and unfocusable until `Edit` is pressed -- a
+focused `TextArea` eats printable keys, and the app's own `n`/`r`/`e`/`q` would
+stop working on a page somebody was merely reading. The counts stay, because
+"would a re-render change anything" is the question the button beside them
+answers.
+
+Putting an editor on the page does not relax the invariant, it moves where the
+invariant is enforced: a save is compared against the block on disk and
+**refused by line number** if anything inside the markers differs -- the markers
+themselves included, so deleting the block is the same refusal as editing a
+line of it. `Lines 1-32 are inside the devpods block. devpods renders those;
+edit the answers instead. Nothing was written.` A file whose markers were
+already unreadable has no block to protect, so any save of it goes through: that
+is the one case this page could not fix at all before the editor was in it. The
+`Open Containerfile…` window stays beside the environment list and keeps no
+such rule, because the escape from every refusal cannot itself be a restricted
+editor. Two editors on one file, one restricted and one not, and which is which
+is the point.
 
 The patterns are `home/ahrymx.settuings`': services that read the machine on
 the first question rather than in their constructor, a compose/build split so

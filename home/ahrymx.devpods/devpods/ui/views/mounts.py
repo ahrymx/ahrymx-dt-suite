@@ -77,7 +77,6 @@ class MountsView(DevpodsView):
     """The environment's extra mounts, and the credential mounts it derives."""
 
     view_title = "Mounts"
-    view_subtitle = "What the container can see of your machine"
 
     def __init__(
         self, discovery: DiscoveryService | None = None, id: str | None = None

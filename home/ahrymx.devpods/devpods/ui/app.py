@@ -32,7 +32,7 @@ from textual.binding import Binding
 from textual.containers import Vertical
 from textual.css.query import NoMatches
 from textual.widget import Widget
-from textual.widgets import Button, ContentSwitcher, Footer, Header
+from textual.widgets import Button, ContentSwitcher, Footer, Header, Label
 
 import devpods.ui.layouts as _layouts  # noqa: F401  (registers `layout: wrap`)
 from devpods.core.models import Environment
@@ -136,6 +136,10 @@ class DevpodsApp(App):
         Binding("n", "new_environment", "New Env", show=True),
         Binding("[", "prev_subcat", "Prev Tab", show=False),
         Binding("]", "next_subcat", "Next Tab", show=False),
+        # Not shown in the footer: the chevron on the column is the gesture,
+        # and this is a shortcut for it. A footer entry for every shortcut is
+        # how the footer stops being readable.
+        Binding("ctrl+b", "toggle_sidebar", "Menu", show=False),
         # One key per sidebar row, in the order they are drawn. Bound only for
         # the rows that exist: a number key that resolves to the first page of
         # the first domain because its own domain is not registered yet would
@@ -174,10 +178,15 @@ class DevpodsApp(App):
 
         domain_id, subcat_id = resolve_domain_and_subcat(initial_category)
         self._initial_category = subcat_id
+        self._initial_domain = domain_id
         self._domain_active_subcat: dict[str, str] = {
             domain.id: domain.subcategories[0].id for domain in DOMAINS
         }
         self._domain_active_subcat[domain_id] = subcat_id
+        # The drawer opens in the state it was last left in. Read here and
+        # handed to `Sidebar` by `compose`, so the widget never reads settings.
+        self._sidebar_collapsed = settings.sidebar_collapsed
+
         # Pages that were a frame early once. See _show_view.
         self._shown_late: set[str] = set()
         self.sub_title = str(self.root)
@@ -228,10 +237,16 @@ class DevpodsApp(App):
     # -- chrome ---------------------------------------------------------------
 
     def compose(self) -> ComposeResult:
-        yield Header(show_clock=False)
+        # Two rows, inside one docked container, because two widgets docked to
+        # the same edge do not stack -- they overlap, and the later one paints
+        # over the earlier. Measured: a `Label` docked top after `Header` took
+        # row zero and the header vanished under it.
+        with Vertical(id="app-header"):
+            yield Header(show_clock=False)
+            yield Label(self._menu_line(self._initial_domain), id="header-menu")
         yield Sidebar(
             current_category=self._initial_category,
-            root_label=str(self.root),
+            collapsed=self._sidebar_collapsed,
             id="app-sidebar",
         )
         with Vertical(id="right-window"):
@@ -245,7 +260,37 @@ class DevpodsApp(App):
                     yield initial_view
         yield Footer()
 
+    @staticmethod
+    def _menu_line(domain_id: str) -> str:
+        """The header's second row: which menu you are in.
+
+        It is in the header because the drawer can take that word off the
+        screen altogether -- collapsed, the menu you are in is an icon and a
+        highlight, and the column that used to spell it out is the one with no
+        room left. Under `sub_title`, which is the environment root, the two
+        rows read as where you are: which root, then which menu. The pages of
+        the menu are the tab strip's job and are not repeated here.
+        """
+        domain = DOMAIN_MAP.get(domain_id)
+        return f"{domain.icon}  {domain.label}" if domain else ""
+
+    def _mark_drawer(self, collapsed: bool) -> None:
+        """Tell the header how wide the column beside it is.
+
+        `Header`'s left padding is there to keep its centred title clear of the
+        menu column, so it has to come off with the column: a drawer is
+        nineteen columns narrower, and a title padded for the wide one sits
+        visibly right of centre in exactly the state the drawer exists for. The
+        class goes on the screen because `#app-header` is not inside `Sidebar`
+        and no selector reaches sideways.
+        """
+        try:
+            self.screen.set_class(collapsed, "-drawer")
+        except Exception:
+            pass
+
     def on_mount(self) -> None:
+        self._mark_drawer(self._sidebar_collapsed)
         # The engine label is the one piece of chrome that is a reading of the
         # machine, and it is cheap: `shutil.which` plus one `podman info`. It
         # is asked for here rather than in `compose` so the first frame is not
@@ -259,7 +304,22 @@ class DevpodsApp(App):
         else:
             label = "podman: not found"
         try:
-            self.query_one("#app-sidebar", Sidebar).update_footer(str(self.root), label)
+            self.query_one("#app-sidebar", Sidebar).update_footer(label, state.available)
+        except Exception:
+            pass
+
+    def on_sidebar_collapse_toggled(self, event: Sidebar.CollapseToggled) -> None:
+        # The write lives here rather than in the widget: the widget draws, the
+        # app owns the settings file. It arrives only from the chevron or the
+        # key -- `Sidebar.set_collapsed` says why a first draw must not post.
+        self._sidebar_collapsed = event.collapsed
+        self._mark_drawer(event.collapsed)
+        update_settings(sidebar_collapsed=event.collapsed)
+
+    def action_toggle_sidebar(self) -> None:
+        """Collapse the menu column to icons, or open it again."""
+        try:
+            self.query_one("#app-sidebar", Sidebar).toggle_collapsed()
         except Exception:
             pass
 
@@ -304,6 +364,11 @@ class DevpodsApp(App):
 
         try:
             self.query_one("#subcat-ribbon", SubCategoryRibbon).update_active(domain_id, subcat_id)
+        except Exception:
+            pass
+
+        try:
+            self.query_one("#header-menu", Label).update(self._menu_line(domain_id))
         except Exception:
             pass
 
