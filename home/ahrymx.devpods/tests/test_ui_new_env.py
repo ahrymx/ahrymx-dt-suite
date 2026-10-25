@@ -1162,6 +1162,12 @@ async def test_existing_drop_enables_chip_and_creates_environment(
     written = (root_with_agent / "saved-env" / "Containerfile").read_text(encoding="utf-8")
     assert "RUN echo from-drop" in written
     assert f"FROM {DEFAULT_BASE_IMAGE}" in written
+    import getpass
+
+    host_user = getpass.getuser()
+    toml = (root_with_agent / "saved-env" / "devpods.toml").read_text(encoding="utf-8")
+    assert f'container_user = "{host_user}"' in toml
+    assert f"ARG USERNAME={host_user}" in written
 
 
 async def test_ai_route_auto_detects_existing_drop_for_target(

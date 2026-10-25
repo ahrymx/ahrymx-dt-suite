@@ -37,11 +37,13 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Input, Label, RichLog
 
+from devpods.core.containerfile import rerendered, split
 from devpods.core.models import Environment, LaunchPlan
 from devpods.core.naming import image_name
 from devpods.core.plan import build_argv, run_plan
 from devpods.services.discovery import DiscoveryService
 from devpods.services.engine import PodmanService
+from devpods.services.lazy import forget_state
 from devpods.ui.format import NO_PODMAN, or_dash
 from devpods.ui.views.base import DevpodsView
 from devpods.ui.widgets.env_list import (
@@ -202,6 +204,9 @@ class LaunchView(DevpodsView):
                     # doing the thing you would have done about it.
                     yield KeybindButton(
                         "On a newer base", key="3", id="btn-build-pull"
+                    )
+                    yield KeybindButton(
+                        "Full rebuild", key="4", id="btn-build-clean"
                     )
                 yield Label(
                     f"Image {image}: {'built' if built else 'not built yet'}",
@@ -383,6 +388,8 @@ class LaunchView(DevpodsView):
             self._start_build()
         elif button_id == "btn-build-pull":
             self._start_build(pull_newer=True)
+        elif button_id == "btn-build-clean":
+            self._start_build(no_cache=True)
         elif button_id == "btn-build-copy":
             self._log.copy()
         elif button_id == "btn-build-cancel":
@@ -421,8 +428,10 @@ class LaunchView(DevpodsView):
         # Out of Textual, into cli.main, which execs once the terminal is back.
         self.app.exit(plan)
 
-    def _start_build(self, *, pull_newer: bool = False) -> None:
-        """Build the highlighted environment, optionally re-pulling its base.
+    def _start_build(
+        self, *, pull_newer: bool = False, no_cache: bool = False
+    ) -> None:
+        """Build the highlighted environment, optionally re-pulling its base or bypassing cache.
 
         `--pull=newer` rather than `--pull=always`: always re-fetches a base
         that has not changed, which on a slow line is the difference between a
@@ -432,12 +441,35 @@ class LaunchView(DevpodsView):
         if env is None or env.containerfile is None:
             self.notify("This environment has no Containerfile", severity="error")
             return
+
+        forget_state(self.discovery)
+        fresh_env = self.discovery.resolve(env.name)
+        if fresh_env is not None:
+            env = fresh_env
+
+        text = self.discovery.recipe_text(env)
+        found = split(text)
+        if not found.ok:
+            self.notify(found.reason or "Invalid devpods markers in Containerfile", severity="error")
+            return
+        if found.has_block:
+            spliced, reason = rerendered(text, env.spec)
+            if reason is not None:
+                self.notify(reason, severity="error")
+                return
+            if spliced != text:
+                outcome = self.discovery.write_recipe(env, spliced)
+                if not outcome.ok:
+                    self.notify(outcome.message, severity="error")
+                    return
+
         self._log.start(
             build_argv(
                 image_name(env.name),
                 env.containerfile,
                 env.path,
                 pull_newer=pull_newer,
+                no_cache=no_cache,
             )
         )
 

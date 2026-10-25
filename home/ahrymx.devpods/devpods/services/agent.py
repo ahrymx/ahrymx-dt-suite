@@ -50,6 +50,7 @@ from devpods.core.agent import (
     brief_text,
     drop_dir,
 )
+from devpods.core.containerfile import rerendered, split
 from devpods.core.models import Environment, Outcome
 from devpods.core.naming import image_name, workspace_dirname
 from devpods.core.paths import agent_out_dir
@@ -148,6 +149,18 @@ class AgentService:
             return None, f"There is no {AGENT_ENV_NAME} environment yet; Create makes it."
         if environment.containerfile is None:
             return None, f"{environment.name} has no recipe to build."
+        text = self.discovery.recipe_text(environment)
+        found = split(text)
+        if not found.ok:
+            return None, found.reason or "Invalid devpods markers in Containerfile"
+        if found.has_block:
+            spliced, reason = rerendered(text, environment.spec)
+            if reason is not None:
+                return None, reason
+            if spliced != text:
+                outcome = self.discovery.write_recipe(environment, spliced)
+                if not outcome.ok:
+                    return None, outcome.message
         return (
             build_argv(self.image(), environment.containerfile, environment.path),
             None,

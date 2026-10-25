@@ -121,6 +121,14 @@ _ROUTES: dict[str, tuple[_Step, ...]] = {
 }
 
 
+def _default_user() -> str:
+    try:
+        import getpass
+        return getpass.getuser()
+    except Exception:
+        return "dev"
+
+
 class NewEnvironmentDialog(ModalScreen[Environment | None]):
     """The wizard. Dismisses with the environment it made, or None."""
 
@@ -601,8 +609,11 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         once: the agent route never shows the image or run steps, so what this
         reads from them is the defaults they were composed with.
         """
+        user = self._field("input-wizard-user")
+        if not user and self._route in (AI, FROM_DROP):
+            user = _default_user()
         spec = EnvironmentSpec(
-            container_user=self._field("input-wizard-user"),
+            container_user=user,
             auto_mount_credentials=self._credentials,
             base=str(self.query_one("#select-wizard-base", Select).value),
             apt_packages=self._listed(self._field("input-wizard-apt")),

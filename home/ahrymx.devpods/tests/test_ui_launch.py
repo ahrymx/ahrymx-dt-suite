@@ -862,3 +862,61 @@ async def test_the_row_the_user_highlighted_beats_the_remembered_one(root):
         app.selected_env = "ENV-B"
         view._env_name = "env-a"
         assert view._selected_env().name == "env-a"
+
+
+async def test_rebuilding_image_applies_answers_to_containerfile_block(root):
+    from devpods.core.containerfile import new_file
+    from devpods.core.models import EnvironmentSpec
+
+    env_dir = root / "env-a"
+    spec = EnvironmentSpec(container_user="dev", apt_packages=["curl"])
+    (env_dir / "Containerfile").write_text(new_file(spec), encoding="utf-8")
+    (env_dir / "devpods.toml").write_text(
+        'container_user = "updated_user"\napt_packages = ["curl", "git"]\n',
+        encoding="utf-8",
+    )
+
+    engine = StreamingPodman(
+        images_built=(),
+        build_lines=["STEP 1/1: FROM debian", "COMMIT"],
+    )
+    app = an_app(root, engine)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await press_button(app, pilot, "#btn-build")
+        await app.workers.wait_for_complete()
+        await wait_built(app, pilot)
+
+    content = (env_dir / "Containerfile").read_text(encoding="utf-8")
+    assert "ARG USERNAME=updated_user" in content
+    assert "git \\" in content
+
+
+async def test_build_refuses_when_containerfile_markers_invalid(root):
+    env_dir = root / "env-a"
+    (env_dir / "Containerfile").write_text(
+        "# >>> devpods generated >>>\n# >>> devpods generated >>>\n",
+        encoding="utf-8",
+    )
+    engine = StreamingPodman(images_built=())
+    app = an_app(root, engine)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await press_button(app, pilot, "#btn-build")
+        await pilot.pause()
+        assert any("expected one pair of devpods markers" in n.message for n in app._notifications)
+        assert not engine.streamed
+
+
+async def test_the_clean_build_adds_no_cache_flag(root):
+    engine = StreamingPodman(images_built=(), build_lines=["STEP 1/1: FROM debian", "COMMIT"])
+    app = an_app(root, engine)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await press_button(app, pilot, "#btn-build-clean")
+        await app.workers.wait_for_complete()
+        await wait_built(app, pilot)
+
+        assert "--no-cache" in engine.streamed[0]
+
+
