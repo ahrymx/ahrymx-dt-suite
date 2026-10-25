@@ -24,9 +24,11 @@ from devpods.core.models import Environment, EnvironmentSpec, Outcome
 from devpods.core.naming import workspace_dirname
 from devpods.core.paths import (
     CONFIG_NAME,
+    HOME_DIR,
     LEGACY_CONFIG_NAME,
     WORKSPACES_DIR,
     containerfile_in,
+    home_dir,
 )
 from devpods.core.settings import resolve_root
 from devpods.services.lazy import LazyState, forget_state
@@ -153,6 +155,64 @@ class DiscoveryService:
         """
         return env.path / WORKSPACES_DIR / workspace
 
+    def home_entries(self, env: Environment) -> tuple[int, bool]:
+        """How many entries are in `<env>/home`, and whether it is there at all.
+
+        A count rather than a listing because that is all the page says, and
+        dotfiles are counted: a seeded home is `.bashrc` and `.profile` and
+        nothing else, so a count that skipped them would read as empty.
+
+        Not a `(value, reason)` read, because there is no failure to name --
+        a directory that is not there is not an error, it is the state before
+        the first seed, and the page says a different sentence for it. An
+        unreadable directory counts as zero entries and still says it exists,
+        which is the honest answer to "what is in it": nothing devpods can see.
+        """
+        target = home_dir(env.path)
+        if not target.is_dir():
+            return 0, False
+        try:
+            return len(list(target.iterdir())), True
+        except OSError:
+            return 0, True
+
+    def home_files(self, env: Environment) -> int:
+        """How many entries in `<env>/home` a seed could write over.
+
+        Every entry except an empty directory, and that exception is not a
+        nicety. The OCI runtime creates a missing bind **destination** before
+        it mounts it, and the credential mounts' destinations are inside this
+        directory -- so the first launch of an environment with a persistent
+        home leaves `.claude/` and `.gemini/` here, empty, as mountpoints,
+        and `--rm` does not take them away again. Counting those would refuse
+        the seed on a home that holds nothing, after exactly one launch, which
+        is the first thing anybody does after turning the home on.
+
+        An empty directory also has nothing to lose: `cp -a src/. dest/`
+        merges into one without touching it. So this is the question the seed
+        asks, and `home_entries` above stays the question the card displays --
+        a count that quietly skipped entries would read as wrong to anyone
+        who had just looked in the directory.
+        """
+        target = home_dir(env.path)
+        if not target.is_dir():
+            return 0
+        try:
+            entries = list(target.iterdir())
+        except OSError:
+            return 0
+        count = 0
+        for entry in entries:
+            try:
+                if entry.is_dir() and not any(entry.iterdir()):
+                    continue
+            except OSError:
+                # Unreadable: it is something, and the seed has no business
+                # copying into a directory it cannot see the inside of.
+                pass
+            count += 1
+        return count
+
     def recipe_text(self, env: Environment) -> str:
         """The environment's Containerfile, verbatim. Empty when there is none.
 
@@ -221,6 +281,32 @@ class DiscoveryService:
         except OSError as error:
             return Outcome(ok=False, message=f"could not create {clean}", detail=str(error))
         return Outcome(ok=True, message=f"created {clean}", detail=str(target))
+
+    def create_home(self, env: Environment) -> Outcome:
+        """Make `<env>/home`, the directory an environment's container home is.
+
+        Here rather than in the Mounts page or the engine because this service
+        is the only thing that writes under the root, and idempotent because
+        both its callers may find it already there: the toggle that turns
+        `persist_home` on, and the seed, which needs somewhere to copy into
+        and may be the first to ask.
+
+        Making it is NOT what turns the home on -- `persist_home` in
+        `devpods.toml` is, and it is the only answer. A directory somebody
+        created by hand changes nothing until the key is set, which is the
+        difference between this and `workspaces/`, where the directory IS the
+        definition.
+        """
+        target = home_dir(env.path)
+        if target.is_dir():
+            return Outcome(ok=True, message=f"{HOME_DIR}/ is already there", detail=str(target))
+        try:
+            target.mkdir(parents=True)
+        except OSError as error:
+            return Outcome(
+                ok=False, message=f"could not create {HOME_DIR}/", detail=str(error)
+            )
+        return Outcome(ok=True, message=f"created {HOME_DIR}/", detail=str(target))
 
     def create_environment(self, name: str, recipe: str, spec_toml: str) -> Outcome:
         """Make an environment directory with a recipe and a config beside it.

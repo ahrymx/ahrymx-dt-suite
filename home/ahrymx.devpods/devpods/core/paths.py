@@ -14,6 +14,10 @@ from pathlib import Path
 DEFAULT_ROOT = "~/Projects/containers"
 
 WORKSPACES_DIR = "workspaces"
+#: The container home, when an environment keeps one. Beside `workspaces/`
+#: and named for what it is from the host: the files are yours, on your disk,
+#: in the directory the recipe is in.
+HOME_DIR = "home"
 CONTAINERFILE_NAMES = ("Containerfile", "Dockerfile")
 CONFIG_NAME = "devpods.toml"
 LEGACY_CONFIG_NAME = "devpods.conf"
@@ -37,6 +41,17 @@ def root_from_env() -> Path | None:
 
 def workspaces_dir(root: Path, dev_env: str) -> Path:
     return root / dev_env / WORKSPACES_DIR
+
+
+def home_dir(env_dir: Path) -> Path:
+    """The container home for one environment, whether or not it exists.
+
+    Takes the environment directory rather than `(root, name)` like
+    `workspaces_dir` above: every caller of this one already holds an
+    `Environment`, and the pure mount builder in `core/plan.py` is handed a
+    directory because it is not allowed to know what the root is.
+    """
+    return env_dir / HOME_DIR
 
 
 def containerfile_in(env_dir: Path) -> Path | None:

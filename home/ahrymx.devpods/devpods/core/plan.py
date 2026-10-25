@@ -33,8 +33,15 @@ from devpods.core.models import (
     Mount,
 )
 from devpods.core.naming import container_name, image_name
+from devpods.core.paths import home_dir
 
 WORKSPACE_TARGET = "/workspace"
+
+#: Where the environment's home directory is mounted while it is being
+#: seeded, and nowhere else. Not `/home/<user>`: the seed copies OUT of the
+#: image's home, so mounting over it would hide the thing being copied and
+#: the copy would be of an empty directory onto itself.
+SEED_TARGET = "/devpods-seed"
 
 #: What the container is told its terminal is, when the host does not say.
 DEFAULT_TERM = "xterm-256color"
@@ -73,6 +80,63 @@ def credential_mounts(spec: EnvironmentSpec, home: Path | None = None) -> list[M
     return mounts
 
 
+def home_mount(spec: EnvironmentSpec, env_dir: Path) -> Mount | None:
+    """`<env>/home` as the container home, when the environment keeps one.
+
+    Needs a container user for the same reason `credential_mounts` does:
+    the target is `/home/<user>` and there is no path to aim at without
+    one.
+
+    **`z`, never `Z`, and that is the one thing here that is not a
+    preference.** The workspace gets `:Z` because one container owns one
+    workspace; this directory is the environment's, and two workspaces of
+    the same environment can be running at once. `:Z` relabels private --
+    the second launch would assign its own SELinux category to these files
+    and strip the first container's access to its own home mid-session. The
+    credential dirs are `:z` for the same reason, and the README records
+    the same trap for the agent session's view of the containers root.
+
+    Says nothing about whether the directory exists: this module reads no
+    filesystem. podman creates a missing bind source, which is what the
+    Mounts page's empty-home warning is about -- an empty home is a
+    container with no shell config, and only a page can say so.
+    """
+    if not spec.persist_home or not spec.container_user:
+        return None
+    return Mount(
+        source=str(home_dir(env_dir)),
+        target=f"/home/{spec.container_user}",
+        options="z",
+        label="persistent home",
+    )
+
+
+def seed_home_argv(image: str, env_dir: Path, container_user: str) -> list[str]:
+    """Copy the image's own home into `<env>/home`, once.
+
+    One `podman run` rather than a create/cp/rm sequence: there is no
+    container left to clean up if it fails, and the copy happens inside the
+    container, where the files are already owned by the user that owns them.
+
+    `--userns=keep-id` is what makes the result editable afterwards. The
+    container user's uid is yours, so what lands on the host belongs to you;
+    without it the files would be owned by a subuid and you could not open
+    your own `.bashrc`. For the same reason the copy is NOT run as root
+    inside -- root maps to a subuid that is not you.
+
+    `cp -a <home>/.` is the contents, dotfiles included, which is the whole
+    point: `.bashrc` and `.profile` are what `useradd -m` put there, and
+    anything a package dropped in the home comes too.
+    """
+    return [
+        "podman", "run", "--rm",
+        "--userns=keep-id",
+        "-v", f"{home_dir(env_dir)}:{SEED_TARGET}:z",
+        image,
+        "sh", "-c", f"cp -a /home/{container_user}/. {SEED_TARGET}/",
+    ]
+
+
 def build_argv(
     image: str,
     containerfile: Path,
@@ -104,12 +168,18 @@ def run_plan(
     spec: EnvironmentSpec,
     *,
     home: Path | None = None,
+    env_dir: Path | None = None,
 ) -> LaunchPlan:
     """A fresh container for `workspace`.
 
     `--rm`, as the bash devpods did: the workspace is on the host, so a stopped
     container holds nothing worth keeping, and leaving one behind is how the next
     launch ends up re-attaching to yesterday's image.
+
+    `env_dir` is where `<env>/home` is, and it is optional only because a plan
+    for an environment whose directory nobody passed is still a correct plan
+    without the home -- `persist_home` is off for every environment that has
+    never been asked. Passed, and the mount is `home_mount`'s.
     """
     image = image_name(dev_env)
     container = container_name(dev_env, workspace)
@@ -117,6 +187,15 @@ def run_plan(
     # `$FOO/x` makes it create that directory rather than fail. See
     # `Mount.unusable`; the Mounts page is where it is reported.
     mounts = [m for m in spec.mounts if not m.unusable] + credential_mounts(spec, home)
+    # The home goes in FRONT of the credential mounts, and the order is not
+    # cosmetic: `/home/<user>/.claude` is INSIDE `/home/<user>`, so the two
+    # nest. podman sorts its mounts by destination depth before it mounts them,
+    # so the host's `~/.claude` wins over whatever is at that path in the
+    # environment's home either way -- but a reader of the command line should
+    # see the parent first, because that is the order they take effect in.
+    persistent = home_mount(spec, env_dir) if env_dir is not None else None
+    if persistent is not None:
+        mounts = [persistent, *mounts]
 
     argv = [
         "podman", "run", "-it", "--rm",

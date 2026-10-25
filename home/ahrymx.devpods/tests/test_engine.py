@@ -66,6 +66,18 @@ identical, field for field, to the one built with it. The proof is the row above
 it -- `_run stops asking shutil.which` measures 1 -- so the question is asked
 once and tested once, and the copy in `_load_state` is an early return, not a
 second guard. Removing both would not measure zero.
+
+**Round 8's two** are `seed_home`, the second act here that starts its own
+subprocess. Measured against **834**.
+
+    engine.py: a failed seed reports the exit, not the copy   1 failure
+    engine.py: the seed stops asking shutil.which             1
+
+Both are small because the method is: it runs one command line somebody else
+built and reports what came back. What it must not do is edit the failure --
+when a seed fails it is `cp` that failed, and `cp` names the file it could not
+read. The three tests that reach it drive it with `sh` rather than podman,
+which is possible exactly because it takes a whole argv.
 """
 
 from __future__ import annotations
@@ -77,6 +89,13 @@ from fake_podman import STATS_KEY, CannedPodman, StreamingPodman, fixture
 
 import devpods.services.engine as engine_module
 from devpods.services.engine import PodmanService, _bytes_from, _Ran, _when
+
+#: The real seam, captured at import -- before the autouse `no_seed` fixture
+#: replaces the method on the class. The three tests at the bottom of this file
+#: call it directly, which is the only way anything exercises the one act here
+#: that does not go through `_run`. `tests/test_editor.py` keeps
+#: `real_run_editor` for the same reason.
+real_seed_home = PodmanService.seed_home
 
 # -- the probe ---------------------------------------------------------------
 
@@ -616,3 +635,42 @@ def test_an_official_marker_of_only_spaces_is_not_official():
     document = '[{"Name": "x", "Official": "   "}]'
     hits, _ = CannedPodman({"search --format json": document}).search("x")
     assert hits[0].official is False
+
+
+# -- the one act that is not a `_run` ----------------------------------------
+#
+# `seed_home` starts its own subprocess, like `stream` and unlike everything
+# else here, so `CannedPodman` cannot answer it and these tests drive the real
+# method with a command that is not podman. The autouse `no_seed` net has
+# already replaced it on the class, which is why they call `real_seed_home`.
+
+
+def test_a_seed_with_no_podman_is_a_named_reason(monkeypatch):
+    monkeypatch.setattr(engine_module.shutil, "which", lambda _name: None)
+    outcome = real_seed_home(PodmanService(), ["podman", "run", "--rm", "i"])
+    assert outcome.ok is False
+    assert "apt install podman" in outcome.message
+
+
+def test_a_seed_that_copied_nothing_says_what_the_copy_said():
+    # The `cp` stderr verbatim, because the thing that failed is the copy and
+    # it names the file it could not read. "sh" stands in for podman here: the
+    # method takes a whole argv, so it can be driven with one.
+    outcome = real_seed_home(
+        PodmanService(), ["sh", "-c", "echo 'cp: cannot stat x' >&2; exit 1"]
+    )
+    assert outcome.ok is False
+    assert outcome.detail == "cp: cannot stat x"
+
+
+def test_a_seed_that_said_nothing_at_all_still_reports_the_exit():
+    # A refusal with an empty stderr is still a refusal, and `exit N` is the
+    # only thing left to say about it.
+    outcome = real_seed_home(PodmanService(), ["sh", "-c", "exit 3"])
+    assert outcome.ok is False
+    assert outcome.detail == "exit 3"
+
+
+def test_a_seed_that_worked_says_so():
+    outcome = real_seed_home(PodmanService(), ["sh", "-c", "exit 0"])
+    assert outcome.ok is True

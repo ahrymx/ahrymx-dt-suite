@@ -308,6 +308,11 @@ class LaunchView(DevpodsView):
             workspace,
             self.discovery.workspace_path(env, workspace),
             env.spec,
+            # Where `<env>/home` is, for an environment that keeps one. Passed
+            # from the record rather than derived from the workspace path,
+            # which would be the same answer by two parent directories and
+            # wrong the moment a workspace lives anywhere else.
+            env_dir=env.path,
         )
 
     def env_changed(self, name: str | None) -> None:

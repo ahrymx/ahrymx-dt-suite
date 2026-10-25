@@ -180,6 +180,74 @@ so every assertion in this file went on pressing the right button while it was
 labelled wrongly. The repair is one line in the test that already reads the
 window's title: the title and the button are the two places a window says what
 it will do, and reading one of them is reading half.
+
+**Round 8's fifteen** are the persistent home: a fourth card, and a column on
+the list. Measured against **834**.
+
+    mounts.py: the seed button is never disabled                      4 failures
+    mounts.py: the home is listed as a mount row                      2
+    mounts.py: the seed is offered with the home off                  1
+    mounts.py: the seed is offered with no container user             1
+    mounts.py: the seed is offered before the image is built          1
+    mounts.py: the seed is offered over a home with files in it       1
+    mounts.py: the refusal is drawn with the home off too             1
+    mounts.py: turning the home on does not make the directory        1
+    mounts.py: turning the home off removes the directory             1
+    mounts.py: the seed does not make the directory first             1
+    mounts.py: the empty home is not warned about                     1
+    mounts.py: a missing home and an empty one say the same           1
+    mounts.py: the nesting note is not drawn                         1
+    env_list.py: the Home column reads the credential answer          1
+
+The refusal has four reasons and they are four rows, one test each, because
+this is a button that must be wrong in a way nobody can see: pressing Seed with
+the home off would copy an image's home into a directory that is not mounted
+anywhere, and the only evidence would be files appearing under the environment
+root. `the refusal is drawn with the home off too` is deliberately the
+asymmetric one -- the reason is resolved whatever the answer is, so that the
+button can be disabled, but it is only *drawn* while the home is on, because a
+line explaining why you cannot seed a home you have not asked for is noise on
+every environment that will never want one.
+
+**The defect this round, and it is the one worth copying.** `_seed_refusal`
+called `self.engine.available()` and `self.engine.unavailable_reason()`; both
+are properties, so both raise `TypeError: 'bool' object is not callable`. The
+entire file was green. The refusal returns on `persist_home` being off before
+it ever reaches podman, and no fixture in this file had ever turned a home on,
+so the two lines below that early return had never run. **A guard behind an
+early return that nothing ever passes is not covered by a green suite** -- it
+is not even reached by it, which is a weaker thing than untested and looks
+identical from the outside. The repair is the four refusal tests above, each of
+which has to get past the first reason to assert the next.
+
+And one row is a mutant about mutants. `the home is listed as a mount row`
+first measured 12, by calling `home_mount` -- which this page does not import,
+so the mutant was a `NameError` and twelve tests died of the import rather than
+of the change. Rewritten to append the equivalent `Mount` inline, it measures 2.
+**A mutant that breaks the import is not a mutant**; it measures the suite's
+reaction to a broken file, which every suite has and no test earns.
+
+**Round 8's second pass: two rows, from a question rather than a test.**
+Measured against **838**.
+
+    mounts.py: the gate counts entries rather than files              1 failure
+    mounts.py: a home of mountpoints is reported as holding items      1
+
+Asked whether the credential mounts still mount with a persistent home. They
+do, and the mount order is tested in `test_plan.py` -- but the runtime creates
+a missing bind *destination* before it mounts it, so a launch leaves `.claude/`
+and `.gemini/` in `<env>/home` as empty directories that `--rm` does not
+remove. The seed's gate counted them, which made `Seed from the image` refuse
+every environment that had ever been launched. **Seed once, or never**, and the
+sentence it refused with said the home held two items when it held nothing.
+
+The gate asks `home_files` now and the card still displays `home_entries`, so
+the two numbers in this card answer two questions and a fourth state line says
+which one it is in. One failure each is the right size: both are one sentence
+and one disabled button, and the page has exactly one test that puts a home in
+that state. The reason they are worth having at all is that neither is visible
+-- the refusal is a correct-looking sentence about a real count, which is the
+same shape as the `available()` defect above it.
 """
 
 from __future__ import annotations
@@ -934,10 +1002,13 @@ async def test_the_page_opens_on_the_environment_the_app_remembers(root):
         assert str(table.get_row_at(table.cursor_row)[0]) == "ENV-B"
 
 
-async def test_the_list_says_the_two_counts_for_every_environment(root):
+async def test_the_list_says_the_counts_and_the_two_answers_for_every_environment(root):
+    # Four cells beside the name, and the two words among them are the two
+    # answers this page writes: credentials and the home. A count is a fact
+    # about the file; a word is an answer somebody gave.
     write_toml(
         root,
-        "auto_mount_credentials = false\n\n[[mounts]]\n"
+        "auto_mount_credentials = false\npersist_home = true\n\n[[mounts]]\n"
         'source = "/srv/one"\ntarget = "/one"\n',
     )
     app = an_app(root)
@@ -948,8 +1019,8 @@ async def test_the_list_says_the_two_counts_for_every_environment(root):
             str(table.get_row_at(index)[0]): [str(c) for c in table.get_row_at(index)]
             for index in range(table.row_count)
         }
-        assert rows["env-a"][1:] == ["1", "off", "devpods.toml"]
-        assert rows["ENV-B"][1:] == ["0", "on", "defaults"]
+        assert rows["env-a"][1:] == ["1", "off", "kept", "devpods.toml"]
+        assert rows["ENV-B"][1:] == ["0", "on", "—", "defaults"]
 
 
 async def test_the_page_follows_the_environment_the_other_pages_chose(root):
@@ -974,3 +1045,224 @@ async def test_an_empty_root_says_so_rather_than_drawing_nothing(root, tmp_path)
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
         assert "No environments" in card_titles(view)
+
+
+# -- the persistent home -----------------------------------------------------
+
+
+def home_of(root: Path) -> Path:
+    return env_dir(root) / "home"
+
+
+def seed_button(view) -> Button:
+    return view.query_one("#btn-home-seed", Button)
+
+
+async def test_the_home_card_is_the_last_card_and_says_the_launch_is_rm(root):
+    # Said while the home is OFF, because this is the page that explains what a
+    # launch mounts: every container is `--rm`, which is where the state goes.
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert card_titles(view)[-1] == "Persistent home"
+        text = page_text(view)
+        assert "persist_home: off" in text
+        assert "--rm" in text
+
+
+async def test_an_empty_home_says_the_container_has_no_bashrc(root):
+    # The state the reader must not be left in silently: the mount is on, so
+    # the launch replaces the image's home with an empty directory.
+    write_toml(root, 'container_user = "dev"\npersist_home = true\n')
+    home_of(root).mkdir()
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert ".bashrc until it is seeded" in page_text(view)
+
+
+async def test_a_home_that_is_not_there_yet_says_the_launch_would_make_it(root):
+    # A different sentence from "empty", because it is a different state: the
+    # directory does not exist and podman, not devpods, would create it.
+    write_toml(root, 'container_user = "dev"\npersist_home = true\n')
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert "is not there yet" in page_text(view)
+
+
+async def test_a_seeded_home_is_counted_with_its_dotfiles(root):
+    write_toml(root, 'container_user = "dev"\npersist_home = true\n')
+    home_of(root).mkdir()
+    (home_of(root) / ".bashrc").write_text("# mine\n", encoding="utf-8")
+    (home_of(root) / ".profile").write_text("", encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert "home/ holds 2 item(s)" in page_text(view)
+
+
+async def test_the_card_says_the_sign_in_still_mounts_inside_the_home(root, monkeypatch, tmp_path):
+    # The one thing a reader cannot work out from the mount: ~/.claude lands at
+    # /home/dev/.claude, which is INSIDE the home that was just mounted over
+    # /home/dev, and the host's copy is the one that wins.
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    write_toml(
+        root, 'container_user = "dev"\nauto_mount_credentials = true\npersist_home = true\n'
+    )
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert "does not hide them" in page_text(view)
+
+
+async def test_the_home_is_not_a_row_in_the_mounts_table(root):
+    # Derived from one answer, like the credential mounts, so it is not an
+    # editable row: a row for something recomputed on the next launch invites
+    # editing something that does not persist.
+    write_toml(
+        root,
+        'container_user = "dev"\npersist_home = true\n\n[[mounts]]\n'
+        'source = "/srv/one"\ntarget = "/one"\n',
+    )
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        rows = rows_of(view.query_one("#table-mounts", DataTable))
+        assert [row[0] for row in rows] == ["/srv/one"]
+
+
+async def test_turning_the_home_on_writes_the_key_and_makes_the_directory(root):
+    # The directory is made here rather than at the next launch, because podman
+    # would make it as the launch -- a failure in a terminal where the TUI used
+    # to be, instead of a sentence on this card.
+    write_toml(root, 'container_user = "dev"\n')
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        await press_button(app, pilot, "#btn-home-toggle")
+        assert read_toml(root)["persist_home"] is True
+        assert home_of(root).is_dir()
+        assert "persist_home: on" in page_text(view)
+
+
+async def test_turning_the_home_off_leaves_the_directory_alone(root):
+    # Remove, never delete -- and here not even remove: the files are the
+    # person's, and the next launch simply stops mounting them.
+    write_toml(root, 'container_user = "dev"\npersist_home = true\n')
+    home_of(root).mkdir()
+    (home_of(root) / ".bashrc").write_text("# mine\n", encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await press_button(app, pilot, "#btn-home-toggle")
+        assert read_toml(root)["persist_home"] is False
+        assert (home_of(root) / ".bashrc").read_text(encoding="utf-8") == "# mine\n"
+
+
+async def test_the_seed_is_refused_while_the_home_is_off(root):
+    # Refused, and the reason NOT drawn: with the home off the reason is the
+    # toggle beside it, and a warning saying "turn it on" above a button
+    # labelled "Turn on" tells nobody anything.
+    write_toml(root, 'container_user = "dev"\n')
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert seed_button(view).disabled
+        assert "Turn the home on first" not in page_text(view)
+
+
+async def test_the_seed_is_refused_with_no_container_user_and_says_where_to_set_one(root):
+    write_toml(root, "persist_home = true\n")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert seed_button(view).disabled
+        assert "No container user set" in page_text(view)
+
+
+async def test_the_seed_is_refused_until_the_image_is_built_and_names_it(root):
+    # The copy comes out of the environment's own image, so there is nothing to
+    # copy until it has been built -- and the reason says which image and where
+    # to build it.
+    write_toml(root, 'container_user = "dev"\npersist_home = true\n')
+    app = an_app(root)
+    app.engine = CannedPodman(images_built=())
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert seed_button(view).disabled
+        assert "devpod-env-a:latest is not built yet" in page_text(view)
+
+
+async def test_the_seed_is_refused_over_a_home_that_already_holds_something(root):
+    # The emptiness gate IS the safety here: it is what makes the act need no
+    # confirmation, because there is nothing it can write over.
+    write_toml(root, 'container_user = "dev"\npersist_home = true\n')
+    home_of(root).mkdir()
+    (home_of(root) / ".bashrc").write_text("# mine\n", encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert seed_button(view).disabled
+        assert "never writes over them" in page_text(view)
+
+
+async def test_a_launchs_leftover_mountpoints_do_not_refuse_the_seed(root):
+    """The defect this would have shipped: seed once, or never.
+
+    The runtime makes a missing bind destination before it mounts it, and
+    `/home/dev/.claude` is inside the home, so one launch leaves empty
+    directories here that `--rm` does not take away. A gate that counted them
+    would refuse the seed on every environment that had ever been launched --
+    which is every environment anybody would want to seed. The card still says
+    what is in the directory, because it is what `ls -a` would say.
+    """
+    write_toml(
+        root, 'container_user = "dev"\nauto_mount_credentials = true\npersist_home = true\n'
+    )
+    home_of(root).mkdir()
+    (home_of(root) / ".claude").mkdir()
+    (home_of(root) / ".gemini").mkdir()
+    app = an_app(root)
+    app.engine = CannedPodman()
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert not seed_button(view).disabled
+        text = page_text(view)
+        assert "home/ holds 2 empty mountpoint(s) and no files" in text
+        assert "never writes over" not in text
+
+
+async def test_the_seed_runs_the_command_the_plan_built(root):
+    from devpods.core.plan import seed_home_argv
+
+    write_toml(root, 'container_user = "dev"\npersist_home = true\n')
+    home_of(root).mkdir()
+    app = an_app(root)
+    engine = CannedPodman()
+    app.engine = engine
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert not seed_button(view).disabled
+        await press_button(app, pilot, "#btn-home-seed")
+        # The argv, not a method call: the one place it is spelled is
+        # `core/plan.py`, and a page that built its own would be the second.
+        assert engine.seeds == [
+            seed_home_argv("devpod-env-a:latest", env_dir(root), "dev")
+        ]
+
+
+async def test_seeding_makes_the_directory_when_it_is_the_first_to_ask(root):
+    # The seed and the toggle are both callers of `create_home`, and either may
+    # be first: a toml with the key already in it has never been toggled here.
+    write_toml(root, 'container_user = "dev"\npersist_home = true\n')
+    app = an_app(root)
+    engine = CannedPodman()
+    app.engine = engine
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await press_button(app, pilot, "#btn-home-seed")
+        assert home_of(root).is_dir()
+        assert engine.seeds

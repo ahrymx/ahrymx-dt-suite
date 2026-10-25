@@ -27,7 +27,7 @@ import json
 from pathlib import Path
 from typing import Iterator
 
-from devpods.core.models import EngineState
+from devpods.core.models import EngineState, Outcome
 from devpods.services.engine import PodmanService, _Ran
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -88,6 +88,14 @@ class CannedPodman(PodmanService):
         # None means "every image exists", which is what a page that is not
         # about building wants. A tuple means exactly those.
         self._images_built = images_built
+        # `seed_home` is the second method that cannot be faked at `_run`: it
+        # starts a container with `subprocess.run` directly, the way `stream`
+        # starts one with `Popen`, so overriding `_run` would not catch it and
+        # a test that pressed Seed would copy a real image's home onto this
+        # machine. Recorded here and answered ok; a test that wants the failure
+        # path assigns `seed_result`.
+        self.seeds: list[list[str]] = []
+        self.seed_result: Outcome | None = None
 
     # The probe is replaced rather than answered, because `_load_state` reads
     # `shutil.which` before it runs any command and there is no podman to find.
@@ -119,6 +127,13 @@ class CannedPodman(PodmanService):
                     return answer
                 return _Ran(ok=True, stdout=answer)
         return _Ran(ok=False, reason=f"no canned answer for `podman {joined}`")
+
+
+    def seed_home(self, argv: list[str]) -> Outcome:
+        self.seeds.append(list(argv))
+        if self.seed_result is not None:
+            return self.seed_result
+        return Outcome(ok=True, message="copied the image's home")
 
 
 class StubStream:

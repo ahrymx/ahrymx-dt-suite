@@ -46,18 +46,28 @@
 #   devpods-agent is spelled out twice                  1 error(s)
 #   podman stats asked without --no-stream              1 error(s)
 #   a page re-reads on a set_interval                   1 error(s)
+#   the autouse seed net loses its autouse              1 error(s)
+#   the autouse seed net is removed entirely            1 error(s)
 #
 # The two that matter most are the ones that are otherwise invisible: without
 # packages.find the wheel refuses to build at all (legacy/ reads as a second
 # top-level package), and without lib_set_owner_root the first legacy reclaim
 # on an upgraded machine dies instead of running.
 #
-# Four of them are about the suite rather than the package, and are here
+# Five of them are about the suite rather than the package, and are here
 # because nothing else can enforce them: a new test file with no measured table,
 # hand-written fixtures that stop admitting it, an autouse replacement for
-# os.execvp whose absence turns a test run into a `podman run`, and the autouse
+# os.execvp whose absence turns a test run into a `podman run`, the autouse
 # replacement for the agent session, whose absence hands the test runner's
-# terminal to a container.
+# terminal to a container, and the autouse replacement for the home seed.
+#
+# The seed's net is the quietest of the three container seams and that is the
+# argument for checking it here. The other two announce themselves when they
+# are missing -- an exec replaces the test runner, a session raises
+# `SuspendNotSupported` under the headless driver -- while a seed on a box with
+# podman simply works: it starts a container and copies an image's home into a
+# directory under `tmp_path`, and nothing in the output says so. Both halves of
+# the rule are measured, the autouse removed and the fixture renamed away.
 #
 # The agent session's check looks INSIDE the autouse fixture, because a plain
 # grep for the seam's name measured 0: `session_writes` installs the same seam
@@ -573,6 +583,20 @@ if [ -f tests/conftest.py ]; then
         ok "the suite replaces the agent session for every test"
     else
         bad "tests/conftest.py has no autouse no_session replacing devpods.services.agent.run_session: a test that started a session would run a container under the test runner"
+    fi
+    # The third, and the quietest. `seed_home` does not suspend anything and
+    # does not exec: on a box with podman it would simply succeed -- start a
+    # container and copy an image's home into a directory under tmp_path -- so
+    # nothing in the output would say a test had run one. A METHOD rather than
+    # a module function, so the net is on the class; `CannedPodman` overrides
+    # it on the subclass, which is what keeps the fake's recording intact.
+    if grep -q 'def no_seed' tests/conftest.py \
+        && grep -B 1 'def no_seed' tests/conftest.py | grep -q 'autouse=True' \
+        && grep -A 14 'def no_seed' tests/conftest.py \
+            | grep -q 'PodmanService.seed_home'; then
+        ok "the suite replaces the home seed for every test"
+    else
+        bad "tests/conftest.py has no autouse no_seed replacing PodmanService.seed_home: a test that pressed Seed would start a container under the test runner"
     fi
 else
     bad "tests/conftest.py is missing"

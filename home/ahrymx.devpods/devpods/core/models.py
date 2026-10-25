@@ -114,6 +114,15 @@ class EnvironmentSpec(BaseModel):
     # (`config.RETIRED_TOOL_SETS`), so nothing an image already has is lost.
     apt_packages: list[str] = Field(default_factory=list)
     mounts: list[Mount] = Field(default_factory=list)
+    # Whether `<env>/home/` is mounted as the container home, so what the
+    # container writes there outlives it -- every launch is `--rm`. A run
+    # answer like the two above it and not a build one: nothing in the
+    # generated block changes, which is why turning it on does not mean a
+    # rebuild. Off by default, because mounting a home over the one the
+    # image made hides the shell config the image put there, and an
+    # environment that has never been seeded would get a barer container
+    # than it had before devpods learned this trick.
+    persist_home: bool = False
 
 
 class Environment(BaseModel):

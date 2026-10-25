@@ -286,6 +286,11 @@ def spec_to_document(spec: EnvironmentSpec) -> dict:
         "auto_mount_credentials": spec.auto_mount_credentials,
         "base": spec.base,
         "apt_packages": list(spec.apt_packages),
+        # Written always, like `auto_mount_credentials` and unlike `mounts`:
+        # it is one answer with two states rather than a list that can be
+        # absent, and a file that only names it when it is on reads as a
+        # file where the question was never asked.
+        "persist_home": spec.persist_home,
     }
     if spec.mounts:
         # The written form, never the resolved one, and the label when there is

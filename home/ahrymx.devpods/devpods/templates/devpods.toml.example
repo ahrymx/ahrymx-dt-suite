@@ -25,6 +25,15 @@ base = "debian:trixie-slim"
 # as the packages it stood for and dropped the next time the file is saved.
 apt_packages = ["ripgrep", "fd-find"]
 
+# Mount <env>/home/ as the container home, so what the container writes
+# there survives the next launch -- every launch is --rm, so without this
+# shell history, tool state and anything a program keeps in its home are
+# gone when you leave. Config files you put in that directory are there on
+# the next launch too. "Seed from the image" on the Mounts page copies the
+# image's own home into it once, which is what stops a persistent home
+# starting out with no .bashrc at all.
+persist_home = false
+
 # Further bind mounts, beyond the workspace and the credential dirs. Written
 # as answers rather than as `-v` strings: source, target, and options.
 # `$HOME` and `$CONTAINER_USERNAME` are expanded; nothing else is.

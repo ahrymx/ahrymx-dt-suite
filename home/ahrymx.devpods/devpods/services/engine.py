@@ -60,6 +60,10 @@ _SEARCH_TIMEOUT = 30.0
 #: than borrowing the list timeout.
 _STATS_TIMEOUT = 20.0
 _PRUNE_TIMEOUT = 300.0
+#: Seeding a home is a container start plus a copy of a few small files, so
+#: the figure is for the start: pulling is not possible here (the image is
+#: checked for first) but a cold overlay mount is not instant.
+_SEED_TIMEOUT = 120.0
 
 _MISSING = (
     f"{ENGINE} is not installed (apt install podman)"
@@ -527,6 +531,38 @@ class PodmanService:
         if not ran.ok:
             return Outcome(ok=False, message=f"could not prune {kind}", detail=ran.reason)
         return Outcome(ok=True, message=f"pruned {kind}", detail=(ran.stdout or "").strip())
+
+    def seed_home(self, argv: list[str]) -> Outcome:
+        """Run a seed command line, and report what it said.
+
+        Takes a full argv rather than sub-arguments, for `stream`'s reason one
+        line down: it comes from `core.plan.seed_home_argv`, the page shows the
+        reader that exact line before running it, and building it twice in two
+        places is how the two come to disagree.
+
+        The copy's own stderr is the message when it fails, because podman is
+        not the thing that failed -- `cp` is, and it names the file it could not
+        read. A home holding something owned by root inside the image is the
+        case that produces it, and no wording devpods invents would be better
+        than the one `cp` already wrote.
+        """
+        if shutil.which(argv[0]) is None:
+            return Outcome(ok=False, message=_MISSING)
+        try:
+            result = subprocess.run(
+                argv, capture_output=True, text=True, timeout=_SEED_TIMEOUT, check=False
+            )
+        except subprocess.TimeoutExpired:
+            return Outcome(
+                ok=False,
+                message=f"the seed did not finish within {_SEED_TIMEOUT:.0f}s",
+            )
+        except (OSError, subprocess.SubprocessError) as error:
+            return Outcome(ok=False, message="the seed could not be run", detail=str(error))
+        if result.returncode != 0:
+            detail = (result.stderr or "").strip() or f"exit {result.returncode}"
+            return Outcome(ok=False, message="nothing was copied", detail=detail)
+        return Outcome(ok=True, message="copied the image's home")
 
     # -- the streaming pair --------------------------------------------------
 

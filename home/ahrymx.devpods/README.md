@@ -14,7 +14,8 @@ would be run, a build that streams into a log, and the launch itself.
 *Containerfile* owns a marker-delimited block inside the recipe and leaves
 everything outside it alone -- it is re-rendered from `devpods.toml`, never
 edited, and a file whose markers are not exactly one pair is refused by line
-number rather than guessed at. *Mounts* is the **extra** mounts, stored in each environment's `devpods.toml`.
+number rather than guessed at. *Mounts* is the **extra** mounts, stored in each environment's `devpods.toml`,
+and the one answer that decides whether the container keeps a home at all.
 The workspace you picked is mounted at `/workspace` by every launch and is not
 an entry on that page -- `core/plan.py` puts it there, nothing can turn it off,
 and a list of mounts that did not include the obvious one would read as a list
@@ -139,6 +140,7 @@ $DEVPODS_ROOT/
 ├── <dev-env>/
 │   ├── Containerfile  (or Dockerfile)
 │   ├── devpods.toml
+│   ├── home/           (only if you asked for a persistent home)
 │   └── workspaces/
 │       ├── <project-a>/
 │       └── <project-b>/
@@ -334,11 +336,15 @@ parser above it is the real code being tested rather than the fake being tested.
 `os.execvp` is replaced by a recorder for the whole suite, autouse. That is a
 safety net before it is a test seam: a test that reached the launch path without
 it would not fail, it would replace the pytest process with a `podman run` and
-take the rest of the run with it.
+take the rest of the run with it. `PodmanService.seed_home` is replaced the same
+way and for the same reason: it starts a container with `subprocess.run`
+directly rather than through `_run`, so the fake podman does not cover it, and a
+test that pressed `Seed from the image` would copy a real image's home into a
+real directory on the machine running the suite.
 
 Every test file's docstring carries its own measured mutant table -- each mutant
-planted, the suite run, the file restored, the failure count recorded. 470 of
-them across twenty-four files: 462 Python mutants and 8 shell mutants against the
+planted, the suite run, the file restored, the failure count recorded. 502 of
+them across twenty-four files: 494 Python mutants and 8 shell mutants against the
 19 tests of `test_installer.py` on its own, which is all an `install.sh` mutant
 can reach. That total is a count of the rows in those docstrings, re-counted
 from the source every round rather than carried forward by addition -- the
@@ -600,6 +606,78 @@ fails if a `tests/test_*.py` has no table.
 both XDG variables redirected as well, installs, runs the launcher, and then
 runs the generated uninstaller. It is the half the repo's golden trace cannot
 assert: the trace says what was placed, this says that it works.
+
+## A persistent home
+
+Every launch is `--rm`, which is deliberate: the container is the image plus
+your workspace, and nothing else, so it is never in a state you cannot
+reproduce from the recipe. The cost is that **everything the container wrote
+outside your workspace is gone when you leave** -- shell history, the state a
+tool keeps in a dotfile, a config file you edited inside the container, a
+sign-in that is not one of the two credential directories devpods mounts. The
+usual way to lose an afternoon with this tool was to configure something inside
+a container and then exit it.
+
+`persist_home = true` in an environment's `devpods.toml` -- the **Persistent
+home** card on the Mounts page -- mounts `<env>/home/` as the container's
+`/home/<user>`. The files are yours, on your disk, beside the recipe they
+belong to, so you can put a config file there from your own editor and the
+container has it on the next launch. It is off by default, because mounting a
+home over the image's hides whatever the image put there.
+
+**Why a bind mount and not a named volume.** A volume would be seeded from the
+image automatically, which is exactly the part of this that is awkward by hand.
+But a volume lives in podman's storage under a name, and the point of the
+directory is that you can open it: edit a dotfile in your own editor, read it
+with `grep`, put it under version control if you want to. A volume you have to
+`podman cp` into is a worse version of the problem it solves.
+
+**Why `:z` and not `:Z`.** Two workspaces of one environment can run at the
+same time, and `:Z` relabels the directory with a *private* SELinux category
+belonging to one container. The second launch would relabel it again and cut the
+first container off from its own home, mid-run. `z` is the shared label, which
+is the correct answer for a directory two containers may legitimately hold at
+once -- and it is the one option here that is not a preference.
+
+**Seeding is a copy out of the built image, once.** A home mounted over the
+image's hides the `.bashrc`, the `.profile` and anything else the base put
+there, so a fresh persistent home is a container with no shell configuration at
+all. `Seed from the image` runs the environment's own image once and copies
+`/home/<user>/.` out of it -- with `--userns=keep-id`, so the files land owned
+by you and are editable. It is offered **only into an empty directory**: that
+emptiness is the whole safety here, which is why the button is disabled rather
+than asking you to confirm. There is nothing to overwrite, so there is nothing
+to warn about.
+
+What that costs, stated plainly: **a rebuild's new dotfiles never appear**. The
+seed is a one-time copy, not a sync, and once the directory has something in it
+devpods will not touch it again. If you change the base image and want its home
+again, empty the directory yourself and seed it a second time. The alternative
+-- devpods reconciling a home against an image on every build -- is devpods
+deciding which of your files are yours, and it would get that wrong.
+
+The credential mounts nest **inside** the home, and they still win. devpods
+puts the home mount in front of them on the command line, so a runtime that
+mounts in the order it is given binds `/home/<user>` first and
+`/home/<user>/.claude` on top of it; podman sorting by destination depth is a
+second reason rather than the one being relied on. Turning the home on does not
+change where your tokens come from.
+
+What the nesting *does* cost is visible in the directory: the runtime creates a
+missing bind destination before it mounts it, and that destination is inside a
+read-write bind mount of your own directory. So one launch leaves an empty
+`.claude/` and `.gemini/` in `<env>/home/` -- and an empty `.ssh/` and `.npm/`
+if you use mounts like the ones in the shipped example -- and `--rm` does not
+take them away again. They are harmless, and devpods knows about them: the card
+reports what is in the directory, but the seed asks a different question,
+"is there anything here that is not an empty directory", because a gate that
+counted mountpoints would refuse the seed on every environment that had ever
+been launched. Seed once, or never.
+
+Making the directory is not what turns the home on, and turning the home off
+does not remove the directory. The answer is the key in `devpods.toml`; the
+directory is just a directory, and taking files away is never a side effect of
+a toggle.
 
 ## The agent
 

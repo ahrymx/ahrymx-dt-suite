@@ -60,7 +60,9 @@ CSS_PATH = Path(__file__).parent / "styles" / "devpods.tcss"
 _VIEW_SPECS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "launch": ("launch", "LaunchView", ("discovery", "engine")),
     "containerfile": ("containerfile", "ContainerfileView", ("discovery",)),
-    "mounts": ("mounts", "MountsView", ("discovery",)),
+    # The engine for one act: the Mounts page seeds a container home out of the
+    # environment's own image, so it has to know whether that image is built.
+    "mounts": ("mounts", "MountsView", ("discovery", "engine")),
     # No discovery: the Local images page is about podman's disk. It used to
     # take it for the card that set an environment's base image, which is a
     # Containerfile answer and now lives only there.

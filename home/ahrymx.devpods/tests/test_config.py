@@ -90,6 +90,22 @@ environment behind it -- a string would be walked a character at a time and
 come to nothing either way, which is why the test asserts both.
 
 No mutant in this file measured zero.
+
+**Round 8's two** are the container home's answer, measured against **834**.
+
+    models.py: the home is on by default                      7 failures
+    config.py: the home answer is written only when it is on  2
+
+The default is the row that reaches furthest, and the spread is the point: a
+`persist_home` that defaulted to ON would mount a directory over the home of
+every environment that has never been asked, so the seven failures are in three
+files -- this one's round trip, the plan's mount list, and the Mounts page,
+which would draw a card about a home nobody turned on. The default is the
+answer that changes nothing about an existing launch.
+
+Writing the key only when it is true measures two because the file is the
+record: the Mounts page's toggle reads the state back out of it, and an answer
+that is absent when it is `false` reads as a question nobody was asked.
 """
 
 from __future__ import annotations
@@ -145,6 +161,7 @@ def test_a_spec_round_trips_through_the_file(tmp_path):
     assert back.auto_mount_credentials is False
     assert back.apt_packages == ["build-essential", "ripgrep"]
     assert [m.spec for m in back.mounts] == ["/srv/data:/data:ro"]
+    assert back.persist_home is False
 
 
 def test_the_written_file_says_what_wrote_it(tmp_path):
@@ -542,3 +559,34 @@ def test_the_text_reads_back_as_the_spec_it_was_written_from(tmp_path):
     read, source = read_spec(tmp_path)
     assert source == "toml"
     assert (read.base, read.apt_packages) == ("ubuntu:24.04", ["nodejs", "jq"])
+
+
+def test_the_home_answer_is_written_whether_it_is_on_or_off(tmp_path):
+    """Always, like `auto_mount_credentials` and unlike `mounts`.
+
+    One answer with two states, not a list that can be absent: a file naming
+    the key only when it is on reads as a file where nobody was ever asked, and
+    the Mounts page's toggle would have nothing to show the state of.
+    """
+    for answer in (True, False):
+        spec = EnvironmentSpec(container_user="dev", persist_home=answer)
+        assert write_spec(tmp_path, spec).ok
+        text = (tmp_path / "devpods.toml").read_text(encoding="utf-8")
+        assert f"persist_home = {str(answer).lower()}" in text
+        back, _ = read_spec(tmp_path)
+        assert back.persist_home is answer
+
+
+def test_a_file_written_before_the_home_existed_reads_as_off(tmp_path):
+    """Every toml on disk today has no `persist_home`, and has to keep working.
+
+    The default is the one that changes nothing about a launch, which is also
+    why it is off rather than on: mounting a home over the one the image made
+    hides the shell config the image put there.
+    """
+    (tmp_path / "devpods.toml").write_text(
+        'container_user = "dev"\nbase = "debian:trixie-slim"\n', encoding="utf-8"
+    )
+    back, source = read_spec(tmp_path)
+    assert source == "toml"
+    assert back.persist_home is False

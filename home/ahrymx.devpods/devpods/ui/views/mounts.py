@@ -39,9 +39,11 @@ from textual.widgets import Button, DataTable, Label
 
 from devpods.core.config import write_spec
 from devpods.core.models import CREDENTIAL_DIRS, Environment, EnvironmentSpec, Mount
-from devpods.core.paths import CONFIG_NAME
-from devpods.core.plan import credential_mounts
+from devpods.core.naming import image_name
+from devpods.core.paths import CONFIG_NAME, HOME_DIR
+from devpods.core.plan import credential_mounts, seed_home_argv
 from devpods.services.discovery import DiscoveryService
+from devpods.services.engine import PodmanService
 from devpods.ui.dialogs.confirm import ConfirmDialog
 from devpods.ui.dialogs.mount import MountDialog
 from devpods.ui.format import or_dash, truncate
@@ -49,6 +51,7 @@ from devpods.ui.views.base import DevpodsView
 from devpods.ui.widgets.env_list import (
     CONFIG,
     CREDENTIALS,
+    HOME,
     MOUNTS,
     NAME,
     EnvironmentList,
@@ -67,7 +70,7 @@ _WORKSPACE_NOTE = "/workspace is mounted by every launch."
 #: credential column is a word rather than a count because it is one answer --
 #: how many directories it comes to depends on what exists on this machine, and
 #: that is what the third card is for.
-_COLUMNS = (NAME, MOUNTS, CREDENTIALS, CONFIG)
+_COLUMNS = (NAME, MOUNTS, CREDENTIALS, HOME, CONFIG)
 
 
 class MountsView(DevpodsView):
@@ -76,10 +79,19 @@ class MountsView(DevpodsView):
     view_title = "Mounts"
 
     def __init__(
-        self, discovery: DiscoveryService | None = None, id: str | None = None
+        self,
+        discovery: DiscoveryService | None = None,
+        engine: PodmanService | None = None,
+        id: str | None = None,
     ) -> None:
         super().__init__(id=id)
         self.discovery = discovery or DiscoveryService()
+        # The engine is here for one act: seeding the home copies the image's
+        # own home out of it, so this page has to know whether that image is
+        # built. Held as its own attribute rather than reached through the app,
+        # which is also what lets `DevpodsView.forget_probes` re-ask podman
+        # when the page is rebuilt.
+        self.engine = engine or PodmanService()
         self._env_name: str | None = None
         self._environments: list[Environment] = []
         #: Which mount row the cursor is on, by index into the spec's list. Kept
@@ -180,6 +192,114 @@ class MountsView(DevpodsView):
                     "Turn off" if spec.auto_mount_credentials else "Turn on",
                     id="btn-credentials-toggle",
                 )
+
+        with StatusCard("Persistent home"):
+            yield from self._home_card(env)
+
+    def _home_card(self, env: Environment) -> ComposeResult:
+        """The container home: the state of the directory, and the two acts.
+
+        Its own method because `build` is long enough and this is the one card
+        with a refusal in it. Not a mount row: the home is devpods' own mount,
+        derived from one answer the way the credential mounts are, and a row
+        you could edit would invite editing something recomputed on the next
+        launch. The sentence above the table says `/workspace` is not a row for
+        the same reason.
+        """
+        spec = env.spec
+        count, exists = self.discovery.home_entries(env)
+        yield Label(
+            f"Mounts {env.name}/{HOME_DIR}/ as the container home, so what it writes there stays.",
+            classes="field-hint",
+        )
+        yield Label(
+            f"persist_home: {'on' if spec.persist_home else 'off'}",
+            classes="field-hint",
+        )
+        if not spec.persist_home:
+            # Said while it is off, because this is the page that explains the
+            # launch: every container is `--rm`, which is where the state goes.
+            yield Label(
+                "Off: every launch is --rm, so shell history and tool state go with the container.",
+                classes="field-hint",
+            )
+        elif not exists:
+            yield Label(
+                f"{HOME_DIR}/ is not there yet; the next launch would make it and mount it empty.",
+                classes="field-warning",
+            )
+        elif count == 0:
+            yield Label(
+                f"{HOME_DIR}/ is empty, so the container has no .bashrc until it is seeded.",
+                classes="field-warning",
+            )
+        elif self.discovery.home_files(env) == 0:
+            # Everything in it is an empty directory, which is what a launch
+            # leaves behind: the nested mounts' destinations. Said rather than
+            # counted as contents, because the seed is still the thing this
+            # home needs and the card would otherwise look answered.
+            yield Label(
+                f"{HOME_DIR}/ holds {count} empty mountpoint(s) and no files, so seed it still.",
+                classes="field-warning",
+            )
+        else:
+            yield Label(f"{HOME_DIR}/ holds {count} item(s).", classes="field-hint")
+        if spec.persist_home and spec.container_user and spec.auto_mount_credentials:
+            # The credential mounts land INSIDE this one, and the host's copy
+            # is the one that wins. Said here because a reader who has just
+            # mounted a home over /home/<user> has every reason to think they
+            # have just replaced their sign-in with an empty directory.
+            yield Label(
+                "Your ~/.claude and ~/.gemini still mount inside it; this home does not hide them.",
+                classes="field-hint",
+            )
+        refusal = self._seed_refusal(env)
+        if refusal is not None and spec.persist_home:
+            # Drawn only while the home is on: with it off the refusal IS the
+            # toggle beside it, and a warning saying "turn it on" above a
+            # button labelled "Turn on" is a line that tells nobody anything.
+            yield Label(refusal, classes="field-warning")
+        with Horizontal(classes="actions-row"):
+            yield Button(
+                "Turn off" if spec.persist_home else "Turn on", id="btn-home-toggle"
+            )
+            # Never replaced by its refusal, only disabled by it: the control
+            # that would fix the refusal is the toggle next to it, and a card
+            # that swaps its buttons for a reason takes that away.
+            yield Button(
+                "Seed from the image",
+                id="btn-home-seed",
+                disabled=refusal is not None,
+            )
+
+    def _seed_refusal(self, env: Environment) -> str | None:
+        """Why the home cannot be seeded, as a sentence, or None.
+
+        Resolved before it is an act and in this order, the way
+        `agent.session_command` does it: the answers first, because they cost
+        nothing and they are what the reader can change; then podman; then the
+        image, which is a subprocess; then the directory, which is the one
+        reason that is about not destroying anything.
+        """
+        spec = env.spec
+        if not spec.persist_home:
+            return "Turn the home on first: a seeded directory nothing mounts is read by nobody."
+        if not spec.container_user:
+            return "No container user set: set one under Edit answers on the Containerfile page."
+        if not self.engine.available:
+            return self.engine.unavailable_reason
+        image = image_name(env.name)
+        if not self.engine.image_exists(image):
+            return f"{image} is not built yet; build it on the Launch page first."
+        # `home_files`, not `home_entries`: a launch leaves the nested mounts'
+        # destinations here as empty directories, and a gate that counted
+        # those would refuse the seed after the first launch of every
+        # environment that has one. The reason the gate exists is not writing
+        # over anything, and an empty directory is nothing.
+        files = self.discovery.home_files(env)
+        if files:
+            return f"{HOME_DIR}/ already holds {files} file(s); seeding never writes over them."
+        return None
 
     def after_build(self) -> None:
         env = self._selected_env()
@@ -297,6 +417,10 @@ class MountsView(DevpodsView):
             self._confirm_remove()
         elif button_id == "btn-credentials-toggle":
             self._toggle_credentials()
+        elif button_id == "btn-home-toggle":
+            self._toggle_home()
+        elif button_id == "btn-home-seed":
+            self._seed_home()
 
     # -- actions --------------------------------------------------------------
 
@@ -414,6 +538,69 @@ class MountsView(DevpodsView):
             "credential mounts "
             + ("on" if spec.auto_mount_credentials else "off"),
         )
+
+    def _toggle_home(self) -> None:
+        """Turn `persist_home` on or off, making the directory when it goes on.
+
+        The directory is made here and not at the next launch because podman
+        would make it too -- and as the launch, not as this page, so a failure
+        would be an error in a terminal where the TUI used to be. A mkdir that
+        cannot happen is a reason on this card instead, and the key is not
+        written: `persist_home = true` over a directory devpods could not make
+        is an answer that cannot be carried out.
+
+        Turning it off leaves the directory exactly where it is. The files in
+        it are the person's, and the next launch simply stops mounting them --
+        `remove`, never `delete`, and here not even remove.
+        """
+        env = self._selected_env()
+        if env is None:
+            return
+        spec = env.spec.model_copy(deep=True)
+        spec.persist_home = not spec.persist_home
+        if spec.persist_home:
+            created = self.discovery.create_home(env)
+            if not created.ok:
+                self.notify(created.message, severity="error")
+                return
+        self._write(
+            env,
+            spec,
+            "persistent home " + ("on" if spec.persist_home else "off"),
+        )
+
+    def _seed_home(self) -> None:
+        """Copy the image's own home into `<env>/home`, once.
+
+        No confirmation, and that is `_seed_refusal`'s doing rather than an
+        omission: the act is offered only onto an empty directory, so there is
+        nothing it can write over and nothing to be asked about. The reader
+        presses it again after emptying the directory by hand, which is the
+        only way devpods will replace a file that came from a session of
+        theirs.
+        """
+        env = self._selected_env()
+        if env is None:
+            return
+        refusal = self._seed_refusal(env)
+        if refusal is not None:
+            # The button is disabled, so this is the path nothing takes -- kept
+            # because the refusal is computed when the card is DRAWN, and the
+            # image can go while the page sits there.
+            self.notify(refusal, severity="error")
+            return
+        created = self.discovery.create_home(env)
+        if not created.ok:
+            self.notify(created.message, severity="error")
+            return
+        outcome = self.engine.seed_home(
+            seed_home_argv(image_name(env.name), env.path, env.spec.container_user)
+        )
+        self.notify(
+            outcome.message,
+            severity="information" if outcome.ok else "error",
+        )
+        self.rebuild()
 
     def _write(self, env: Environment, spec: EnvironmentSpec, message: str) -> None:
         """Write the toml, then rebuild so the page is showing the file again.

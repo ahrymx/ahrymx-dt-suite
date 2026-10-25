@@ -59,6 +59,50 @@ The five is both callers at once: the wizard's AI route and
 fail -- it writes a perfectly good Containerfile that is not the one the
 session wrote, and on devpods' own environment it writes one with no CLI in it.
 
+
+**Round 8's three** are `<env>/home`, the directory an environment's container
+home is. Measured against **834**.
+
+    discovery.py: the home count skips dotfiles         3 failures
+    discovery.py: making the home twice is a failure    2
+    discovery.py: a missing home reads as existing      2
+
+Counting the dotfiles is the one that matters most and reads as the least: a
+seeded home is `.bashrc` and `.profile` and nothing else, so a count that
+skipped them would report the exact state the Mounts page has a warning for --
+empty, no shell config -- about the state the seed was pressed to reach.
+
+A missing directory and an empty one are two answers rather than a reason,
+because the page says a different sentence for each: one of them is the state
+before the first seed, the other is a mount that will give the container a home
+with nothing in it.
+
+**Round 8's second pass: two rows for `home_files`.** Measured against
+**838**.
+
+    discovery.py: an empty directory counts as contents     2 failures
+    discovery.py: every directory is skipped, full or not    1
+
+The question came from asking whether the credential mounts still work with a
+persistent home. They do -- they nest inside it and the host's copy wins -- but
+the OCI runtime creates a missing bind *destination* before it mounts it, and
+that destination is inside a read-write bind mount of the person's own
+directory. So one launch leaves `.claude/` and `.gemini/` in `<env>/home`,
+empty, and `--rm` does not take them away. A gate that counted them would have
+refused the seed on every environment that had ever been launched, which is
+every environment anybody would want to seed: **seed once, or never.**
+
+So there are two counts and they answer two questions. `home_entries` is what
+the card displays, because it is what `ls -a` would say and a count that
+quietly skipped entries reads as wrong to anyone who looked. `home_files` is
+what the seed asks, because the gate's reason is not writing over anything and
+an empty directory is nothing -- `cp -a src/. dest/` merges into one without
+touching it.
+
+The second row is the over-correction, and it is one rather than two because
+only one test puts something *in* a directory. A gate that skipped every
+directory would let a seed run over a `.config/` tree, which is the shape a
+real dotfile collection has.
 """
 
 from __future__ import annotations
@@ -389,3 +433,109 @@ def test_the_reserved_directory_reads_back_marked_as_devpods_own(root):
     service = DiscoveryService(root)
     assert service.resolve(AGENT_ENV_NAME).reserved
     assert not service.resolve("env-a").reserved
+
+
+# -- the container home ------------------------------------------------------
+
+
+def test_the_home_directory_is_made_by_the_one_thing_that_writes_under_the_root(root):
+    service = DiscoveryService(root)
+    env = service.resolve("env-a")
+    outcome = service.create_home(env)
+    assert outcome.ok
+    assert (root / "env-a" / "home").is_dir()
+
+
+def test_making_the_home_twice_is_not_a_failure(root):
+    """Both callers may find it already there: the toggle and the seed.
+
+    A second press that reported a failure would read as "something is wrong
+    with this directory" about a directory that is exactly as wanted.
+    """
+    service = DiscoveryService(root)
+    env = service.resolve("env-a")
+    assert service.create_home(env).ok
+    second = service.create_home(env)
+    assert second.ok
+    assert "already" in second.message
+
+
+def test_the_home_count_includes_dotfiles(root):
+    """A seeded home is `.bashrc` and `.profile` and nothing else.
+
+    A count that skipped the dotfiles would report the one state this page has
+    a warning for -- empty -- about the state it is trying to reach.
+    """
+    service = DiscoveryService(root)
+    env = service.resolve("env-a")
+    home = root / "env-a" / "home"
+    home.mkdir()
+    (home / ".bashrc").write_text("# mine\n", encoding="utf-8")
+    (home / ".profile").write_text("", encoding="utf-8")
+    assert service.home_entries(env) == (2, True)
+
+
+def test_a_home_that_is_not_there_is_not_an_error(root):
+    """The state before the first seed, not a failure to name.
+
+    Two answers rather than a `(value, reason)` pair because the page says a
+    different sentence for each: a directory that is not there yet, and one
+    that is there and empty.
+    """
+    service = DiscoveryService(root)
+    assert service.home_entries(service.resolve("env-a")) == (0, False)
+    (root / "env-a" / "home").mkdir()
+    assert service.home_entries(service.resolve("env-a")) == (0, True)
+
+
+def test_a_launchs_leftover_mountpoints_do_not_count_as_contents(root):
+    """The one case that would have made the seed unreachable.
+
+    The runtime creates a missing bind destination before it mounts it, and
+    `/home/<user>/.claude` is inside `/home/<user>`, so the first launch of an
+    environment with a persistent home leaves empty directories here and `--rm`
+    does not remove them. The card still reports them, because somebody who
+    looks in the directory will see them; the seed does not, because there is
+    nothing in them to write over.
+    """
+    service = DiscoveryService(root)
+    env = service.resolve("env-a")
+    home = root / "env-a" / "home"
+    home.mkdir()
+    (home / ".claude").mkdir()
+    (home / ".gemini").mkdir()
+    assert service.home_entries(env) == (2, True)
+    assert service.home_files(env) == 0
+
+
+def test_a_file_in_the_home_is_what_stops_a_seed(root):
+    """And a directory with something in it is a file's worth of reason too."""
+    service = DiscoveryService(root)
+    env = service.resolve("env-a")
+    home = root / "env-a" / "home"
+    home.mkdir()
+    (home / ".bashrc").write_text("# mine\n", encoding="utf-8")
+    assert service.home_files(env) == 1
+    (home / ".config").mkdir()
+    (home / ".config" / "starship.toml").write_text("", encoding="utf-8")
+    assert service.home_files(env) == 2
+
+
+def test_a_home_that_is_not_there_holds_no_files(root):
+    """Asked before `create_home`, every launch, and it must not raise."""
+    service = DiscoveryService(root)
+    assert service.home_files(service.resolve("env-a")) == 0
+
+
+def test_making_the_home_is_not_what_turns_it_on(root):
+    """The directory is not the answer; `persist_home` is.
+
+    The difference from `workspaces/`, where the directory IS the definition:
+    a `home/` somebody made by hand must not start mounting anything.
+    """
+    from devpods.core.plan import home_mount
+
+    service = DiscoveryService(root)
+    env = service.resolve("env-a")
+    assert service.create_home(env).ok
+    assert home_mount(env.spec, env.path) is None

@@ -85,6 +85,10 @@ CREDENTIALS: Column = (
     "Credentials",
     lambda env: "on" if env.spec.auto_mount_credentials else "off",
 )
+#: Whether this environment keeps a container home. A word and not a count,
+#: like `CREDENTIALS` above it: one answer with two states, and how many files
+#: are in the directory is what the Mounts page's own card is for.
+HOME: Column = ("Home", lambda env: "kept" if env.spec.persist_home else "—")
 CONFIG: Column = ("Config", config_label)
 
 

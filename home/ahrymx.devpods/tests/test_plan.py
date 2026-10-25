@@ -66,6 +66,35 @@ to its own files mid-run. Nothing in a test can observe SELinux; what the three
 failures observe is the string, which is the only place the decision is
 written down besides the comment that explains it.
 
+**Round 8's seven** are the container home and the seed that fills it, measured
+against **834**.
+
+    plan.py: the home is mounted :Z like the workspace        2 failures
+    plan.py: the seed drops --userns=keep-id                  2
+    plan.py: the seed copies the directory, not the contents  2
+    plan.py: the home is mounted whether the answer says so   1
+    plan.py: the home needs no container user                 1
+    plan.py: the home is mounted after the credentials        1
+    plan.py: the seed mounts the home over /home/<user>       1
+
+`the home is mounted :Z` is the same decision as the roots' `:z` row above it,
+turned the other way round and for the opposite reason. The workspace one
+directory up IS private to one container; this directory belongs to the
+environment, and two workspaces of one environment can be running at once -- so
+a private relabel by the second launch takes the first container's own home
+away from it mid-session. Two failures, both of them reading the string,
+because that is all a test can see of an SELinux label.
+
+`the seed copies the directory, not the contents` is the `/.` in
+`cp -a /home/dev/.`, and what it costs is the whole point of the act: without
+it the seeded home holds one directory called `dev` and no `.bashrc` at all.
+
+**No zero in this batch, and one near miss worth recording.** The home-as-a-row
+mutant on the Mounts page was written first as an extra element in the table
+loop that called `home_mount` -- a function that module does not import -- so it
+measured 12 failures by raising `NameError` on every draw. That is a measurement
+of a typo, not of a design, so it was rewritten to append a `Mount` built inline
+and re-measured at 2. A mutant that breaks the import is not a mutant.
 """
 
 from __future__ import annotations
@@ -76,11 +105,14 @@ import pytest
 
 from devpods.core.models import EnvironmentSpec, Mount
 from devpods.core.plan import (
+    SEED_TARGET,
     WORKSPACE_TARGET,
     build_argv,
     credential_mounts,
     exec_plan,
+    home_mount,
     run_plan,
+    seed_home_argv,
     session_argv,
     session_mounts,
 )
@@ -211,6 +243,97 @@ def test_build_argv_takes_pull_newer_and_no_cache():
     assert "--no-cache" in argv
     # The flags go before -f, because podman build takes the context last.
     assert argv.index("--pull=newer") < argv.index("-f")
+
+
+# -- the container home ------------------------------------------------------
+
+
+def test_the_home_is_mounted_shared_and_not_private(tmp_path, spec):
+    # :z, lower case, and this is the assertion the whole design turns on. The
+    # workspace one directory up gets :Z because one container owns it; this
+    # directory belongs to the ENVIRONMENT, and two workspaces of one
+    # environment can be running at once. A private relabel by the second
+    # launch strips the first container's category off its own home while it is
+    # using it.
+    spec.persist_home = True
+    mount = home_mount(spec, tmp_path / "env-a")
+    assert mount is not None
+    assert mount.spec == f"{tmp_path / 'env-a' / 'home'}:/home/dev:z"
+    assert mount.options == "z"
+
+
+def test_the_home_is_not_mounted_until_the_answer_says_so(tmp_path, spec):
+    # The directory existing is not the answer: `persist_home` is. A `home/`
+    # somebody made by hand changes nothing, which is the difference from
+    # `workspaces/`, where the directory IS the definition.
+    (tmp_path / "env-a" / "home").mkdir(parents=True)
+    assert home_mount(spec, tmp_path / "env-a") is None
+
+
+def test_the_home_needs_a_container_user(tmp_path):
+    # Same reason as the credential mounts: the target is /home/<user>, and
+    # there is no path to aim at without one.
+    spec = EnvironmentSpec(container_user="", persist_home=True)
+    assert home_mount(spec, tmp_path / "env-a") is None
+
+
+def test_a_launch_mounts_the_home_in_front_of_the_credentials(tmp_path, spec):
+    # The order is the nesting: /home/dev/.claude is INSIDE /home/dev. podman
+    # sorts by destination depth so the host's sign-in wins either way, but a
+    # reader of the command line should meet the parent first.
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    spec.persist_home = True
+    plan = run_plan(
+        "env-a", "p", tmp_path / "p", spec, home=home, env_dir=tmp_path / "env-a"
+    )
+    assert [m.container_path for m in plan.mounts] == ["/home/dev", "/home/dev/.claude"]
+    sources = [plan.argv[index + 1] for index, arg in enumerate(plan.argv) if arg == "-v"]
+    assert sources == [
+        f"{tmp_path / 'p'}:/workspace:Z",
+        f"{tmp_path / 'env-a' / 'home'}:/home/dev:z",
+        f"{home / '.claude'}:/home/dev/.claude:z",
+    ]
+
+
+def test_a_launch_with_no_environment_directory_mounts_no_home(tmp_path, spec):
+    # `env_dir` is optional, and this is what that costs: a caller that does
+    # not pass it gets a correct plan without the home rather than a guess at
+    # where the directory might be.
+    spec.persist_home = True
+    plan = run_plan("env-a", "p", tmp_path / "p", spec, home=tmp_path / "nohome")
+    assert [m.container_path for m in plan.mounts] == []
+
+
+def test_the_seed_copies_out_of_the_image_and_not_over_it(tmp_path):
+    # The home is mounted somewhere else entirely while it is seeded. Mounting
+    # it at /home/dev would hide the directory being copied, and the copy would
+    # be of the empty mount onto itself.
+    argv = seed_home_argv("devpod-env-a:latest", tmp_path / "env-a", "dev")
+    assert argv == [
+        "podman", "run", "--rm",
+        "--userns=keep-id",
+        "-v", f"{tmp_path / 'env-a' / 'home'}:{SEED_TARGET}:z",
+        "devpod-env-a:latest",
+        "sh", "-c", f"cp -a /home/dev/. {SEED_TARGET}/",
+    ]
+    assert SEED_TARGET != "/home/dev"
+
+
+def test_the_seed_keeps_the_uid_mapping(tmp_path):
+    # --userns=keep-id is what makes the result editable afterwards: the
+    # container user's uid is the host user's, so the copied files belong to
+    # the person. Without it they arrive owned by a subuid and the reader
+    # cannot open their own .bashrc.
+    assert "--userns=keep-id" in seed_home_argv("i", tmp_path, "dev")
+
+
+def test_the_seed_takes_the_contents_and_not_the_directory(tmp_path):
+    # `cp -a <home>/.` is contents-including-dotfiles. Without the `/.` the
+    # copy makes `/devpods-seed/dev/` and the home it seeded holds one
+    # directory and no .bashrc.
+    command = seed_home_argv("i", tmp_path, "dev")[-1]
+    assert command.startswith("cp -a /home/dev/. ")
 
 
 # -- the agent session -------------------------------------------------------

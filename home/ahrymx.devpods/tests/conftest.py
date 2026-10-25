@@ -19,6 +19,14 @@ driver -- and would stop the suite inside an editor under a real one.
 worst failure: that seam suspends the interface and runs `podman run -it` on the
 agent image. Unpatched it is `SuspendNotSupported` under the headless driver and
 a container holding the test runner's terminal under a real one.
+
+`no_seed` is the fourth, for `PodmanService.seed_home`. That one does not
+suspend anything, which is exactly why it needs a net: on a box with podman it
+would quietly succeed, start a container and copy an image's home into a
+directory under `tmp_path`. It is patched on the CLASS rather than as a module
+function because it is a method; `CannedPodman` overrides it on the subclass, so
+the fake still records what it was asked to do and this stays a net under the
+tests that do not use one.
 """
 
 from __future__ import annotations
@@ -60,6 +68,19 @@ def no_editor(monkeypatch):
         return Outcome(ok=True, message=f"{path.name} was opened in {argv[0]}.")
 
     monkeypatch.setattr("devpods.services.editor.run_editor", recorder)
+    return calls
+
+
+@pytest.fixture(autouse=True)
+def no_seed(monkeypatch):
+    """Record every home seed instead of running one. Autouse; see above."""
+    calls: list[list[str]] = []
+
+    def recorder(self, argv: list[str]) -> Outcome:
+        calls.append(list(argv))
+        return Outcome(ok=True, message="copied the image's home")
+
+    monkeypatch.setattr("devpods.services.engine.PodmanService.seed_home", recorder)
     return calls
 
 
