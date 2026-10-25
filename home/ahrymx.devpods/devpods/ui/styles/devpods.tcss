@@ -568,6 +568,32 @@ Input:focus {
     border: round $primary;
 }
 
+/* The one field that is a list, sized and bordered as the boxes above and
+   below it. Textual's own `Select` is a full-width control with a heavier
+   border than anything else on a card, and a question whose control is a
+   different shape and twice the width reads as a different kind of question.
+   The overlay matches too: it is the same control, open. */
+.actions-row Select {
+    width: 1fr;
+    max-width: 36;
+    margin-right: 1;
+}
+
+Select > SelectCurrent {
+    background: $surface-darken-2;
+    border: round $surface-lighten-2 50%;
+    padding: 0 1;
+}
+
+Select:focus > SelectCurrent {
+    border: round $primary;
+}
+
+Select > SelectOverlay {
+    background: $surface-darken-2;
+    border: round $surface-lighten-2 50%;
+}
+
 DataTable {
     height: auto;
     max-height: 16;
@@ -609,8 +635,13 @@ DataTable > .datatable--cursor {
    everything else off the page while you are watching it. One rule for both
    logs: they are the same widget doing the same job on three pages -- one
    `StreamLog`, mounted three times -- and a second declaration is how they
-   come to look different. */
-#log-build, #log-pull, #log-rebuild {
+   come to look different.
+
+   The Launch page's id appears once and carries two builds: a plain one and a
+   `--pull=newer` one write into the same card, because they are the same act
+   differing by one flag and a second log pane for it would be a second place
+   to look for the same output. */
+#log-build, #log-pull, #log-agent-build {
     height: 14;
     margin-bottom: 1;
     background: $surface-darken-2;
@@ -618,41 +649,82 @@ DataTable > .datatable--cursor {
     color: $text-muted;
 }
 
-/* -- Chips: one button per thing you could choose ---------------------------- */
+/* -- Chips: a button that is a state rather than an act --------------------- */
 
-/* Narrower than a `Button` wants to be, because these come in a row of as many
-   as there are tool sets, and a 12-column minimum turns eight of them into
-   four rows of whitespace.
+/* Narrower than a `Button` wants to be: a chip is as wide as the word in it,
+   and a 12-column minimum turns a row of them into whitespace.
 
-   There used to be an `.env-chip` here too, one per environment, drawn by
-   `EnvironmentChooser`. Three pages have one list shape instead -- see
-   `ui/widgets/env_list.py` -- and the chooser's own reason for not being a
-   table expired when `prevent` arrived. */
-.tool-chip {
+   One left, the wizard's credentials toggle. It was `.tool-chip` and there
+   were four more beside it, one per tool set, until named sets went and left
+   the package list as the only way to ask for packages. There used to be an
+   `.env-chip` here too, one per environment, drawn by `EnvironmentChooser`;
+   three pages have one list shape instead -- see `ui/widgets/env_list.py` --
+   and the chooser's own reason for not being a table expired when `prevent`
+   arrived. */
+.chip {
     min-width: 6;
     height: 3;
     padding: 0 1;
     margin-right: 1;
 }
 
-/* -- The two editors -------------------------------------------------------- */
+/* -- The editor ------------------------------------------------------------ */
 
-/* Tall enough to hold a Containerfile's worth of lines, and no taller: the
-   window's one shares a `.dialog-wide` frame with the two lines that say what
-   saving it does, and `.dialog`'s own `max-height: 80%` is what stops the pair
-   overflowing a short terminal. The page's one is six rows shorter, measured
-   rather than chosen: it sits under a card title, a count and sometimes a
-   warning, and at eighteen rows its own Save and Cancel were below the fold of
-   a 46-row terminal. */
-#editor-raw {
-    height: 20;
-    margin-bottom: 1;
-    background: $surface-darken-2;
-    border: round $primary 30%;
+/* The page's editor takes the room the card above it does not want.
+
+   Fourteen rows was wrong in both directions: on a 46-row terminal with three
+   environments the last four lines of the file were below the fold, and on a
+   tall one there were blank rows under the card that the page refused to use
+   -- both measured. So the editor is a pure fraction, and so is the card it
+   sits in, because a fraction of `auto` is nothing.
+
+   `Collapsible`'s own `Contents` sits between the two and does NOT need one,
+   which is the opposite of what that rule predicts: given `height: 1fr` as
+   well, the suite did not notice, and the only difference measurable at any of
+   six terminal sizes was that the file then ended one row ABOVE the card's
+   bottom edge instead of flush with it. So an `auto` box does pass a fraction
+   through to its children -- the editor resolves against the room the card was
+   given either way -- and the rule is deleted rather than asserted, because
+   the row it cost was the whole of what it did.
+
+   Two properties are what keep a fraction honest on a terminal too short for
+   it, and each was arrived at by measuring what the obvious spelling did.
+
+   `height: 1fr` on the body clamps it to the viewport, and a body clamped to
+   the viewport CLIPS: the view's virtual size stays the body's own region, so
+   no scrollbar ever appears and the bottom of the card is unreachable. `auto`
+   with `min-height: 100%` resolves the other way round -- at least the
+   viewport, so the fraction has leftover to take, and taller than the viewport
+   when the card will not fit, so the page is scrollable again.
+
+   `min-height` is the one number on this page, and it is on the CARD rather
+   than on the editor on purpose. A fraction does not grow for its contents, so
+   an editor with a minimum of its own was clipped by the card instead: at 80
+   columns the wrapped count and the toolbar are thirteen rows, the card had
+   twenty, and the last three rows of a ten-row editor were drawn outside it
+   (measured). One level up, the body grows, the page scrolls, and the editor is
+   whatever is left of twenty rows -- six of them at 80x24, which is small, but
+   it is the file and it is all there.
+
+   A collapsed card is handed back to `auto`, minimum and all: a fraction of a
+   card whose contents are hidden is a tall empty box with a title on it. */
+ContainerfileView > .view-body {
+    height: auto;
+    min-height: 100%;
+}
+
+ContainerfileView StatusCard.-fill {
+    height: 1fr;
+    min-height: 20;
+}
+
+ContainerfileView StatusCard.-fill.-collapsed {
+    height: auto;
+    min-height: 0;
 }
 
 #editor-recipe {
-    height: 14;
+    height: 1fr;
     margin-bottom: 1;
     background: $surface-darken-2;
     border: round $primary 30%;
@@ -722,11 +794,11 @@ ModalScreen {
 
 /* -- The new-environment wizard --------------------------------------------- */
 
-/* All four steps are mounted at once and shown or hidden by `display`, for the
-   reason in `ui/dialogs/new_env.py`: a widget removed while Textual's test
-   harness waits for it never answers. So these are plain columns -- the
-   dialog's own body is what scrolls, and a step that scrolled inside it would
-   give the reader two scrollbars for one page of fields. */
+/* Every step of both routes is mounted at once and shown or hidden by
+   `display`, for the reason in `ui/dialogs/new_env.py`: a widget removed while
+   Textual's test harness waits for it never answers. So these are plain
+   columns -- the dialog's own body is what scrolls, and a step that scrolled
+   inside it would give the reader two scrollbars for one page of fields. */
 .wizard-step {
     width: 1fr;
     height: auto;

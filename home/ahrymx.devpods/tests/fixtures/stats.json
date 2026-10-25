@@ -1,0 +1,12 @@
+[
+  {
+    "id": "aa11bb22cc33",
+    "name": "devpod-env-a-my_project",
+    "cpu_percent": "2.40%",
+    "mem_usage": "310MB / 31.2GB",
+    "mem_percent": "0.99%",
+    "net_io": "4.1kB / 2kB",
+    "block_io": "0B / 8.19kB",
+    "pids": "18"
+  }
+]

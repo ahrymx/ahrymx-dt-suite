@@ -124,6 +124,49 @@ this file's newest test -- nothing else in 474 can see the difference, because
 every other assertion is about where the cursor ended up, which both answers
 get right on an idle machine. That one assertion is the only thing standing
 between here and a regression that reproduces on a loaded box and nowhere else.
+
+**Round 6's two** are the mark on the one list three pages share. Measured
+against **770**.
+
+    env_list.py: the reserved environment is listed like any other  1 failure
+    env_list.py: the mark replaces the name instead of following it 1
+
+**Round 7's five** are the `--pull=newer` build arriving from the page it used
+to be the whole point of. Measured against **800**.
+
+    launch.py: the newer-base build streams into a log of its own      2
+    launch.py: the newer-base button builds without the flag          1
+    launch.py: the plain build re-pulls the base too                  1
+    launch.py: the newer-base build is offered with no recipe         0
+    launch.py: the deleted recipe disables put back on both builds    0
+
+The log row measures 2 because the second failure is the stylesheet's: a log
+pane this package mounts and does not style grows line by line until the card
+runs off the bottom of the page, and the stylesheet test in `test_ui_app.py`
+that walks every log id is what stops a new one shipping unstyled. Both share
+`#log-build` deliberately -- they are one command with one flag between them,
+and two log cards on one page would ask the reader which build they were
+looking at.
+
+**The two zeros are one dead expression, measured from both ends.** Both build
+buttons carried `disabled=selected.containerfile is None`, and
+`DiscoveryService._read_environments` skips a directory with no Containerfile
+in it -- so a selected environment has a recipe by construction and the
+expression can never be true. The first row removed it from the newer-base
+button and killed nothing; the second put it back on both after they had been
+deleted, and killed nothing either. That pair is the whole proof, and it is
+the same shape as the `no recipe` cell deleted from the statistics page in the
+same round: **a branch no production path can reach is answered by deleting
+it, not by asserting that its two halves agree.** The test that replaced the
+one asserting they agreed pins what is actually true -- both builds are
+offered -- and the fact underneath it is pinned separately by
+`test_an_environment_with_no_recipe_cannot_be_built`.
+
+Round 6's second row is the one worth reading of that pair.
+`add_row(..., key=env.name)` keys on the real name, so a NAME column that
+*replaced* the name with the mark would still select correctly and still read
+as a list -- it would just stop saying which environment devpods' own one is.
+
 """
 
 from __future__ import annotations
@@ -201,6 +244,22 @@ async def test_the_environments_are_listed_with_their_recipe_and_counts(root):
         assert rows[1][:3] == ["ENV-B", "Containerfile", "0"]
 
 
+async def test_the_reserved_environment_is_listed_as_devpods_own(root_with_agent):
+    """Decision 1's "marked in the lists", on the list every page shares.
+
+    The mark is on the NAME column rather than a column of its own, so it costs
+    no width on the three pages that draw this table -- and the row is still
+    keyed on the real name, which is what `Chosen.name_chosen` reads.
+    """
+    app = an_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        table = view.query_one("#table-environments", DataTable)
+        names = [str(table.get_row_at(i)[0]) for i in range(table.row_count)]
+        assert "devpods-agent (devpods' own)" in names
+        assert "env-a" in names
+
+
 async def test_the_config_column_says_which_file_was_read(root):
     (root / "env-a" / "devpods.toml").write_text('container_user = "dev"\n', encoding="utf-8")
     (root / "ENV-B" / "devpods.conf").write_text('CONTAINER_USERNAME="old"\n', encoding="utf-8")
@@ -232,16 +291,22 @@ async def test_the_workspaces_are_listed_with_their_real_paths(root):
         assert table.get_row_at(0)[1].endswith("/workspaces/my project")
 
 
-async def test_an_empty_root_says_what_an_environment_is(tmp_path, monkeypatch):
+async def test_an_empty_root_says_so_and_points_at_the_wizard(tmp_path, monkeypatch):
+    """What an environment IS moved to the README; where to make one did not.
+
+    The card used to define the word -- "an environment is a directory holding
+    a Containerfile" -- above a page with nothing on it. That is a paragraph
+    the README owes the reader once, not a sentence every empty root repeats.
+    What the empty state has to carry is the root it looked in and the button
+    that fixes it, and both are still here.
+    """
     monkeypatch.setenv("DEVPODS_ROOT", str(tmp_path))
     app = an_app(tmp_path)
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
         assert "No environments yet" in page_text(view)
-        # Still said, and now said by the card's standing hint rather than by
-        # the empty-state warning: the warning's job became pointing at the
-        # wizard, which is what this page used to send the reader away to do.
-        assert "An environment is a directory holding a Containerfile" in page_text(view)
+        assert "wizard" in page_text(view)
+        assert str(tmp_path) in page_text(view)
         assert not view.query("#table-environments")
         assert view.query("#btn-new-env")
 
@@ -593,6 +658,71 @@ async def test_a_build_streams_into_the_log_on_the_page(root):
         assert "COMMIT" in view._log.lines
         assert view.query_one("#log-build", RichLog)
         assert any("Build finished" in n.message for n in app._notifications)
+
+
+async def test_the_newer_base_build_adds_one_flag_and_shares_the_log(root):
+    """The act the page this replaced was for, as one flag on the build beside it.
+
+    `--pull=newer` re-fetches the base image first, which is the only way a tag
+    that has moved reaches an environment that was built before it did. It was a
+    page of its own, under a table of which bases were behind -- a table that
+    needed `skopeo` and a registry round trip per base to report something
+    `--pull=newer` finds out for itself while doing the thing you would have
+    done about it.
+
+    One log card for both, because they are one command: a second pane would be
+    a second place to look for the same output.
+    """
+    engine = StreamingPodman(images_built=(), build_lines=["STEP 1/1: FROM debian", "COMMIT"])
+    app = an_app(root, engine)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        await press_button(app, pilot, "#btn-build-pull")
+        await app.workers.wait_for_complete()
+        await wait_built(app, pilot)
+
+        assert engine.streamed[0][:5] == [
+            "podman", "build", "-t", "devpod-env-a:latest", "--pull=newer",
+        ]
+        assert view.query_one("#log-build", RichLog)
+        assert "COMMIT" in view._log.lines
+
+
+async def test_the_plain_build_does_not_re_pull_the_base(root):
+    """The other half, and the reason there are two buttons rather than one.
+
+    `--pull=newer` costs a registry round trip before every build. Making it
+    the only behaviour would put that on the ordinary rebuild you do twenty
+    times while writing a recipe.
+    """
+    engine = StreamingPodman(images_built=())
+    app = an_app(root, engine)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await press_button(app, pilot, "#btn-build")
+        await app.workers.wait_for_complete()
+        await wait_built(app, pilot)
+        assert "--pull=newer" not in engine.streamed[0]
+
+
+async def test_both_builds_are_offered_because_an_environment_always_has_a_recipe(root):
+    """Written after a measured zero, and it is the zero that is interesting.
+
+    Both buttons carried `disabled=selected.containerfile is None`, and this
+    test asserted that the two agreed about it -- which they do, because the
+    expression is never true. `DiscoveryService._read_environments` skips a
+    directory with no Containerfile, so a selected environment has one by
+    construction. Removing the disable from either changed nothing, so both
+    were removed; what is pinned instead is that the pair is offered, and the
+    fact that makes that safe is pinned by
+    `test_an_environment_with_no_recipe_cannot_be_built` below.
+    """
+    app = an_app(root, CannedPodman(images_built=()))
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert view.query_one("#btn-build", Button).disabled is False
+        assert view.query_one("#btn-build-pull", Button).disabled is False
+        assert view._env_name is not None
 
 
 async def test_the_log_survives_the_rebuild_that_follows_the_build(root):

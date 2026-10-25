@@ -26,6 +26,10 @@ catch:
   heading re-added by the next view written by copying its neighbour, a
   `view_subtitle` that draws nothing and reads like a declaration, a second
   widget docked to an edge that already has one.
+* **A card says one line.** Every hint and warning the interface draws is read
+  out of the source and measured, because the explanation that grows is the one
+  on a page nothing in the suite opens. The reasoning those lines used to carry
+  is the README's job; a card has room for *what* and none for *why*.
 * **A menu row is a three-line tile in both states.** The icon over its words,
   or the icon alone between two blank lines. Both the content and the height
   are asserted, and off the drawn list rather than off a prompt: a stylesheet
@@ -105,6 +109,7 @@ against **566**; the last three rows were planted after it, against **568**.
     devpods.tcss: the header keeps its wide padding in a drawer         2 (568)
     app.py: the header does not notice the drawer                       1 (568)
     app.py: a remembered drawer is not marked on open                   1 (568)
+    registry.py: one log card ships without the copy button             1 (777)
 
 **`the header's two rows are two docks`** is the round's one measured surprise,
 and it is why that row is in the table rather than in a comment. Two widgets
@@ -183,10 +188,23 @@ registers `images` with three pages of its own, and
 possible to write. It is the clearest case in this package for the rule that a
 zero is written down rather than deleted: the test was not wrong, the vault was
 too small, and the row was waiting for a page that had not been built yet.
+
+**Round 3's one row** is the wording rule. Measured against **603**.
+
+    launch.py: the root hint explains what an environment is again   2 failures
+
+Both failures are in this file, and that is the point of there being two tests
+for one rule: the limit catches the hint, and the scan's own non-vacuity check
+catches it a second time because it asserts that this exact constant is among
+what was read. A scan that silently stopped following module constants would
+take the first test's teeth out without failing anything, and the hint that is
+written once at the top of a view file is exactly the hint most likely to be
+the long one.
 """
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -322,6 +340,32 @@ def test_every_log_pane_the_views_mount_is_styled():
         if not re.search(rf"#{re.escape(name)}(?![A-Za-z0-9_-])", stylesheet)
     ]
     assert unstyled == [], f"log panes with no rule in the stylesheet: {unstyled}"
+
+
+def test_every_log_card_offers_to_copy_what_is_in_it():
+    """A log is read on one page and pasted somewhere else, on all four of them.
+
+    The sibling of the test above, and the same reasoning: the card is drawn by
+    each page, so a page can quietly be the one without the button. Nothing
+    fails -- the log is still there and still scrolls -- and the person finds
+    out by reaching for a button that exists on the page they used last.
+    """
+    ui_dir = Path(ui_package.__file__).parent
+    hosts = [
+        path
+        for path in sorted((ui_dir / "views").glob("*.py"))
+        if "log_id=" in path.read_text()
+    ]
+    assert len(hosts) >= 2, f"this test has stopped finding log panes: {hosts}"
+
+    missing = [
+        path.name
+        for path in hosts
+        # Both halves: the button is what is seen, and the branch is what makes
+        # it do anything. A button with no branch is silent when pressed.
+        if "Copy log" not in path.read_text() or "self._log.copy()" not in path.read_text()
+    ]
+    assert missing == [], f"log cards with no working copy button: {missing}"
 
 
 async def test_every_page_opens(root):
@@ -793,15 +837,15 @@ async def test_collapsing_does_not_navigate_anywhere(root):
     """
     app = an_app(root)
     async with app.run_test(size=SIZE) as pilot:
-        await enter_view(app, pilot, "updates")
-        assert highlighted_id(app) == "updates"
+        await enter_view(app, pilot, "stats")
+        assert highlighted_id(app) == "stats"
         where = app.query_one("#main-content", ContentSwitcher).current
 
         app.query_one("#app-sidebar", Sidebar).toggle_collapsed()
         await pilot.pause()
         await pilot.pause()
 
-        assert highlighted_id(app) == "updates"
+        assert highlighted_id(app) == "stats"
         assert app.query_one("#main-content", ContentSwitcher).current == where
 
 
@@ -980,7 +1024,7 @@ async def test_a_page_opens_with_its_content_and_no_heading_of_its_own(root):
     """
     app = an_app(root)
     async with app.run_test(size=SIZE) as pilot:
-        for page in ("launch", "mounts", "images", "updates"):
+        for page in ("launch", "mounts", "images", "stats"):
             view = await enter_view(app, pilot, page)
             assert view is not None
             assert list(view.query(".view-header")) == [], page
@@ -1006,6 +1050,142 @@ def test_no_view_declares_a_subtitle_the_ribbon_already_draws():
     assert offenders == [], offenders
     # Without this the test passes by looking in the wrong directory.
     assert sum("view_title" in p.read_text() for p in views_dir.glob("*.py")) >= 7
+
+
+# -- one short line per card -------------------------------------------------
+
+
+HINT_LIMIT = 100
+
+#: What makes a string a hint: the class that draws it under a card's title, or
+#: the `hints=` a shared section is handed. A confirm dialog's body is NOT one
+#: -- a window whose whole job is the sentence before a destructive act has the
+#: room, and that is where the detail a card gives up is allowed to live.
+HINT_CLASSES = ("field-hint", "field-warning")
+
+
+def measure(node: ast.AST, constants: dict[str, str]) -> str | None:
+    """The text of a hint as the source gives it, or None when it cannot be read.
+
+    A module constant is followed to its value, `.format()` is measured on the
+    template it is called on, and an f-string is measured on its literal parts
+    -- what an interpolation comes to is not a fact about the source, and a
+    hint written to hold a path is not long because the path is.
+    """
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, str) else None
+    if isinstance(node, ast.Name):
+        return constants.get(node.id)
+    if isinstance(node, ast.JoinedStr):
+        pieces = []
+        for part in node.values:
+            if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                pieces.append(part.value)
+            elif isinstance(part, ast.FormattedValue):
+                # A constant interpolated into a sentence is still part of the
+                # sentence -- it is how a note shared by two cards is written.
+                pieces.append(measure(part.value, constants) or "")
+        return "".join(pieces)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = measure(node.left, constants), measure(node.right, constants)
+        return (left or "") + (right or "") if (left or right) else None
+    if isinstance(node, ast.Call):
+        # `_ROOT_HINT.format(root=...)`: the template is the thing written.
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "format":
+            return measure(node.func.value, constants)
+    return None
+
+
+def module_constants(tree: ast.Module) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for node in tree.body:
+        targets = (
+            node.targets
+            if isinstance(node, ast.Assign)
+            else [node.target] if isinstance(node, ast.AnnAssign) else []
+        )
+        value = measure(node.value, found) if getattr(node, "value", None) else None
+        for target in targets:
+            if isinstance(target, ast.Name) and value is not None:
+                found[target.id] = value
+    return found
+
+
+def hint_literals() -> list[tuple[str, str]]:
+    """Every hint and warning the interface draws, with the file it is in.
+
+    Read out of the source rather than off a drawn page, because the hint that
+    grows is the one on a page nothing in the suite opens.
+    """
+    found: list[tuple[str, str]] = []
+    for path in sorted((Path(ui_package.__file__).parent).rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        constants = module_constants(tree)
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            name = (
+                node.func.attr
+                if isinstance(node.func, ast.Attribute)
+                else getattr(node.func, "id", "")
+            )
+            texts: list[ast.AST] = []
+            if name in {"Label", "Static"} and node.args:
+                classes = next(
+                    (kw.value for kw in node.keywords if kw.arg == "classes"), None
+                )
+                drawn = measure(classes, constants) if classes is not None else None
+                if drawn and any(cls in drawn for cls in HINT_CLASSES):
+                    texts.append(node.args[0])
+            for keyword in node.keywords:
+                # A shared section is handed its host page's hints as a list.
+                if keyword.arg == "hints" and isinstance(keyword.value, ast.List):
+                    texts.extend(keyword.value.elts)
+            for text in texts:
+                read = measure(text, constants)
+                if read:
+                    found.append((path.name, read))
+    return found
+
+
+def test_a_card_says_its_one_line_and_leaves_the_rest_to_the_readme():
+    """No hint or warning on a card runs past a line of a narrow terminal.
+
+    The reasoning behind a page -- why /workspace is mounted by every launch,
+    what the markers in the Containerfile are for, why a mount devpods cannot
+    expand is left out of a launch -- belongs in the README, which is where
+    somebody goes to understand the program. A card has room to say *what* and
+    no room to say *why*: at eighty columns a hundred characters is already two
+    rows, and three paragraphs of explanation above a control push the control
+    itself under the fold.
+
+    A hundred rather than eighty, because the limit is on the source and a hint
+    is written to be read at the width devpods is actually used at. The longest
+    one left is 91 characters, so this has no slack worth growing into.
+    """
+    offenders = sorted(
+        (len(text), file, text) for file, text in hint_literals() if len(text) > HINT_LIMIT
+    )
+    assert offenders == [], offenders
+
+
+def test_the_scan_is_looking_at_the_hints_and_not_at_an_empty_list():
+    # The guard the test above cannot carry: a scan that matched nothing, or
+    # that walked the wrong directory, or that followed none of the constants a
+    # hint is written as, is a rule nobody is keeping. Each number is a fact
+    # about the source, re-measured when it fails.
+    literals = hint_literals()
+    assert len(literals) >= 45, len(literals)
+    assert max(len(text) for _, text in literals) > 60
+    assert {file for file, _ in literals} >= {"launch.py", "mounts.py", "containerfile.py"}
+    # The two hints that are module constants, reached only through a name and
+    # a `.format()` -- without that the scan silently skips every page whose
+    # standing hint is written once at the top of the file.
+    assert ("launch.py", "Environments under {root}.") in literals
+    assert any(
+        file == "mounts.py" and "/workspace is mounted by every launch." in text
+        for file, text in literals
+    )
 
 
 # -- the menu tiles ----------------------------------------------------------
@@ -1105,7 +1285,10 @@ async def test_the_tiles_are_three_rows_where_they_are_drawn(root):
         await wait_built(app, pilot)
         option_list = app.query_one("#sidebar-list", OptionList)
         rows = len(menu_labels(app))
-        assert rows == 3, menu_labels(app)
+        # The row COUNT is the menu's, read from the record that draws it: this
+        # test is about how tall one tile is, and pinning the number of menus
+        # here would make every new one a failure of the tile's height.
+        assert rows == len(navigation.DOMAINS), menu_labels(app)
         assert option_list.virtual_size.height == rows * 3
 
 

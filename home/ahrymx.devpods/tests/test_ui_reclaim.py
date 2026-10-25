@@ -196,7 +196,7 @@ async def test_an_empty_df_says_podman_is_holding_nothing(root):
     app = an_app(root, CannedPodman({"system df --format json": "[]"}))
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
-        assert "holding nothing at all" in page_text(view)
+        assert "podman holds nothing yet" in page_text(view)
         assert len(view.query("#table-df")) == 0
 
 
@@ -222,7 +222,8 @@ async def test_the_build_cache_button_says_there_is_no_figure(root):
         view = await wait_built(app, pilot)
         assert label_of(view, "#btn-prune-cache") == "Prune build cache (no figure)"
         assert not view.query_one("#btn-prune-cache", Button).disabled
-        assert "does not report it" in page_text(view)
+        # The card carries the same fact in the words it has room for.
+        assert "The build cache has none" in page_text(view)
 
 
 async def test_a_kind_with_nothing_to_reclaim_shows_the_zero_and_refuses(root):
@@ -375,4 +376,4 @@ async def test_the_page_has_both_cards_and_the_sizes_are_explained(root):
             "Disk usage",
             "Reclaim",
         ]
-        assert "Reclaimable is the part of it nothing is using" in page_text(view)
+        assert "Reclaimable is the part of Size nothing is using" in page_text(view)

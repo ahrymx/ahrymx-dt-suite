@@ -72,9 +72,8 @@ class MigrateDialog(ModalScreen[bool]):
                 if report.unmigratable:
                     yield Label("Left behind: not expandable", classes="dialog-section")
                     yield Label(
-                        "Only ~, $HOME and $CONTAINER_USERNAME are substituted. "
-                        "These lines are kept in the renamed file for you to redo "
-                        "by hand.",
+                        "Kept in the renamed file, to redo by hand: only ~, "
+                        "$HOME and $CONTAINER_USERNAME expand.",
                         classes="field-warning",
                     )
                     for line in report.unmigratable:
@@ -83,8 +82,7 @@ class MigrateDialog(ModalScreen[bool]):
                 if report.unrecognised:
                     yield Label("Left behind: not understood", classes="dialog-section")
                     yield Label(
-                        "The reader does not evaluate shell, so anything that is "
-                        "not one of the three documented assignments is reported "
+                        "devpods does not evaluate shell, so these are reported "
                         "rather than guessed at.",
                         classes="field-warning",
                     )
@@ -93,16 +91,14 @@ class MigrateDialog(ModalScreen[bool]):
 
                 if report.clean:
                     yield Label(
-                        "Every line in the file was understood; nothing will be "
-                        "left behind.",
+                        "Every line was understood; nothing is left behind.",
                         classes="field-hint",
                     )
 
                 yield Label("What the button does", classes="dialog-section")
                 yield Label(
-                    f"Writes {CONFIG_NAME} beside the conf, then renames the conf "
-                    f"to {LEGACY_CONFIG_NAME}.migrated. The conf is never removed "
-                    "and never written to.",
+                    f"Writes {CONFIG_NAME}, then renames the conf to "
+                    f"{LEGACY_CONFIG_NAME}.migrated. The conf is never written to.",
                     classes="field-hint",
                 )
             with Horizontal(classes="actions-row"):

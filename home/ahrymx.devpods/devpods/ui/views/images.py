@@ -49,7 +49,7 @@ from textual.widgets import Button, DataTable, Label, Static
 from devpods.core.models import ContainerInfo, LocalImage
 from devpods.services.engine import PodmanService
 from devpods.ui.dialogs.confirm import ConfirmDialog
-from devpods.ui.format import human_age, human_bytes, or_dash, truncate
+from devpods.ui.format import NO_PODMAN, human_age, human_bytes, or_dash, truncate
 from devpods.ui.views.base import DevpodsView
 from devpods.ui.widgets.status_card import StatusCard
 
@@ -95,11 +95,7 @@ class ImagesView(DevpodsView):
         if not state.available:
             with StatusCard("Podman is not available"):
                 yield Label(or_dash(state.unavailable_reason), classes="field-error")
-                yield Label(
-                    "devpods drives rootless podman. Install it with "
-                    "`sudo apt install podman`, then press r to look again.",
-                    classes="field-hint",
-                )
+                yield Label(NO_PODMAN, classes="field-hint")
                 yield Button("Look again", variant="primary", id="btn-engine-recheck")
             return
 
@@ -112,8 +108,7 @@ class ImagesView(DevpodsView):
                 yield Label(reason, classes="field-error")
             elif not self._images:
                 yield Label(
-                    "podman has no images yet. Build one from the Launch page, "
-                    "or pull a base image from the Registry page.",
+                    "No images yet. Build one from Launch, or pull one from Registry.",
                     classes="field-hint",
                 )
             else:
@@ -122,8 +117,7 @@ class ImagesView(DevpodsView):
                 yield Label(
                     f"{len(self._images)} image(s), {human_bytes(total)} on disk"
                     + (
-                        f" -- {len(dangling)} of them dangling, which is the "
-                        "layers of a build whose tag has moved on."
+                        f" -- {len(dangling)} dangling."
                         if dangling
                         else "."
                     ),
@@ -158,9 +152,7 @@ class ImagesView(DevpodsView):
                 )
                 return
             yield Label(
-                "What podman knows about the highlighted row. Read with "
-                "`podman image inspect`, which is why it is a fixed handful of "
-                "fields and not the whole document.",
+                "What `podman image inspect` says about the highlighted row.",
                 classes="field-hint",
             )
             yield Static("", classes="code-block", id="image-detail")

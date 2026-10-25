@@ -4,17 +4,22 @@
 
 A Textual TUI for the whole life of a rootless-Podman development
 environment: the Containerfile that builds it, what gets mounted into it, the
-images it is made of, and whether any of them have moved on.
+images it is made of, and what the vault of them costs.
 
-**What is on screen today is three rows: Environments, Images and Updates.**
+**What is on screen today is four rows: Environments, Images, Statistics and
+Agent.**
 
 *Launch* is the environments under the root, their workspaces, the command that
 would be run, a build that streams into a log, and the launch itself.
 *Containerfile* owns a marker-delimited block inside the recipe and leaves
 everything outside it alone -- it is re-rendered from `devpods.toml`, never
 edited, and a file whose markers are not exactly one pair is refused by line
-number rather than guessed at. *Mounts* is what the container can see of your
-machine, including the one thing nothing else could tell you: a mount whose
+number rather than guessed at. *Mounts* is the **extra** mounts, stored in each environment's `devpods.toml`.
+The workspace you picked is mounted at `/workspace` by every launch and is not
+an entry on that page -- `core/plan.py` puts it there, nothing can turn it off,
+and a list of mounts that did not include the obvious one would read as a list
+with something missing. The page says so in one line and this paragraph is the
+rest of it. It also tells you the one thing nothing else could: a mount whose
 source devpods will not expand is left out of every launch and says so, because
 `podman run -v '$WORKTREE/x:/x'` does not fail -- it creates a host directory
 called `$WORKTREE` and mounts that.
@@ -28,7 +33,7 @@ because it is where the disk went, and removed by id because it has no
 reference. The page is the list and the row under the cursor: the selected
 image's `podman image inspect` fields are a card that is always there rather
 than a button that opens and closes. Setting an environment's base image is
-*not* here -- `base` is a field in the Containerfile page's answers window,
+*not* here -- `base` is a list in the Containerfile page's answers window,
 which is where it was always written from, and a second route to it on the page
 about podman's disk meant this page had an environment chooser and wrote
 `devpods.toml`.
@@ -36,32 +41,77 @@ about podman's disk meant this page had an environment chooser and wrote
 a log; an empty result says which of the three empty answers it is, and a pull
 of a bare repository name says the `:latest` it is about to take rather than
 pretending the search chose a tag. *Reclaim* is `podman system df` with a prune
-per category, and one rule: the figure comes before the act -- every button
+per category. Its two columns are podman's own: **Size** is what a category
+costs on disk, and **Reclaimable** is the part of that size nothing is using --
+an image no container is on and nothing is built from, a stopped container, the
+layer cache a build left behind. A category whose Reclaimable is zero still has
+a Size, which is why the page shows both. One rule: the figure comes before the
+act -- every button
 carries the bytes podman says it can reclaim, the confirmation repeats them,
 and a category with nothing to reclaim shows the zero with the button disabled
 rather than disappearing. Volumes have a figure and no button on purpose:
 devpods never creates one, so a volume podman holds is somebody else's data.
 
-*Updates* is one page for three questions, because the answer to each is the
-input to the next. **Has the base moved?** A tag points at whatever the
-registry last pushed to it, so the table compares the digest the registry
-serves against the digest of the local copy and says `up to date`, `a newer
-base exists` or `could not tell` -- and `could not tell` is a third answer
-rather than a blank, because a base nobody has pulled and a registry nobody can
-reach want different actions and say which. One round trip per *distinct* base,
-not one per environment: a vault whose environments all sit on
-`debian:trixie-slim` is the normal one, and asking per environment would make
-the page slower the more conventional the vault is. **Rebuild on the newer
-base** is `podman build --pull=newer` for the highlighted environment,
-streaming into the same log pane the Launch and Registry pages use.
-**Is anything still running on the old image?** A rebuild moves the tag, but a
-container keeps the image *id* it started from, so those are listed with both
-ids -- compared as ids and not as strings, since podman prints the same one
-twelve characters long in `podman ps` and seventy-one with a `sha256:` on the
-front in `image inspect`, and comparing them whole reports the entire vault as
-stale. The only act offered is Stop: the run used `--rm`, so a stopped
-container is gone and the next launch is on the new image, and a "recreate"
-button would recreate nothing.
+*Statistics* is two readings of one vault, and they are two readings because
+they go stale at different speeds and fail for different reasons. **The vault**
+is what you have: one row per environment carrying the size of the image it
+built to, how many workspaces it holds and how many of its containers are up,
+over a summary line that answers "how much of this machine is devpods" without
+anyone reading down a column. *Built* is taken off the image list rather than
+asked per environment -- `podman image exists` is one round trip apiece and the
+answer is already in the document the sizes come from, and two reads taken a
+moment apart can call an environment built and have no size for it. The sizes
+are devpods' own images only; the whole disk is Reclaim's, and the card says so
+in one line. **Running now** is one `podman stats` sample per container of
+devpods' own that is up, with the one act on the page beside it: Stop. Three
+podman asks draw all of it however many environments there are -- `images`
+once, `ps -a` once, `stats` once -- because counting is not worth a round trip
+each, which is exactly what the page this replaced cost.
+
+**Whose container is it** is decided by image **id** first and by name second,
+and the second route is not an edge case. A reference is
+`localhost/devpod-env-a:latest` in one command's output and
+`devpod-env-a:latest` in the name devpods asked podman for, so the id is the
+only thing that compares cleanly -- but a rebuild moves the tag, and a
+container that was already running keeps an id no image list holds any more.
+That one is claimed by its *name*, which is a tie-break and not evidence:
+`devpod-a-b-c` is environment `a` holding workspace `b-c` or `a-b` holding `c`,
+and the string cannot say which. So the id is asked first, the longest name
+match breaks the tie when it has to, and a container devpods clearly made but
+cannot place is listed with a dash and is still stoppable -- hiding it would
+hide a running container and take away the only control that deals with it.
+A container that is neither is somebody else's and is left alone: devpods is
+not a container manager for the machine.
+
+**Every figure is from the moment the page was read.** There is no timer, and
+that is a decision rather than an omission -- this package has no timers,
+reactives or polling anywhere, and a page that re-read every few seconds would
+put a `podman stats` sample on the event loop forever for a number nobody is
+watching. Refresh reads again, and so does `r`.
+
+**A zero is not a blank.** A development shell sitting at a prompt really does
+cost 0.0% of a CPU, and a `podman stats` that could not read a cgroup really
+has nothing to say; the first is drawn as itself and the second as a dash,
+which is why the figures are optional rather than defaulting to zero. The two
+also fail apart: `podman ps` failing leaves nothing to say and is the one thing
+returned as a reason, while `podman stats` failing -- rootless it wants cgroups
+v2 with the cpu and memory controllers delegated -- leaves the containers
+perfectly well known, so it is said once above a table that is still drawn.
+
+**What this page replaced, and what came off with it.** It was an *Updates*
+page: a table comparing the digest the registry serves for each base against
+the local copy's, a `--pull=newer` rebuild, and a list of containers still on a
+superseded image. The freshness table is gone, and `skopeo` with it -- it was
+the one optional dependency devpods had, for one column that answered "somebody
+pushed to a tag" rather than "something here needs doing". The rebuild moved to
+the Launch page as a second button beside the build it is one flag away from,
+which is where it reads as a choice rather than as a separate feature. Stop
+moved here. And the third part of that page had a defect that no test could
+see: it matched `container.image` against the name devpods asked for, which
+podman never prints, so on a real machine the list was empty whatever was
+running -- its tests passed because they hand-wrote containers with the
+`localhost/` prefix left off. The prefix is pinned in `core/naming.py` now, in
+both directions, and a mutant that compares the bare name costs six tests.
 
 **Nothing in devpods upgrades anything inside a container.** No `apt upgrade`
 in a running environment, no package list, no "update all". The recipe is the
@@ -73,10 +123,14 @@ It replaces a 526-line bash script that did one of those things. The old
 `devpods` was an `fzf` picker over a directory convention, a `podman build` if
 the image was missing, and a `podman run` that put you in a shell. Everything
 *around* that launch — writing the recipe, deciding on mounts, knowing which
-images exist and what they cost on disk, noticing that the base image was
-rebuilt three weeks ago — was done by hand, in an editor and a shell, against a
+images exist and what they cost on disk, seeing what is running and what it
+costs — was done by hand, in an editor and a shell, against a
 config file that was sourced bash.
 
+**An environment is a directory holding a Containerfile (or a Dockerfile) and a
+`devpods.toml`, with a `workspaces/` directory beside them.** That is the whole
+definition, and it is the definition devpods discovers by: a directory under the
+root with a recipe in it is an environment, whether devpods made it or you did.
 The directory convention is unchanged, and still the only thing devpods
 assumes:
 
@@ -188,7 +242,13 @@ gen    ~/.local/share/applications/devpods.desktop     (generated)
 tree   ~/.local/share/devpods/venv                     (built; proved by pyvenv.cfg)
 gen    ~/.local/share/devpods/uninstall.sh             (generated)
 app    ~/.local/share/devpods/crash.log                (written by the program)
+app    ~/.local/share/devpods/agent/out/CLAUDE.md      (written by the program)
 ```
+
+The brief is the only thing claimed under `agent/out/`. The revisions beside it
+are what an agent session wrote, and an uninstall that removed them would
+remove work — the same reason the installer has never heard of your
+workspaces.
 
 Two further rows appear only on a machine that has the old install:
 `~/Programs/devpods/devpods` and `~/Programs/devpods/devpods.conf.example`.
@@ -208,7 +268,6 @@ and the installer has never heard of them.
 | `podman` | everything devpods builds and runs. Rootless. |
 | `python3` | the application |
 | `python3-venv` | `python3 -m venv`, the first thing the installer does |
-| `skopeo` | optional. Reads a registry digest without pulling, which is how base-image freshness is answered. Without it devpods falls back to `podman manifest inspect` and says so on the page. |
 
 `textual`, `rich`, `pydantic` and `tomli-w` are Python dependencies and are
 installed into the virtualenv by the installer. They are not apt packages and
@@ -267,10 +326,26 @@ it would not fail, it would replace the pytest process with a `podman run` and
 take the rest of the run with it.
 
 Every test file's docstring carries its own measured mutant table -- each mutant
-planted, the suite run, the file restored, the failure count recorded. 339 of
-them across twenty files: 332 Python mutants and 7 shell mutants against the
+planted, the suite run, the file restored, the failure count recorded. 469 of
+them across twenty-four files: 462 Python mutants and 7 shell mutants against the
 19 tests of `test_installer.py` on its own, which is all an `install.sh` mutant
-can reach. Every Python count through Phase 3 was re-measured on one baseline at
+can reach. That total is a count of the rows in those docstrings, re-counted
+from the source every round rather than carried forward by addition -- the
+running number had once drifted by thirteen, in the direction a number kept by
+adding and not by counting always drifts, and rows retired with the code they
+measured are the reason it can. It is also one higher than the previous recount
+plus this round's own arithmetic, which is the same lesson a second time:
+a total that disagrees with a count is settled by counting again, not by
+reasoning about the difference. The agent round's recount found the opposite
+hazard, and the round after it found that the recount had only half fixed it:
+a counter that reads the tables has to admit the rows written `1 (546)` -- a
+count followed by the baseline it was measured against -- **and** the rows
+where a long label leaves only one space before the number. Twenty rows are
+spelled the first way and ten the second. A counter that demands two spaces
+and a bare digit misses both, and the first repair was made by adding the
+difference back rather than by counting again, which is the thing this
+paragraph says not to do: a count is only settled by a counter that reads
+every spelling a table actually uses. Every Python count through Phase 3 was re-measured on one baseline at
 the end of that phase -- **431 passing**, the suite less `test_installer.py` --
 which is why some read higher than the phase that planted them: a count is a
 fact about a suite at a moment, not a property of a mutant. The clearest cases
@@ -280,20 +355,34 @@ because every page added since writes a toml the reader then has to prefer; and
 pages are about what things cost on disk. Phase 4's own 25 rows were measured
 against Phase 4's suite, which the phase took to **475**, the wizard's 29
 against the suite it took to **515**, the layout round's 44 against **531**,
-the drawer round's 16 against **545**, and the UX round's 28 against **563**;
-each table says which baseline its numbers belong to, and a row planted after a
-repair says which later suite it was measured against.
+the drawer round's 16 against **545**, the UX round's 28 against **563**, the
+fill round's 7 against **572**, round 3's 24 against **603**, round 4's 16
+against **614** and **615**, and round 5's 8 against **623**; each table
+says which baseline its numbers belong to, and a row planted after a repair says which later suite it was
+measured against.
 
 Where a mutant measures **zero** the table says so and says why, because a test
-proves nothing until a mutant has been measured against it. Seven rows sit at
-zero -- eight zeros, since one row covers two halves of the same redundancy --
-and each one names what covers it instead. Four are equivalent mutants -- a
-redundant `shutil.which`, a clamp no output can see, a `priority=True` on a
-letter binding that Textual strips from the chain before the priority pass
-reads it, and a guard in the shared environment list that every page hosting
-one also holds, because what a page does with the message is decide whether to
-rebuild. That last one is the only zero whose code is **gone**: the row is kept
-so that the guard is not put back. Two are the two halves of one
+proves nothing until a mutant has been measured against it. Thirteen rows sit
+at zero -- fourteen zeros, since one row covers two halves of the same
+redundancy -- and each one names what covers it instead. Six are equivalent mutants -- a
+redundant `shutil.which`, a clamp no output can see, a strip-and-test that
+`shlex.split` already does, a `priority=True` on a letter binding that Textual
+strips from the chain before the priority pass reads it, a guard in the shared
+environment list that every page hosting one also holds, because what a page
+does with the message is decide whether to rebuild, and the wizard's
+`value=DEFAULT_BASE_IMAGE`, which agrees with the *order* of `SUPPORTED_BASES`
+-- a `Select` opens on its first row, and the default is the first row today.
+That `Select` one is the only zero kept for what it would catch rather than for
+what it covers: reorder the tuple and the line is the difference between the
+default and whatever is now at the top. A seventh has since **left the table**:
+`agent_spec` built from a module-level `apt_packages` list measured zero because
+pydantic copies a list on validation, and the agent spec asks for no packages
+at all now -- a row whose code is gone is not a zero worth keeping but a row
+about something that is not there, which is a different thing from the two
+below. The next two are the
+zeros whose code is **gone**: each row is kept so that the line is not put
+back, which is the only use a measured zero has once the code it measured has
+been deleted. Two are the two halves of one
 redundancy by design: `ui/app.py` and `ui/views/base.py` both import
 `ui/layouts` for its side effect, so removing either alone changes nothing,
 while removing **both** costs 178 tests -- the registration is tested, the
@@ -313,9 +402,9 @@ assertion about *which* menu's pills are showing had one candidate. Registering
 `Images`, with three pages of its own, is what made the class observable; the
 row now measures 1. The test was never wrong, the application was too small.
 
-Forty-two more measured zero and were **answered** rather than written up,
-which is the other half of the rule -- forty by repairing the test, and
-two by deleting the code it could not see. Each had a passing test that could not tell
+Fifty-one more measured zero and were **answered** rather than written up,
+which is the other half of the rule -- forty-eight by repairing the test, and
+three by deleting the code it could not see. Each had a passing test that could not tell
 the mutant from the original: a workspace name that was already safe, a directory
 order that happened to be alphabetical, a byte count that was never a string, a
 `None` the caller was told had been saved, a half-filled mount tested with only
@@ -325,9 +414,10 @@ rebuild with an unsaved draft in hand -- which typing deliberately does not
 cause -- so both went through a tool chip. Both of those tests are gone, along
 with the four others the draft needed: the state they reached cannot be reached
 now that the answers are a window, which is the argument above read from the
-other end. A chip is still what a test presses, but what it changes is a count
-inside the window rather than a draft the page is holding. The tables name the
-missing input in each case.
+other end. The chips are gone too, and what a test presses for that count now
+is the package field itself -- typing in it changes a line inside the window
+rather than a draft the page is holding. The tables name the missing input in
+each case.
 
 Phase 3's four are worth reading as a set, because each is a different way for
 a green test to prove nothing. One needed a direct test of a *contract*:
@@ -421,6 +511,77 @@ taller than its list renders blank, which is true of an auto-height
 `OptionList` and false of this one, which is `1fr`. **A measurement is about the
 thing measured**, and a nine-line probe is not the widget it stands in for.
 
+**The fill round's one zero was a stylesheet rule, and the rule went rather than
+the test.** Making the Containerfile editor a fraction of the page meant making
+every box between it and the screen a fraction too, since a fraction of `auto`
+is nothing -- and `Collapsible`'s own `Contents`, which is one of them, turned
+out not to need it. Setting it back to `auto` changed no assertion in the suite,
+and measuring the geometry at six terminal sizes said why: the editor fills
+either way, because an `auto` box passes the room it was given through to its
+children, and the explicit fraction's only effect was to end the file one row
+above the card's bottom edge instead of flush with it. **A rule whose whole
+effect is a row of air it did not mean to take is deleted, not asserted.**
+
+**Round 3's two zeros were both a string nothing read, and the third was a line
+that went.** One was a window label: the add-a-mount window became the edit
+window too, and the id of its button deliberately did not change -- a test that
+presses Save should not have to know which act it is in -- so every assertion
+went on pressing the right button while it was labelled `Add`. The other is the
+sharper one, because it is a trap any shared string can set: the missing-podman
+sentence moved into `ui/format.py` so that five pages say it identically, and
+the page test then asserted `NO_PODMAN in text`, which is the same string on
+both sides of the comparison. A mutant that trimmed the sentence trimmed the
+assertion with it. **A constant cannot be the assertion about its own
+contents**; the words are pinned on the one page that cannot answer anything
+without podman, with the constant asserted beside them so the other four still
+owe it. The third is `editor_command`'s strip-and-test, measured at zero and
+then deleted: `shlex.split` answers `[]` for unset, for empty and for
+whitespace alike, so the two lines before it said what it already said.
+
+**Round 7 added a kind of zero row that had not appeared before: one measured
+by putting code back.** Two expressions were deleted for being unreachable --
+`disabled=self._highlighted() is None` on the statistics page's Stop button,
+and `disabled=selected.containerfile is None` on both of the Launch page's
+builds -- and in each case the deletion is the answer to a measured zero. A
+deleted line cannot be mutated, so the row that remains plants it *back* and
+records that the suite does not notice: that is the only form the evidence can
+take once the code is gone, and it is what stops the line being added again by
+a reader who thinks the control should be able to refuse. Both are the same
+mistake, found two ways. The Stop button is drawn only after its card has
+returned for an empty list and the row index is clamped into the list it
+indexes, so there is always a row to stop; a selected environment always has a
+recipe, because `DiscoveryService._read_environments` skips a directory
+without one. In both cases a test had been written that asserted the two
+halves agreed about the dead expression -- `plain.disabled == pull.disabled`
+is the clearest -- which is **an assertion that agrees with the mutant**, the
+failure Phase 4 met three times and this round met twice more.
+
+**One of round 7's zeros is planted in a test file rather than in the
+package**, which is the only place that particular blind spot could live. The
+list of page ids that `test_every_page_with_nothing_on_it_opens_the_wizard`
+walks still named `updates` after the page was renamed, and nothing failed:
+`resolve_domain_and_subcat` answers an unknown id with the first page of the
+first domain, by design, so a stale setting opens the app instead of failing
+it. The walk therefore visited Launch twice and never opened the fourth door.
+With the id corrected, taking that door off the statistics page costs two
+tests. **A parametrised walk over ids needs a mutant on the list of ids, not
+only on the things it walks.**
+
+**Round 7's other three zeros were each a page with one container in it.** The
+missing-figures line said `{len(unknown)} of {len(self._live)}`, and both
+tests of it failed the whole sample, so the count and the total were one
+number and the mutant printed the right sentence -- which is the *second* time
+this package has met that exact shape, the first being the page this replaced
+and its "could not tell for 2 of 2". The cursor restore and the row clamp were
+invisible together, because no test had rebuilt the page with the cursor
+anywhere but row 0: every other test moves the cursor and then acts, and a
+rebuild is the only thing that can lose it. The repairs are a `podman stats`
+that answers for one of two containers, a refresh with the cursor on row 1,
+and a stop of the last row with a podman that then forgets it -- which is the
+one gesture that shortens the list under an index already in it. **A fixture
+with one of everything cannot tell a count from a total, or a restore from a
+reset.**
+
 `check.sh` is what keeps the rule alive for the files the later phases add: it
 fails if a `tests/test_*.py` has no table.
 
@@ -429,17 +590,136 @@ both XDG variables redirected as well, installs, runs the launcher, and then
 runs the generated uninstaller. It is the half the repo's golden trace cannot
 assert: the trace says what was placed, this says that it works.
 
+## The agent
+
+devpods can build an environment from a few screens of answers and hand one
+file to `$EDITOR`. What it could not do is help you *decide* what belongs in a
+recipe. The **Agent** row is a session of Claude Code with every environment's
+Containerfile mounted, and the wizard's **create with AI** route is the same
+session with a new environment as its subject.
+
+**It is an environment like any other, and that is the whole design.**
+`devpods-agent` is a directory under your containers root with a Containerfile
+and a `devpods.toml`, created on demand from the Agent page. So Build, the
+Launch page's two builds, the Statistics count and Reclaim all act on it with no
+code that knows it is special, and its recipe is on the Containerfile page
+where you can read and edit it. The only thing that marks it out is the name,
+which is refused everywhere you could type it and shown as `devpods' own` in
+the environment lists. devpods writes the bottom half of that one recipe: node,
+then `npm install -g @anthropic-ai/claude-code`, taking root for both and
+switching back, because the generated block leaves you unprivileged.
+
+**Node comes from nodejs.org, not from apt, and the first build is why.**
+Debian trixie ships node 20.19.2 and the CLI declares `engines: node >=22`, so
+apt's node installs it with an `EBADENGINE` warning and then runs it on a
+runtime its own package says is unsupported -- a build that succeeds and an
+image that may not work. The tail pins the **major** and lets the patch float
+(`https://nodejs.org/dist/latest-v24.x`), checks the tarball against the
+checksum published beside it, and unpacks it into `/usr/local`, so a rebuild
+picks up that line's security releases the way `--pull=newer` picks up a base
+image. `curl` and `ca-certificates` come from the packages every devpods block
+installs, which is the one thing this recipe needs from the half above it.
+The `npm install` names the package twice -- once as
+`--allow-scripts`, because the published wrapper ships a 500-byte placeholder
+where the binary goes and the package's own postinstall is what replaces it
+with the native one. npm 11 runs that script and warns that it is not covered
+by an allow-list; a version that enforced the warning would leave the
+placeholder behind, and the placeholder exits 1 saying the binary is not
+installed. The build then runs `claude --version` by the bare name, which is
+the name the session hands the container: the image exists to run one program,
+so a build that cannot run it should fail where you are already reading a log.
+
+Node pulls a wide tree, so this image is much larger than a normal devpods
+environment and the build needs the network; a failure lands in the build log,
+which is what the log is for -- and **Copy log** puts the whole of it on the
+clipboard, including the lines too wide or too far back to be on screen.
+
+**The environment roots are mounted read-only, and the drop lives outside
+them.** A session sees every recipe at `/envs` and can write exactly one place:
+`/out`, which is `$XDG_DATA_HOME/devpods/agent/out` on the host and is also the
+session's working directory. So the agent *proposes* and you *apply*: every
+write to an environment still goes through `DiscoveryService`, which backs the
+old file up, refuses a file whose markers are not a single pair, and re-renders
+devpods' own block from `devpods.toml`. A revision cannot change the base
+image, the packages or the uid mapping by writing a different `FROM` into the
+region devpods owns -- whatever it writes between the markers is replaced.
+
+**The drop contract is one filename in one place.** A session writes
+`/out/<environment>/Containerfile`; nothing else in `/out` is read, the
+directories already there are the only environments it may write for, and when
+the session exits the Agent page lists what came back with the number of lines
+and whether it can be applied. Applying is one press per environment with a
+confirmation that names the backup and the re-render. A revision whose
+directory name is not an environment here is **shown and not applied**: that
+name is the agent's only way of saying who a revision is for, and a typo in it
+must not land somewhere.
+
+**The brief is a `CLAUDE.md` in the drop**, which is what Claude Code ingests
+as memory for its working directory -- so the harness is a file the agent reads
+rather than a prompt devpods assembles. It is rewritten before every session,
+because a brief left over from the last one is a session told to work on the
+wrong thing. It says where things are, the one output path, which half of the
+file is devpods' (with the block quoted verbatim), the two rules that break a
+build, and the one thing a capable agent will otherwise assume its way past:
+
+**there is no podman in that container, so the agent cannot build or test what
+it writes.** That is deliberate -- mounting the socket would hand an agent the
+ability to build and run arbitrary images on your machine -- and it is the
+weakest part of the feature rather than a flaw in it. The loop is: write, exit,
+build on the Launch page, and start another session if it failed. The brief
+says so explicitly, because an agent that is not told will claim it verified a
+recipe it never ran.
+
+**The session suspends devpods rather than streaming into a page.** What is on
+the other end is an interactive program that wants the terminal, so devpods
+steps aside -- `app.suspend()`, the same door `$EDITOR` goes through -- and
+reads the drop when it comes back. Not `os.execvp`: devpods has to still be
+running afterwards to read what the session wrote, which is why the session is
+not a `LaunchPlan` and cannot become one. `~/.claude` is mounted writable, and
+created if it is absent, so a sign-in inside the session is kept; `~/.claude.json`
+beside it is mounted only when you already have one, because `podman run -v`
+creates a missing source as a *directory* and the CLI wants a file.
+
+**There is no `--dangerously-skip-permissions`.** The session is interactive
+and those prompts are yours to answer inside it.
+
+**One SELinux note.** `/envs` is mounted `ro` with no relabel, which is against
+this repo's own house style, and the reason is that `:z` relabels the source
+**recursively** to the shared label while every workspace launch mounts `:Z` --
+a private category. Relabelling the containers root shared would strip that
+category from every workspace under it and could cut off a container running on
+one, mid-run. So on an enforcing box a session may be denied reads instead.
+That is the right way round: a session that cannot read is recoverable, and
+somebody's broken workspace is not.
+
+**What the suite cannot reach**, and what therefore has to be tried by hand on
+a box with podman: the session itself. `run_session` is patched autouse for
+every test -- unpatched it would suspend the test runner and hand its terminal
+to a container -- and the headless driver cannot suspend at all. So the argv,
+the brief, the drop reader, the refusals and both routes are tested, and
+`app.suspend()` behaving from inside the wizard's modal is not.
+
 ## How it is put together
 
-Three rows in the left column: `Environments`, holding `Launch`,
+Four rows in the left column: `Environments`, holding `Launch`,
 `Containerfile`, `Mounts`; `Images`, holding `Local`, `Registry`, `Reclaim`;
-and `Updates`, holding one page. `ui/navigation.py` is a string table and
+`Statistics`, holding one page; and `Agent`, holding one page. `ui/navigation.py`
+is a string table and
 `register_domain` / `register_subcat` are the only way a page arrives, so each
-of those rows is a table entry plus a view module and nothing else. `Updates`
-shares its id with its own single page under rule 2 in that file, which is what
-lets `nav('updates')` mean the page without inventing a second name for it, and
+of those rows is a table entry plus a view module and nothing else. `Statistics`
+and `Agent` share their ids with their own single pages under rule 2 in that
+file, which is what
+lets `nav('stats')` mean the page without inventing a second name for it, and
 `resolve_domain_and_subcat` answers for a domain by its first page — which is
 why a single-page domain draws no pill row.
+
+`Agent` is a row of its own rather than a fourth pill under `Environments`, and
+that is a judgement about subject rather than about count: `Environments`' own
+subtitle is "Pick a workspace and land in it", and the Agent page is about the
+agent's environment and the drop. Five existing navigation tests then cover it
+for free — that a row leads to a page that exists, is reachable from the menu,
+declares only services the app has, has exactly one number key in menu order,
+and opens.
 
 The second row is also what made the tab strip testable. While `Images` was
 still a phase away, `Environments` was the only row with pills, so every
@@ -483,6 +763,29 @@ on the list, because the same property on `.option-list--option` is ignored --
 and vertical padding there is worse than ignored: `padding: 1 0` on an option
 renders every row blank, measured, which is why the air in a tile is a line of
 text and not a style.
+
+**A card says one line, and this file says why.** Every hint and warning in the
+interface is one short sentence: what the card is, or what is wrong with it.
+None of them explains itself any more. That is a measured rule and not a habit
+-- `test_a_card_says_its_one_line_and_leaves_the_rest_to_the_readme` reads every
+hint out of the source, follows the module constants and the `.format()`
+templates a page writes them as, and refuses one over a hundred characters; the
+longest left is 91. A hundred rather than eighty because the limit is on the
+source, and a hint is read at the width devpods is actually used at: at eighty
+columns a hundred characters is already two rows, and three rows of reasoning
+above a control push the control itself under the fold. The paragraphs that used
+to be on the cards are in this file, where somebody who wants to understand the
+program is already reading -- what an environment is, why `/workspace` is
+mounted by every launch, what Reclaimable means, why a mount devpods cannot
+expand is left out, what the markers in a Containerfile are for.
+
+A **confirm dialog is not a card** and the rule stops at its edge. A window
+whose entire job is the sentence before something destructive has the room for
+it, and that is where the detail a card gives up is allowed to live: `Remove
+<image>?` still says that the layers another image shares are not freed, and
+`Stop <container>?` still says that the run used `--rm` so there is nothing to
+come back to. The scan knows the difference because it looks for the classes a
+card's hint is drawn with, not for long strings.
 
 **Both header rows are padded by the width of the column beside them.** The
 padding is what keeps a centred title clear of the menu, so it comes off with
@@ -551,11 +854,157 @@ themselves included, so deleting the block is the same refusal as editing a
 line of it. `Lines 1-32 are inside the devpods block. devpods renders those;
 edit the answers instead. Nothing was written.` A file whose markers were
 already unreadable has no block to protect, so any save of it goes through: that
-is the one case this page could not fix at all before the editor was in it. The
-`Open Containerfile…` window stays beside the environment list and keeps no
-such rule, because the escape from every refusal cannot itself be a restricted
-editor. Two editors on one file, one restricted and one not, and which is which
-is the point.
+is the one case this page could not fix at all before the editor was in it. The escape from a
+refusal cannot itself be a restricted editor, so the page keeps a second door --
+and that door now leads **out of devpods**. `Open in <editor>` suspends the
+interface, runs `$VISUAL` or `$EDITOR` on the file in the terminal devpods was
+started from, and re-reads the file when it exits. It replaced a window with a
+`TextArea` in it, which was devpods reading the whole file, handing it to a
+widget and writing it back -- three chances to lose a byte, in service of being
+a worse editor than the one the reader already has.
+
+It is `$EDITOR` and not `xdg-open`, which was the shape first asked for. devpods
+is a terminal program: the editor its reader has chosen is almost always a
+terminal editor, and a desktop handler on a box with no desktop -- a server, a
+tty, an ssh session, which is where development containers live -- opens nothing
+and reports nothing. The failure mode of a headless `xdg-open` is silence. One
+path that always works beats two paths where the second one is quiet.
+
+The command is resolved as a **question before it is an act**: `$VISUAL` then
+`$EDITOR` (the POSIX order -- a file is a full-screen job), honoured as written
+so `EDITOR="code -w"` keeps its flag and only `code` has to be on PATH, then
+`sensible-editor`, `editor`, `nano`, `vi`. A variable naming something that is
+not there is a **named reason** -- `$EDITOR is set to mcedit, which is not on
+PATH` -- and never a quiet fall through to `nano`, because the person who set it
+is the only one who can fix it. The button says which editor it will start, and
+on a box with none it still draws, says `Open in an editor`, and names `$EDITOR`
+when pressed: this is the one page that owns a refusal, and a door that vanishes
+exactly when it is needed is worse than a door that explains itself.
+
+**The editor is as tall as the terminal allows.** It was a fixed fourteen rows,
+and fourteen was wrong in both directions: on a 46-row terminal with three
+environments the last lines of the file were below the fold, and on a tall one
+there were blank rows under the card that the page refused to use. It is a
+fraction now -- of the card, which is a fraction of the page -- so every row the
+terminal gains is a row of the file, and the buttons stay above it because the
+file runs to the card's bottom edge by construction.
+
+The one number left is the card's **minimum of twenty rows**, and it is on the
+card rather than on the editor because a fraction does not grow for its
+contents: an editor with a minimum of its own was simply drawn outside a card
+too short to hold it. One level up, the body outgrows the viewport instead, the
+page offers a scrollbar, and the editor is whatever is left inside a card that
+is all there -- six rows of file at 80x24, which is small, but it is the file.
+The body is what makes that possible, and it is spelt `height: auto` with
+`min-height: 100%` rather than `height: 1fr`: a body clamped to the viewport
+clips, because the view's virtual size is then the body's own region and no
+scrollbar ever appears.
+
+**The base image is a list, not a field.** `base` was free text whose only
+validation was "empty means the default", so `alpine:3.20` saved cleanly,
+rendered a block and failed on that block's first `RUN`. The generated block is
+apt from end to end -- `DEBIAN_FRONTEND`, `apt-get install
+--no-install-recommends`, a cleared `/var/lib/apt/lists` -- the four names it
+installs whatever you answer are Debian package names (`ca-certificates`,
+`curl`, `git`, `less`) and so is everything the reader adds, and the container
+user is made with `groupadd` and `useradd -s /bin/bash`. None of that is a preference, it is the template; and nothing about
+an image reference says whether the template fits it.
+`registry.example.com/team/debian-base:1` is apt and `org/alpine-python` is
+not, and neither reference says which. So the honest unit is not "a distro
+devpods supports" but **a base devpods has a template for**, which is a list:
+`SUPPORTED_BASES`.
+
+Two entries, both Debian: `debian:trixie-slim`, the default, and
+`debian:bookworm-slim`. The second is not padding. With one entry the only
+choice *is* the default, and "the base you picked is the base that was written"
+cannot be asserted at all -- every round trip passes whether the write works or
+not -- so a list of one is a list nothing can measure. What an entry has to
+earn is narrow: apt, `shadow`'s `useradd`, `/bin/bash`, and **uid 1000 free**,
+because the block's `useradd` is unguarded and a base that already ships a user
+at 1000 fails the build on it. That last rule is why `ubuntu:24.04` is not on
+the list, convenient as it would be: noble's own image ships an `ubuntu` user
+at uid 1000. A second *family* -- Alpine, Fedora -- is not a row either. It is
+a second template and a second package table, and this constant turns into a
+record of templates on the day one exists.
+
+The two `Select`s keep Textual's own key handling, and that is a premise that
+expired before it shipped. Both were first given `type_to_search=False`, on the
+reasoning that a focused list would eat keys belonging to the fields under it.
+A collapsed `Select` binds `enter`, `space` and the arrows and nothing else --
+`type_to_search` is the overlay's, and the overlay is open only while somebody
+is looking at the list -- so the argument's whole effect was to take type-ahead
+away from the one moment it helps. It was deleted rather than measured: a
+mutant can only be planted on a line that does something.
+
+What they do not keep is how Textual draws them. A `Select` is **three rules**
+in `devpods.tcss` -- the width, the resting border and the focused one -- and
+without them the base question is a full-width box with a heavier edge than
+anything else on the card, twice as wide as the two fields under it and
+starting in a different column. One question that looks like a different kind
+of question. Both of the border rules are there because the app's stylesheet
+outranks a widget's `DEFAULT_CSS` in both directions: it is what lets the
+resting border be `round`, and it is why dropping the focused rule would not
+hand the control back to Textual but simply leave a focused list looking
+unfocused.
+
+Both writers draw the list and neither draws a box: the wizard and the answers
+window. **An environment devpods did not make can still name anything**, and
+what it names is kept: its base is offered as a row of its own labelled `(in
+this file)`, and saving the window leaves it exactly as it was. Rewriting it to
+the default the moment somebody opened the answers would change a build nobody
+asked to change, and the reader would find out when the image was rebuilt. The
+page says what it costs rather than the window alone, beside the warning about
+a `FROM` of their own and for the same reason -- the page is what is read
+first, and the window may never be opened: `alpine:3.20 is not a base devpods
+renders for; the block installs with apt.` `render` itself is not gated. It
+renders whatever the file says, because a page that cannot draw an environment
+it did not make is worse than a page with a warning on it.
+
+**Tool sets are gone, and the package field is the only way to ask.** There
+were four of them -- `build`, `python`, `node`, `search` -- drawn as chips on
+the answers card, each a named bundle of Debian package names, and beside them
+a field called `Extra apt packages`. Two controls, one question: both ended up
+in the same `RUN`, in the same `apt-get install` line, and nothing on the card
+said which one a package belonged in. `python` was `python3`, `python3-pip`,
+`python3-venv` -- three names a reader who wanted them could type, and four
+names they could not see without reading the source. A set is a default
+somebody else chose, and the only thing it saves is typing; what it costs is a
+second vocabulary for the same answer, a warning for a set name that no longer
+exists, and a card where the obvious control is the wrong one.
+
+A file that still names them is **read as the packages they stood for**, not
+ignored and not refused. `RETIRED_TOOL_SETS` in `core/config.py` is the four
+lists, kept as a read-only record: nothing offers them, nothing writes them,
+and `expand_retired_tool_sets` folds a `tools` key into `apt_packages` as the
+document is read. The order is the contract. `packages_for` put the sets'
+packages in front of the file's own list, so the expansion does too, and a
+`devpods.toml` written before this round renders the **same block** after it --
+byte for byte, not merely the same packages. A silent migration that reorders
+an `apt-get` line is a diff in every environment and a rebuild nobody asked
+for. A name that was never a set installed nothing before and is dropped now
+rather than becoming a package name of its own, a package a set named and the
+file also listed is installed once, and `tools = 5` is a key left alone instead
+of a crash with an environment behind it. The key itself stays on disk until
+something saves the environment, and then it is gone, because there is no
+writer left that could put it back.
+
+The field takes **the width of the window**, with its label above it rather
+than beside it, and the two questions with fixed answers -- the base list and
+the container user -- keep the capped column. That is not decoration: a package
+list is as long as a toolchain, and in a 36-column box the beginning of it
+scrolls out of sight while the end is still being typed. It stays **one line**
+rather than growing into a text area, which was the other half of the ask and
+was withdrawn deliberately: the answer is comma separated, so a taller box
+holds the same list while costing the window rows that an 80x24 terminal does
+not have to spare. What is under it is the count -- `6 apt package(s) in the
+generated block.` in the answers window, the full list on the wizard's step --
+and it answers the keystroke rather than the save, because it is the only
+consequence of the field that is visible without closing the window.
+
+One rename came with them: `.tool-chip` is `.chip`, and there is a single chip
+left in the program -- the wizard's `mount credentials` toggle. A class named
+after the four controls it no longer styles is the kind of name that gets
+copied.
 
 The patterns are `home/ahrymx.settuings`': services that read the machine on
 the first question rather than in their constructor, a compose/build split so
@@ -587,20 +1036,33 @@ a directory name may hold spaces, dots or a leading digit and none of those
 make a legal Textual id.
 
 What is left on each page is the list and what that page is about, with every
-form a window: the answers and the raw Containerfile
-(`ui/dialogs/raw_file.py`, the one place devpods hands the whole file over,
-because when the markers are not a single pair there is nothing it can safely
-rewrite), and a mount's three fields (`ui/dialogs/add_mount.py`, which holds
-both of its own refusals -- a mount with one end, and a target podman would
-read as a named volume -- because they are reasons the fields are wrong rather
-than reasons the write failed, and the fields still exist to be corrected).
+form a window: the answers (`ui/dialogs/answers.py`) and a mount's three fields
+(`ui/dialogs/mount.py`, which holds both of its own refusals -- a mount with one
+end, and a target podman would read as a named volume -- because they are
+reasons the fields are wrong rather than reasons the write failed, and the
+fields still exist to be corrected). `ui/dialogs/raw_file.py` is gone: the whole
+file is the reader's own editor's job now, and nothing in devpods reads or writes
+a Containerfile end to end.
+
+**That mount window does both acts.** `Edit highlighted…` opens it on the mount
+under the cursor with the three fields already filled, the title saying `Edit
+the mount in <env>` and the button saying `Save`; adding opens the same window
+empty. Two windows would have been two places to get a refusal wrong, and the
+alternative to editing at all was what it used to be -- remove the row and type
+all three answers again to change one character of one of them. What the window
+does not ask about it does not take away: the three answers are merged into the
+mount that was opened, so a `label` somebody wrote into `devpods.toml` by hand
+survives an edit, and the expansions `read_spec` filled in are cleared because
+they are about to be computed again from a source that may have changed. An edit
+that changed nothing writes nothing, since a rewritten toml is a changed mtime
+and a notification about a change nobody made.
 Section counts: Containerfile five or six down to two, Mounts four to three,
 Local three to two.
 
 One widget is shared rather than copied. `ui/widgets/stream_log.py` is the
 `podman` command that takes minutes and has to stay readable while it runs: the
-Launch page's build, the Registry page's pull and the Updates page's
-`--pull=newer` rebuild. It was two copies of the same twenty lines until the
+Launch page's two builds, the Registry page's pull and the Agent page's
+image build. It was two copies of the same twenty lines until the
 third call site arrived, which is where `views/registry.py` had said it would
 be extracted. What it owns is the awkward part rather than the reading: a
 rebuild throws the `RichLog` away with the rest of the body, so the lines live
@@ -610,14 +1072,27 @@ be allowed to find nothing. It holds the one thread in the package, for the one
 reason given in `services/engine.py`: every other read here costs milliseconds.
 
 What it does not own is how it looks. The page passes the id of the `RichLog` to
-write into, and one rule in `ui/styles/devpods.tcss` names all three ids,
-because three declarations is how three mountings of one widget come to look
+write into, and one rule in `ui/styles/devpods.tcss` names all four ids,
+because four declarations is how four mountings of one widget come to look
 different. So a fourth call site needs a line in the stylesheet as well as a
 `StreamLog`: without it the pane has no height, Textual sizes it to its
 content, and the card grows line by line through a build until it has pushed
 the rest of the page off the bottom -- with nothing raised and no query failing.
 `test_every_log_pane_the_views_mount_is_styled` is the assertion that the two
 lists agree, in the same shape as the menu-against-pages tests beside it.
+
+The same split is why **Copy log** is a rule and not a button. Copying belongs
+to the helper -- it is taken from the remembered lines, not from the `RichLog`,
+which does not wrap and so holds only what fits the card -- but the button
+itself is drawn by each page, beside that page's Cancel. Four cards is four
+chances to be the one without it, and nothing fails when a page is: the log is
+still there and still scrolls, and you find out by reaching for a button that
+was on the page you used last. `test_every_log_card_offers_to_copy_what_is_in_it`
+is the sibling assertion, and it checks the branch as well as the button,
+because a button with no branch is silent when pressed. The copy itself is
+OSC 52, which is the terminal's business: kitty allows clipboard writes by
+default, a terminal that refuses says nothing back, and the notification
+therefore reports the line count it sent rather than a success it cannot see.
 
 One button id is drawn by four pages and handled by none of them. Every page
 that can be empty yields a `btn-new-env`, and `Button.Pressed` bubbles to the
@@ -630,7 +1105,7 @@ The cost is that the id is a contract in two places at once, so
 `test_every_page_with_nothing_on_it_opens_the_wizard` walks all four pages with
 an empty vault: a page that loses the button loses the only door it has. Three
 of them keep the door when environments *do* exist, because it sits in their
-environment section's actions row; Updates has no such section, so its door is
+environment section's actions row; Statistics has no such section, so its door is
 the empty-state card's alone.
 
 Two modules are deliberate **copies** of settuings' rather than imports —

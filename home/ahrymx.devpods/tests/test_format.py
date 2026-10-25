@@ -29,6 +29,24 @@ so a timestamp in the future comes back "just now" either way, and no input
 distinguishes them. The clamp is there for the arithmetic below it, not for an
 output anyone sees. What does bite is moving the boundary the clamp feeds --
 `human_age's `just now` boundary moved to a minute`, measured 1.
+
+**Round 4's three** are `base_options`, which is here for the same reason the
+blanks are: the wizard and the answers window ask one question, and a row
+labelled differently in the two of them would read as two questions. Measured
+against **614**.
+
+    format.py: a base the file already names is not offered   3 failures
+    format.py: the off-list row is offered unmarked           1
+    format.py: the off-list row is offered first              1
+
+The three are not three spellings of one fact. Dropping the row is a crash: a
+`Select` refuses a value that is not among its options, so an environment whose
+`devpods.toml` names something devpods has no template for would raise on the
+way to the window that exists to correct it -- which is why one of the three
+failures is a test about the cursor, not about bases at all. The other two are
+the label, and they are the half that cannot be measured by whether the window
+opens: an unmarked `alpine:3.20` sitting among the Debians, or sitting above
+them, reads as a base devpods renders a block for.
 """
 
 from __future__ import annotations
@@ -37,9 +55,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from devpods.core.containerfile import SUPPORTED_BASES
+from devpods.core.models import DEFAULT_BASE_IMAGE
 from devpods.ui.format import (
     DASH,
+    IN_THIS_FILE,
     UNKNOWN,
+    base_options,
     human_age,
     human_bytes,
     or_dash,
@@ -142,3 +164,39 @@ def test_truncating_counts_the_ellipsis_in_the_width(text, width, expected):
     assert truncate(text, width) == expected
     if width > 0:
         assert len(truncate(text, width)) <= max(width, len(text) if len(text) <= width else width)
+
+
+# -- the rows a base field offers --------------------------------------------
+
+
+def test_the_supported_bases_are_offered_as_themselves():
+    # Label and value are the same string for a base devpods renders for: the
+    # label carries a remark only when there is one to make.
+    assert base_options(DEFAULT_BASE_IMAGE) == [(image, image) for image in SUPPORTED_BASES]
+
+
+def test_a_base_devpods_does_not_render_for_is_offered_last_and_marked():
+    """The row exists so a file devpods did not write can be saved unchanged.
+
+    Last, because the list is otherwise what devpods recommends and this row is
+    not a recommendation; marked, because an unmarked `alpine:3.20` sitting
+    among the Debians would read as a base devpods renders a block for.
+    """
+    rows = base_options("alpine:3.20")
+    assert rows[: len(SUPPORTED_BASES)] == [(image, image) for image in SUPPORTED_BASES]
+    label, value = rows[-1]
+    assert value == "alpine:3.20"
+    assert label == f"alpine:3.20 {IN_THIS_FILE}"
+
+
+def test_a_supported_base_is_not_offered_twice():
+    for image in SUPPORTED_BASES:
+        rows = base_options(image)
+        assert [value for _, value in rows].count(image) == 1
+
+
+def test_no_base_at_all_adds_no_row():
+    # A spec always has a base -- the model defaults it -- but an empty string
+    # reaching here must not become an unlabelled empty row that renders
+    # `FROM ` and fails the build at step one.
+    assert base_options("") == [(image, image) for image in SUPPORTED_BASES]

@@ -36,6 +36,7 @@ from pydantic import BaseModel
 
 from devpods.core.models import (
     ContainerInfo,
+    ContainerStats,
     DiskUsage,
     EngineState,
     LocalImage,
@@ -54,6 +55,10 @@ _LIST_TIMEOUT = 15.0
 _INSPECT_TIMEOUT = 15.0
 _DF_TIMEOUT = 30.0
 _SEARCH_TIMEOUT = 30.0
+#: `podman stats --no-stream` still takes a cgroup sample before it answers, so
+#: it is slower than any other local read here and gets its own figure rather
+#: than borrowing the list timeout.
+_STATS_TIMEOUT = 20.0
 _PRUNE_TIMEOUT = 300.0
 
 _MISSING = (
@@ -99,6 +104,101 @@ def _when(value: object) -> datetime | None:
         except ValueError:
             return None
     return None
+
+
+def _first(entry: dict, *keys: str) -> object:
+    """The first of `keys` the document carries a value under.
+
+    `podman stats` has two documented shapes and they do not share a key:
+    the CLI writes `{"cpu_percent": "0.23%"}` and the API struct behind it
+    gives `{"CPU": 0.23}`. Asking for one and defaulting to the other with
+    `entry.get(a, entry.get(b))` answers `None` for a document that holds the
+    first key empty, which is the shape a container with no cgroup produces.
+    """
+    for key in keys:
+        value = entry.get(key)
+        if value not in (None, ""):
+            return value
+    return None
+
+
+def _opt_bytes(value: object) -> int | None:
+    """A size, or None when there is no figure in it at all.
+
+    The optional sibling of `_bytes_from`, and the distinction is the point:
+    that one answers 0 for anything it cannot read, which is right for a disk
+    usage row that must total, and wrong for a container statistic where 0 B of
+    network traffic is a true reading and `--` is not.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    if not isinstance(value, str) or not _SIZE.match(value.strip()):
+        return None
+    return _bytes_from(value.strip())
+
+
+def _opt_percent(value: object) -> float | None:
+    """A percentage, written `"0.23%"` by the CLI and given as 0.23 by the API."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if not isinstance(value, str):
+        return None
+    try:
+        return float(value.strip().rstrip("%").strip())
+    except ValueError:
+        return None
+
+
+def _opt_count(value: object) -> int | None:
+    """A count, which the CLI writes as a string and the API as an int."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    if not isinstance(value, str):
+        return None
+    try:
+        return int(value.strip())
+    except ValueError:
+        return None
+
+
+def _split_pair(value: object) -> tuple[int | None, int | None]:
+    """`"310MB / 31.2GB"` as two sizes: podman pairs every figure this way.
+
+    Memory used and its limit, bytes in and bytes out, blocks read and written
+    are all one string with a slash in it. A document that gives them as
+    separate numeric fields has no string to split, so this answers
+    `(None, None)` and the caller asks for those fields instead.
+    """
+    if not isinstance(value, str) or "/" not in value:
+        return None, None
+    left, _, right = value.partition("/")
+    return _opt_bytes(left), _opt_bytes(right)
+
+
+def _stats_row(entry: dict) -> ContainerStats:
+    """One `podman stats` row, from whichever of the two shapes it arrived in."""
+    mem_used, mem_limit = _split_pair(_first(entry, "mem_usage", "MemUsage"))
+    net_in, net_out = _split_pair(_first(entry, "net_io", "NetIO"))
+    block_in, block_out = _split_pair(_first(entry, "block_io", "BlockIO"))
+    return ContainerStats(
+        id=str(_first(entry, "id", "ID", "ContainerID") or ""),
+        name=str(_first(entry, "name", "Name") or ""),
+        cpu_percent=_opt_percent(_first(entry, "cpu_percent", "CPU", "CPUPerc")),
+        mem_bytes=mem_used if mem_used is not None else _opt_bytes(entry.get("MemUsage")),
+        mem_limit=mem_limit if mem_limit is not None else _opt_bytes(entry.get("MemLimit")),
+        mem_percent=_opt_percent(_first(entry, "mem_percent", "MemPerc")),
+        net_in=net_in if net_in is not None else _opt_bytes(entry.get("NetInput")),
+        net_out=net_out if net_out is not None else _opt_bytes(entry.get("NetOutput")),
+        block_in=block_in if block_in is not None else _opt_bytes(entry.get("BlockInput")),
+        block_out=block_out if block_out is not None else _opt_bytes(entry.get("BlockOutput")),
+        pids=_opt_count(_first(entry, "pids", "PIDs", "PIDS")),
+    )
 
 
 class Stream:
@@ -342,6 +442,33 @@ class PodmanService:
             )
         return rows, None
 
+    def container_stats(self) -> tuple[list[ContainerStats], str | None]:
+        """What each running container is costing, as one sample.
+
+        **`--no-stream` is why this is a synchronous read like everything else
+        in this file.** `podman stats` without it never exits: it repaints a
+        table until you interrupt it. One sample, taken when the page was
+        opened, which is what the page says it is showing.
+
+        Running containers only, which is podman's own behaviour and not a
+        filter added here. `--all` would include the stopped ones, every figure
+        zero, and a table of true zeros for containers that are not using
+        anything reads as a table of failed readings.
+
+        A refusal is returned verbatim and is a thing that happens for a
+        legitimate reason: `podman stats` rootless needs cgroups v2 with the
+        cpu and memory controllers delegated, and on a host without them the
+        containers still run and still appear in `podman ps`. So the caller is
+        given a reason rather than an empty list, and the page lists the
+        containers it knows about with no figures beside them.
+        """
+        raw, reason = self._read_json(
+            ["stats", "--no-stream", "--format", "json"], _STATS_TIMEOUT
+        )
+        if reason is not None or not isinstance(raw, list):
+            return [], reason or "podman stats returned something that is not a list"
+        return [_stats_row(entry) for entry in raw if isinstance(entry, dict)], None
+
     def search(self, term: str, limit: int = 25) -> tuple[list[RegistryHit], str | None]:
         return self._read_search(term, limit)
 
@@ -368,46 +495,6 @@ class PodmanService:
                 )
             )
         return hits, None
-
-    def remote_digest(self, reference: str) -> tuple[str, str | None]:
-        """The digest a registry currently serves for `reference`, without pulling.
-
-        `skopeo` answers this directly and is the reason it is an optional
-        dependency. Without it, `podman manifest inspect` is asked, which reaches
-        the registry for a reference that is not local. When neither can answer,
-        the reason says which tool to install -- a freshness page that silently
-        shows "unknown" for every environment is indistinguishable from one that
-        is broken.
-        """
-        if shutil.which("skopeo") is not None:
-            try:
-                result = subprocess.run(
-                    ["skopeo", "inspect", "--format", "{{.Digest}}", f"docker://{reference}"],
-                    capture_output=True,
-                    text=True,
-                    timeout=_SEARCH_TIMEOUT,
-                    check=False,
-                )
-            except (OSError, subprocess.SubprocessError) as error:
-                return "", f"skopeo could not be run: {error}"
-            if result.returncode == 0:
-                return result.stdout.strip(), None
-            detail = (result.stderr or "").strip() or f"exit {result.returncode}"
-            return "", f"skopeo inspect failed: {detail}"
-
-        raw, reason = self._read_json(
-            ["manifest", "inspect", reference], _SEARCH_TIMEOUT
-        )
-        if reason is not None:
-            return "", (
-                f"{reason} — install skopeo for a reliable base-image check "
-                "(apt install skopeo)"
-            )
-        if isinstance(raw, dict):
-            digest = raw.get("digest") or raw.get("Digest")
-            if digest:
-                return str(digest), None
-        return "", "install skopeo to check base images (apt install skopeo)"
 
     # -- acts ----------------------------------------------------------------
 
@@ -447,8 +534,8 @@ class PodmanService:
         """Start a long command and hand back its output, line by line.
 
         `argv` is a full command line (from `devpods.core.plan.build_argv`, or a
-        pull), not a podman sub-argument list: the Updates view shows the user
-        the exact line it is about to run, and building it twice in two places is
+        pull), not a podman sub-argument list: the Launch page shows the user the
+        exact line it is about to run, and building it twice in two places is
         how the two come to disagree.
         """
         if shutil.which(argv[0]) is None:

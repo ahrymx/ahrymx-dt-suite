@@ -36,7 +36,7 @@ from textual.widgets import Button, DataTable, Label
 from devpods.core.models import DiskUsage
 from devpods.services.engine import PodmanService
 from devpods.ui.dialogs.confirm import ConfirmDialog
-from devpods.ui.format import human_bytes, or_dash
+from devpods.ui.format import NO_PODMAN, human_bytes, or_dash
 from devpods.ui.views.base import DevpodsView
 from devpods.ui.widgets.status_card import StatusCard
 
@@ -92,11 +92,7 @@ class ReclaimView(DevpodsView):
         if not state.available:
             with StatusCard("Podman is not available"):
                 yield Label(or_dash(state.unavailable_reason), classes="field-error")
-                yield Label(
-                    "Install podman with `sudo apt install podman`, then press "
-                    "r to look again.",
-                    classes="field-hint",
-                )
+                yield Label(NO_PODMAN, classes="field-hint")
                 yield Button("Look again", variant="primary", id="btn-engine-recheck")
             return
 
@@ -107,14 +103,12 @@ class ReclaimView(DevpodsView):
                 yield Label(reason, classes="field-error")
             elif not self._rows:
                 yield Label(
-                    "podman system df reported nothing, which means podman is "
-                    "holding nothing at all yet.",
+                    "`podman system df` reported nothing: podman holds nothing yet.",
                     classes="field-hint",
                 )
             else:
                 yield Label(
-                    "Size is what the category occupies; Reclaimable is the "
-                    "part of it nothing is using.",
+                    "Reclaimable is the part of Size nothing is using.",
                     classes="field-hint",
                 )
                 yield DataTable(id="table-df", cursor_type="row")
@@ -126,8 +120,7 @@ class ReclaimView(DevpodsView):
 
         with StatusCard("Reclaim"):
             yield Label(
-                "Each figure is podman's own, read just now. The build cache "
-                "has no figure: `podman system df` does not report it.",
+                "podman's own figures, read just now. The build cache has none.",
                 classes="field-hint",
             )
             for kind, button_id, df_type, label, _ in _KINDS:

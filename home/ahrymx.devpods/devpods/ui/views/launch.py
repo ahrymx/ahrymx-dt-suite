@@ -15,7 +15,9 @@ Three shapes are worth knowing before reading the code:
   a terminal still in Textual's alternate screen.
 * **A build does not exec.** It streams into the log card on this page, because
   you have to be able to read a build that fails. Only the run replaces the
-  process.
+  process. There are two buttons for it and one card: the second adds
+  `--pull=newer`, which is the whole of what moving an environment onto a base
+  image whose tag has moved takes.
 * **Selection lives on the view, the machine does not.** `_env_name` and
   `_workspace` are the person's answers and survive a rebuild;
   everything drawn from them is read again each time, per the contract in
@@ -40,7 +42,7 @@ from devpods.core.naming import image_name
 from devpods.core.plan import build_argv, run_plan
 from devpods.services.discovery import DiscoveryService
 from devpods.services.engine import PodmanService
-from devpods.ui.format import or_dash
+from devpods.ui.format import NO_PODMAN, or_dash
 from devpods.ui.views.base import DevpodsView
 from devpods.ui.widgets.env_list import (
     CONFIG,
@@ -63,10 +65,7 @@ _COLUMNS = (NAME, RECIPE, WORKSPACES, CONFIG)
 #: Said whether or not there are any: the root is where the answer comes from,
 #: and "none found" without it is a dead end. One string so the two branches
 #: cannot drift into two descriptions of the same thing.
-_ROOT_HINT = (
-    "Read from {root}. An environment is a directory holding a Containerfile "
-    "or Dockerfile."
-)
+_ROOT_HINT = "Environments under {root}."
 
 
 class LaunchView(DevpodsView):
@@ -104,11 +103,7 @@ class LaunchView(DevpodsView):
             # whole point of a TUI here is that the reason stays on screen.
             with StatusCard("Podman is not available"):
                 yield Label(or_dash(state.unavailable_reason), classes="field-error")
-                yield Label(
-                    "devpods drives rootless podman. Install it with "
-                    "`sudo apt install podman`, then press r to look again.",
-                    classes="field-hint",
-                )
+                yield Label(NO_PODMAN, classes="field-hint")
                 yield Button("Look again", variant="primary", id="btn-engine-recheck")
             return
 
@@ -122,9 +117,7 @@ class LaunchView(DevpodsView):
                     classes="field-hint",
                 )
                 yield Label(
-                    "No environments yet. The wizard makes the directory, the "
-                    "recipe and a first workspace, and leaves you on the page "
-                    "that edits the recipe.",
+                    "No environments yet. The wizard makes one, with a workspace.",
                     classes="field-warning",
                 )
                 with Horizontal(classes="actions-row"):
@@ -146,8 +139,7 @@ class LaunchView(DevpodsView):
             with StatusCard(f"Workspaces in {selected.name}"):
                 if not selected.workspaces:
                     yield Label(
-                        "No workspaces yet. Name one below and devpods will "
-                        "create it under workspaces/.",
+                        "No workspaces yet. Name one below to create it.",
                         classes="field-hint",
                     )
                 else:
@@ -177,12 +169,31 @@ class LaunchView(DevpodsView):
                         id="btn-launch",
                         disabled=plan is None or not built,
                     )
+                    # Neither build answers to whether there is a recipe, and
+                    # that is a fact about discovery rather than a liberty:
+                    # `_read_environments` skips a directory with no
+                    # Containerfile in it, so a selected environment always has
+                    # one. Both buttons carried `disabled=selected.containerfile
+                    # is None` and the pair measured **zero** -- an expression
+                    # that cannot be true, with a test that asserted the two
+                    # agreed about it. What a recipeless directory does is not
+                    # appear, which is what
+                    # `…_with_no_recipe_cannot_be_built` pins.
                     yield Button(
                         "Rebuild image" if built else "Build image",
                         variant="success" if not built else "default",
                         id="btn-build",
-                        disabled=selected.containerfile is None,
                     )
+                    # The same build with one flag on it, and so the same log
+                    # card: `--pull=newer` re-fetches the base image first,
+                    # which is the only way a tag that has moved reaches an
+                    # environment that was built before it did. It used to be
+                    # the act on a page of its own, under a table that said
+                    # which bases were behind; the table needed `skopeo` and a
+                    # registry round trip per base to tell you something
+                    # `--pull=newer` finds out for itself, for free, while
+                    # doing the thing you would have done about it.
+                    yield Button("On a newer base", id="btn-build-pull")
                 yield Label(
                     f"Image {image}: {'built' if built else 'not built yet'}",
                     classes="field-hint" if built else "field-warning",
@@ -192,6 +203,7 @@ class LaunchView(DevpodsView):
             with StatusCard("Build log"):
                 yield RichLog(id="log-build", highlight=False, markup=False, wrap=False)
                 with Horizontal(classes="actions-row"):
+                    yield Button("Copy log", id="btn-build-copy")
                     yield Button(
                         "Cancel build",
                         variant="error",
@@ -354,6 +366,10 @@ class LaunchView(DevpodsView):
             self._create_workspace(self.query_one("#input-new-workspace", Input).value)
         elif button_id == "btn-build":
             self._start_build()
+        elif button_id == "btn-build-pull":
+            self._start_build(pull_newer=True)
+        elif button_id == "btn-build-copy":
+            self._log.copy()
         elif button_id == "btn-build-cancel":
             self._log.cancel()
         elif button_id == "btn-launch":
@@ -390,12 +406,25 @@ class LaunchView(DevpodsView):
         # Out of Textual, into cli.main, which execs once the terminal is back.
         self.app.exit(plan)
 
-    def _start_build(self) -> None:
+    def _start_build(self, *, pull_newer: bool = False) -> None:
+        """Build the highlighted environment, optionally re-pulling its base.
+
+        `--pull=newer` rather than `--pull=always`: always re-fetches a base
+        that has not changed, which on a slow line is the difference between a
+        rebuild you will wait for and one you will cancel.
+        """
         env = self._selected_env()
         if env is None or env.containerfile is None:
             self.notify("This environment has no Containerfile", severity="error")
             return
-        self._log.start(build_argv(image_name(env.name), env.containerfile, env.path))
+        self._log.start(
+            build_argv(
+                image_name(env.name),
+                env.containerfile,
+                env.path,
+                pull_newer=pull_newer,
+            )
+        )
 
     def on_unmount(self) -> None:
         # A page can be navigated away from mid-build. The process is ours and

@@ -2,9 +2,9 @@
 
 Ported from `home/ahrymx.settuings/settuings/ui/views/base.py`, which arrived at
 this split for the same reason devpods needs it: reading costs something. Here
-it is a `podman images` call, a walk of the environment root, a `skopeo inspect`
-across the network -- and doing that inside `compose()` means the frame does not
-go out until it finishes.
+it is a `podman images` call, a walk of the environment root, a
+`podman stats` sample of every running container -- and doing that inside
+`compose()` means the frame does not go out until it finishes.
 
 * `compose()` yields one empty `ViewBody`. It touches no service.
 * `build()` -- the subclass's generator -- runs on the next refresh, and its

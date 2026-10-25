@@ -148,9 +148,12 @@ async def test_a_search_that_found_nothing_says_which_registries_were_asked(root
         await search_for(app, pilot, view, "nosuchimage")
         text = page_text(view)
         assert "No image called 'nosuchimage'" in text
-        # Not just "registries.conf" -- the Search card says that too, so the
-        # assertion has to be on words only this sentence has.
-        assert "not in registries.conf is not searched" in text
+        # Which registries, in two places that each say it once: the result
+        # says the search was configured rather than universal, and the Search
+        # card above it names the file. The result used to explain the file
+        # too, which is the sentence the README now owns.
+        assert "in the configured registries" in text
+        assert "/etc/containers/registries.conf" in text
         assert len(view.query("#table-hits")) == 0
 
 

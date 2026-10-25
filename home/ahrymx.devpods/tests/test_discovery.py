@@ -45,6 +45,20 @@ attempts that order was already alphabetical -- once by luck, once because the
 fixture name added to force it (`AAA-env`) sorted first anyway. It bites now
 only because the test monkeypatches `Path.iterdir` to answer *backwards*, which
 is the one way to make the sort the thing being tested rather than the disk.
+
+**Round 6's three** are `set_up_environment` taking a recipe somebody else
+wrote, which is how an agent session's revision and devpods' own agent
+environment both reach the vault. Measured against **769**.
+
+    discovery.py: a ready-made recipe is ignored and rendered instead 5 failures
+    discovery.py: the reserved directory is not marked                2
+    discovery.py: an empty recipe is written rather than refused       1
+
+The five is both callers at once: the wizard's AI route and
+`AgentService.ensure_environment`. Rendering from the spec instead does not
+fail -- it writes a perfectly good Containerfile that is not the one the
+session wrote, and on devpods' own environment it writes one with no CLI in it.
+
 """
 
 from __future__ import annotations
@@ -260,7 +274,7 @@ def test_setting_up_an_environment_leaves_it_ready_to_build(root):
     assert service.resolve("My_New_Env") is None
 
     outcome, environment = service.set_up_environment(
-        "My New Env", EnvironmentSpec(tools=["python"]), "first-project"
+        "My New Env", EnvironmentSpec(apt_packages=["python3"]), "first-project"
     )
     assert outcome.ok
     assert environment is not None
@@ -270,7 +284,7 @@ def test_setting_up_an_environment_leaves_it_ready_to_build(root):
     assert environment.workspaces == ["first-project"]
     assert environment.has_toml
     assert environment.containerfile is not None
-    assert environment.spec.tools == ["python"]
+    assert environment.spec.apt_packages == ["python3"]
     assert (root / "My_New_Env" / "workspaces" / "first-project").is_dir()
 
 
@@ -307,3 +321,71 @@ def test_a_name_already_taken_is_refused_with_nothing_written(root):
 
 def service_for(root: Path) -> DiscoveryService:
     return DiscoveryService(root)
+
+
+# -- a recipe somebody else wrote --------------------------------------------
+
+
+def test_set_up_renders_the_recipe_from_the_spec_when_none_is_given(root):
+    """The wizard's manual route, unchanged: the file comes from the answers."""
+    service = DiscoveryService(root)
+    spec = EnvironmentSpec(base="debian:bookworm-slim")
+    outcome, environment = service.set_up_environment("thing", spec)
+    assert outcome.ok
+    assert environment is not None
+    text = containerfile_in(environment.path).read_text(encoding="utf-8")
+    assert "FROM debian:bookworm-slim" in text
+    # The skeleton `new_file` adds, which a ready-made recipe would not have.
+    assert "Anything" in text
+
+
+def test_set_up_writes_a_given_recipe_verbatim(root):
+    """Two callers want this: an agent session's revision, and devpods' own
+    agent environment -- neither of which is rendered from a spec alone.
+
+    Verbatim, and the caller owns making it safe first: `applied_recipe` is
+    what puts a session's text through `rerendered`, so devpods' block is the
+    one that ships. Doing that here would be a second renderer.
+    """
+    service = DiscoveryService(root)
+    spec = EnvironmentSpec(base="debian:bookworm-slim")
+    recipe = "FROM debian:trixie-slim\nRUN echo handed-in\n"
+    outcome, environment = service.set_up_environment("thing", spec, recipe=recipe)
+    assert outcome.ok
+    assert environment is not None
+    assert containerfile_in(environment.path).read_text(encoding="utf-8") == recipe
+    # The spec still lands beside it: it is what the answers window reads and
+    # what every later re-render comes from.
+    assert (environment.path / "devpods.toml").read_text(encoding="utf-8").count("bookworm")
+
+
+def test_an_empty_recipe_is_refused_rather_than_written(root):
+    """It would make a directory discovery lists and no page can build.
+
+    The realistic cause is a session that reported a recipe and wrote a blank
+    file, which is exactly the case that must not reach the vault.
+    """
+    service = DiscoveryService(root)
+    outcome, environment = service.set_up_environment(
+        "thing", EnvironmentSpec(), recipe="   \n"
+    )
+    assert not outcome.ok
+    assert environment is None
+    assert "nothing in it" in outcome.message
+    assert not (root / "thing").exists()
+
+
+def test_the_reserved_directory_reads_back_marked_as_devpods_own(root):
+    """The flag is discovery's, not the model's.
+
+    `core/models.py` cannot ask `core/agent.py` -- agent imports models -- so
+    the one place that knows a directory is devpods' own is the walk that found
+    it.
+    """
+    from devpods.core.agent import AGENT_ENV_NAME
+
+    (root / AGENT_ENV_NAME).mkdir()
+    (root / AGENT_ENV_NAME / "Containerfile").write_text("FROM x\n", encoding="utf-8")
+    service = DiscoveryService(root)
+    assert service.resolve(AGENT_ENV_NAME).reserved
+    assert not service.resolve("env-a").reserved

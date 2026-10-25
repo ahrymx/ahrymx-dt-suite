@@ -67,7 +67,8 @@ _VIEW_SPECS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "local": ("images", "ImagesView", ("engine",)),
     "registry": ("registry", "RegistryView", ("engine",)),
     "reclaim": ("reclaim", "ReclaimView", ("engine",)),
-    "updates": ("updates", "UpdatesView", ("updates",)),
+    "stats": ("stats", "StatsView", ("stats",)),
+    "agent": ("agent", "AgentView", ("agent",)),
 }
 
 # Service attribute -> (module, class, app attributes to pass). Read only by
@@ -75,9 +76,12 @@ _VIEW_SPECS: dict[str, tuple[str, str, tuple[str, ...]]] = {
 _SERVICE_SPECS: dict[str, tuple[str, str, tuple[str, ...]]] = {
     "discovery": ("devpods.services.discovery", "DiscoveryService", ("root",)),
     "engine": ("devpods.services.engine", "PodmanService", ()),
-    # Takes the other two, so a page gets one service rather than three and the
-    # three update questions are answered in one place.
-    "updates": ("devpods.services.updates", "UpdatesService", ("engine", "discovery")),
+    # Takes the other two, so the page gets one service rather than two and the
+    # question "whose container is this" is answered in one place.
+    "stats": ("devpods.services.stats", "StatsService", ("engine", "discovery")),
+    # Same two, same order: the agent environment is read from the vault
+    # and built by the engine like any other.
+    "agent": ("devpods.services.agent", "AgentService", ("engine", "discovery")),
 }
 
 
@@ -146,12 +150,14 @@ class DevpodsApp(App):
         # look like a misfire rather than an unimplemented menu.
         Binding("1", "nav('environments')", "Environments", show=False),
         Binding("2", "nav('images')", "Images", show=False),
-        Binding("3", "nav('updates')", "Updates", show=False),
+        Binding("3", "nav('stats')", "Statistics", show=False),
+        Binding("4", "nav('agent')", "Agent", show=False),
     ]
 
     discovery = _LazyService()
     engine = _LazyService()
-    updates = _LazyService()
+    stats = _LazyService()
+    agent = _LazyService()
 
     def __init__(
         self,
@@ -492,7 +498,9 @@ class DevpodsApp(App):
         `test_a_second_n_does_not_stack_a_second_wizard` is what keeps that
         fact asserted rather than assumed.
         """
-        self.push_screen(NewEnvironmentDialog(self.discovery), self._environment_made)
+        self.push_screen(
+            NewEnvironmentDialog(self.discovery, self.agent), self._environment_made
+        )
 
     def _environment_made(self, environment: Environment | None) -> None:
         """Land on what the wizard made, or stay put if it was cancelled.

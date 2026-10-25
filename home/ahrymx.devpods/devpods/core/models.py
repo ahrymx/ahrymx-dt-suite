@@ -100,7 +100,7 @@ class EnvironmentSpec(BaseModel):
     """An environment's `devpods.toml`: everything it is, as answers.
 
     Both the run (`container_user`, `auto_mount_credentials`, `mounts`) and the
-    build (`base`, `tools`, `apt_packages`) are derived from this one record --
+    build (`base`, `apt_packages`) are derived from this one record --
     which is what makes the generated Containerfile block re-renderable rather
     than editable.
     """
@@ -108,7 +108,10 @@ class EnvironmentSpec(BaseModel):
     container_user: str = ""
     auto_mount_credentials: bool = True
     base: str = DEFAULT_BASE_IMAGE
-    tools: list[str] = Field(default_factory=list)
+    # No `tools`. Named sets were a second way to ask for packages beside this
+    # list, and the two of them on one card read as two different questions --
+    # a file that still has the key is expanded into this list when it is read
+    # (`config.RETIRED_TOOL_SETS`), so nothing an image already has is lost.
     apt_packages: list[str] = Field(default_factory=list)
     mounts: list[Mount] = Field(default_factory=list)
 
@@ -123,6 +126,12 @@ class Environment(BaseModel):
     has_toml: bool = False
     has_legacy_conf: bool = False
     workspaces: list[str] = Field(default_factory=list)
+    # Whether this is devpods' own environment -- the agent's. Set by discovery
+    # as it reads the directory, never by this model: the answer lives in
+    # `core/agent.py`, which imports this file, so asking it from here would be
+    # a cycle. Everything that acts on an environment acts on this one too; the
+    # flag exists so the lists can say whose it is.
+    reserved: bool = False
 
     @property
     def recipe_name(self) -> str:
@@ -208,27 +217,113 @@ class RegistryHit(BaseModel):
     official: bool = False
 
 
-class Freshness(BaseModel):
-    """Whether an environment's base image has moved on without it."""
+class ContainerStats(BaseModel):
+    """One row of `podman stats --no-stream`, as figures rather than as text.
 
-    dev_env: str
-    base: str
-    state: Literal["current", "behind", "unknown"] = "unknown"
-    local_digest: str = ""
-    remote_digest: str = ""
-    reason: str | None = None
+    **Every field is optional, and `None` is not zero.** A development shell
+    sitting at a prompt genuinely costs 0.0% of a CPU, and a `podman stats`
+    that could not read a cgroup genuinely has nothing to say; a page that drew
+    both as `0` would be reporting the second as the first. `format.or_dash`
+    and `format.or_unknown` already draw that distinction, and this is the
+    record that lets them.
+    """
+
+    id: str = ""
+    name: str = ""
+    cpu_percent: float | None = None
+    mem_bytes: int | None = None
+    mem_limit: int | None = None
+    mem_percent: float | None = None
+    net_in: int | None = None
+    net_out: int | None = None
+    block_in: int | None = None
+    block_out: int | None = None
+    pids: int | None = None
 
 
-class StaleContainer(BaseModel):
-    """A container running on an image id its tag no longer points at.
+class RunningContainer(BaseModel):
+    """A container of devpods' own, and what it is costing right now.
 
-    The run uses `--rm`, so a stopped container does not survive to be recreated:
-    the only thing to do with one of these is stop it, after which the next
-    launch is on the new image. The view says that rather than offering a
-    "recreate" that would recreate nothing.
+    Composed rather than flattened, for the reason the statistics page's
+    predecessor composed its own row: `container` is what `podman ps` said, `stats` is what `podman stats`
+    said, and they are two commands that can disagree about whether they can
+    answer. `stats` is `None` when the second one could not, and
+    `figures_reason` is why -- carried on the row rather than returned beside
+    the list, so a read that produced rows never also produces a reason and the
+    page can keep treating "there is a reason" and "there are no rows" as one
+    case.
+
+    `dev_env` is empty for a container devpods named but cannot attribute: a
+    rebuild moves the tag, and a container that was already running keeps the
+    image id the tag has left behind, so nothing claims it. It is still ours
+    and still stoppable, which is the whole reason the field is allowed to be
+    empty rather than the row being dropped.
     """
 
     container: ContainerInfo
+    dev_env: str = ""
+    stats: ContainerStats | None = None
+    figures_reason: str = ""
+
+
+class EnvironmentStats(BaseModel):
+    """One environment, counted.
+
+    `image_size` is `None` for an environment whose image is not built, which
+    is not a size of zero: there is no image, so there is nothing to report.
+    `built` says the same thing as a bool because a table cell and a total
+    want it in different shapes.
+
+    **No `has_recipe`.** It was here for one frame, to let the table say "no
+    recipe" rather than "not built" for an environment whose Containerfile had
+    gone. It can never be false: `DiscoveryService._read_environments` skips a
+    directory with no recipe in it, so an environment without one is not an
+    environment and never reaches this record. The field and the branch that
+    read it are gone rather than kept as a state nothing can produce.
+    """
+
     dev_env: str
-    running_image_id: str
-    current_image_id: str
+    reserved: bool = False
+    image: str = ""
+    built: bool = False
+    image_size: int | None = None
+    workspaces: int = 0
+    containers: int = 0
+    running: int = 0
+
+
+class VaultTotals(BaseModel):
+    """The one line above the table, derived from the rows under it.
+
+    A model with a constructor rather than a handful of sums in the view, so
+    the summary can be read back by a test without a running application --
+    and so the view cannot come to disagree with the table it sits over.
+
+    `image_bytes` counts devpods' OWN environment images and nothing else. It
+    is deliberately NOT what podman holds on disk: the base images every
+    environment is built from, the layer cache and anything else on the machine
+    are the Reclaim page's subject, and two pages printing two different
+    figures under one word is how a reader concludes one of them is broken.
+    """
+
+    environments: int = 0
+    built: int = 0
+    image_bytes: int = 0
+    workspaces: int = 0
+    containers: int = 0
+    running: int = 0
+
+    @property
+    def stopped(self) -> int:
+        return max(0, self.containers - self.running)
+
+    @classmethod
+    def of(cls, rows: list[EnvironmentStats]) -> "VaultTotals":
+        return cls(
+            environments=len(rows),
+            built=sum(1 for row in rows if row.built),
+            image_bytes=sum(row.image_size or 0 for row in rows),
+            workspaces=sum(row.workspaces for row in rows),
+            containers=sum(row.containers for row in rows),
+            running=sum(row.running for row in rows),
+        )

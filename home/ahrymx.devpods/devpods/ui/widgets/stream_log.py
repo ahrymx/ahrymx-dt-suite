@@ -1,11 +1,12 @@
 """One long-running podman command, streamed into a page's log card.
 
 Three pages run a command that takes minutes and has to be readable while it
-runs: the Launch page's `podman build`, the Registry page's `podman pull` and
-the Updates page's `podman build --pull=newer`. The first two were the same
-twenty lines twice over, the third would have been a third copy, and the
-`registry.py` docstring said at the time that the third call site was where this
-would be extracted. This is that.
+runs: the Launch page's `podman build` -- plain, and again with `--pull=newer`
+into the same card -- the Registry page's `podman pull` and the Agent page's
+build of the agent image. The first two were the same twenty lines twice over,
+the third would have been a third copy, and the `registry.py` docstring said at
+the time that the third call site was where this would be extracted. This is
+that.
 
 What it owns is the awkward part, which is not the reading but the fact that the
 log widget **outlives nothing**. A rebuild throws the `RichLog` away with the
@@ -120,6 +121,33 @@ class StreamLog:
         if self._stream is None:
             return
         self._stream.cancel()
+
+    def copy(self) -> None:
+        """Put the whole log on the clipboard, including what has not painted.
+
+        From `lines` rather than from the `RichLog`, because the widget holds
+        what fits: it is `wrap=False`, so a long `podman build` line is cut at
+        the card's edge, and reading the rendering back would copy the part of
+        the failure that happened to be visible.
+
+        `App.copy_to_clipboard` writes OSC 52, which the terminal may refuse --
+        kitty allows clipboard writes by default, and a terminal that does not
+        says nothing back. So the notification says what was sent rather than
+        what was received, and the line count is there to be checked against
+        what lands.
+        """
+        if not self.lines:
+            # Unreachable through the pages, which draw no card without output;
+            # guarded because this is a public method on a shared widget.
+            self._view.notify(f"The {self._noun.lower()} log is empty", severity="warning")
+            return
+        text = "\n".join(self.lines)
+        self._view.app.copy_to_clipboard(text)
+        count = len(self.lines)
+        self._view.notify(
+            f"{self._noun} log copied ({count} line{'' if count == 1 else 's'})",
+            severity="information",
+        )
 
     def replay(self) -> None:
         """Write the remembered lines into the log widget the page just built."""

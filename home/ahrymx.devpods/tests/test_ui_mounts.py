@@ -23,12 +23,13 @@ The credential mounts are shown but are not rows: they are derived from two
 answers on this page, and an editable row for something recomputed on the next
 launch is an invitation to edit something that does not persist.
 
-**Three sections, and adding is a window.** The list of environments, the
+**Three sections, and the form is a window.** The list of environments, the
 mounts of the one under the cursor, and the credential mounts it derives. The
-adding form used to be a fourth card -- three empty fields taking up a third of
-the page whether or not anybody was adding anything, between two cards about
-what already exists -- and is now `dialogs/add_mount.py`, which also holds both
-of its own refusals: a mount with one end, and a target podman would read as a
+form used to be a fourth card -- three empty fields taking up a third of the
+page whether or not anybody was adding anything, between two cards about what
+already exists -- and is now `dialogs/mount.py`, which both acts share: adding
+opens it empty, `Edit highlighted…` opens it on the mount under the cursor with
+the three answers in it. It also holds both of its own refusals: a mount with one end, and a target podman would read as a
 named volume. They are reasons the *fields* are wrong rather than reasons the
 write failed, so they are answered where the fields still exist to be
 corrected, and this file asserts them on the dialog rather than on the page.
@@ -119,8 +120,9 @@ mount added through the window is the last row, and that is where the cursor
 is afterwards.
 
 **Two rows changed file rather than going away.** `a relative target is
-accepted` and `a half-filled mount is accepted` are refusals `dialogs/
-add_mount.py` holds now, so they are planted there -- the same two mechanisms,
+accepted` and `a half-filled mount is accepted` are refusals `dialogs/mount.py`
+holds now (it was `add_mount.py` until it learnt to edit), so they are planted
+there -- the same two mechanisms,
 asserted on the window where the fields still exist to be corrected.
 
 **Five rows measured zero on this page in one round, over two passes, and each
@@ -150,6 +152,34 @@ mounts and a move to the second row is the repair, and it is also why that row
 is no longer a timeout count: with the fill refused at the source, a rebuilding
 handler re-fills, announces nothing and settles, so what the mutant costs is
 the table's identity rather than eight hanging waits.
+
+**Round 3's six** are the edit window, which is the add window. Measured
+against **603**.
+
+    mount.py: the window arrives empty when it is editing                 2 failures
+    mount.py: the window says Add either way                              1
+    mounts.py: Edit acts on the first mount rather than the cursor row    1
+    mounts.py: the save replaces the mount instead of merging into it     1
+    mounts.py: an edit that changed nothing is written anyway             1
+    mounts.py: the row buttons are drawn with no mount to act on          1
+
+One window for two acts is what makes the first row the highest: a window that
+arrives empty IS the add window, so both the test that reads the three fields
+and the test that repairs a refused mount see it.
+
+`the save replaces the mount instead of merging into it` is the row that is not
+about this page's own fields. The window asks three questions; a mount in the
+file may carry a `label` somebody wrote by hand, and nothing here asked about
+it, so nothing here may take it away. Spelling the save as `was.model_copy`
+rather than `mount.model_copy` is the whole of that rule, and one test holds it.
+
+`the window says Add either way` **measured zero first.** The button's id does
+not change between the two acts -- it is `#btn-mount-save` for both, because a
+test that presses the save button should not have to know which act it is in --
+so every assertion in this file went on pressing the right button while it was
+labelled wrongly. The repair is one line in the test that already reads the
+window's title: the title and the button are the two places a window says what
+it will do, and reading one of them is reading half.
 """
 
 from __future__ import annotations
@@ -158,7 +188,7 @@ from pathlib import Path
 
 import tomllib
 from fake_podman import CannedPodman
-from textual.widgets import DataTable, Input, Label
+from textual.widgets import Button, DataTable, Input, Label
 from ui_helpers import (
     answer_dialog,
     choose_env,
@@ -170,7 +200,7 @@ from ui_helpers import (
 )
 
 from devpods.ui.app import DevpodsApp
-from devpods.ui.dialogs.add_mount import AddMountDialog
+from devpods.ui.dialogs.mount import MountDialog
 from devpods.ui.views.mounts import MountsView
 from devpods.ui.widgets.env_list import EnvironmentList
 from devpods.ui.widgets.status_card import StatusCard
@@ -272,18 +302,31 @@ async def test_a_source_devpods_will_not_expand_is_marked_left_out(root):
         assert row[0] == "$WORKTREE/src"
         assert row[4] == "left out"
         text = page_text(view)
-        assert "1 mount(s) will be left out" in text
+        assert "1 mount(s) left out of every launch" in text
         # And the reason, which is the thing nothing else in the program says.
-        assert "podman create a directory with that literal name" in text
+        # Per mount, on the detail line, rather than as a paragraph under the
+        # table: the warning counts them and the detail says which expansion
+        # devpods refused, which is the half that differs between two mounts.
+        assert "only ~, $HOME and $CONTAINER_USERNAME" in detail_text(view)
 
 
-async def test_no_mounts_says_which_two_variables_are_expanded(root):
+async def test_no_mounts_says_so_and_the_window_says_what_expands(root):
+    """The list says it is empty; the window says what a source may hold.
+
+    Both halves used to be on the page, in one hint under an empty table. The
+    expansions are the window's business -- they are a rule about what you may
+    type, and the window is where typing happens -- and a page that explains
+    the rules of a form nobody has opened is the page getting longer for
+    nothing.
+    """
     app = an_app(root)
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
         assert not view.query("#table-mounts")
-        text = page_text(view)
-        assert "No extra mounts" in text
+        assert "No extra mounts" in page_text(view)
+
+        dialog = await open_dialog(app, pilot, "#btn-mount-open")
+        text = dialog_text(dialog)
         assert "$HOME" in text
         assert "$CONTAINER_USERNAME" in text
 
@@ -294,7 +337,7 @@ async def test_the_workspace_mount_is_named_even_though_it_is_not_a_row(root):
     app = an_app(root)
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
-        assert "/workspace by every launch" in page_text(view)
+        assert "/workspace is mounted by every launch" in page_text(view)
 
 
 async def test_the_table_names_the_file_the_mounts_live_in(root):
@@ -345,7 +388,16 @@ async def test_the_detail_line_follows_the_cursor_and_expands_the_source(
 
 async def fill_mount(app, pilot, source: str, target: str, options: str | None = None):
     """Open the add-a-mount window and type into it."""
-    dialog = await open_dialog(app, pilot, "#btn-mount-open")
+    return await fill_window(app, pilot, "#btn-mount-open", source, target, options)
+
+
+async def fill_window(app, pilot, button, source, target, options=None):
+    """Open one of the two doors onto the mount window and type into it.
+
+    Both acts are the same window and the same three fields, which is why the
+    edit tests below press a different button and nothing else changes.
+    """
+    dialog = await open_dialog(app, pilot, button)
     dialog.query_one("#input-mount-source", Input).value = source
     dialog.query_one("#input-mount-target", Input).value = target
     if options is not None:
@@ -365,7 +417,7 @@ async def test_adding_a_mount_writes_the_form_that_was_typed(root, monkeypatch, 
     async with app.run_test(size=SIZE) as pilot:
         await wait_built(app, pilot)
         await fill_mount(app, pilot, "$HOME/.ssh", "/home/dev/.ssh", "ro")
-        await answer_dialog(app, pilot, "#btn-mount-add")
+        await answer_dialog(app, pilot, "#btn-mount-save")
         await wait_built(app, pilot)
     mounts = read_toml(root)["mounts"]
     assert mounts == [{"source": "$HOME/.ssh", "target": "/home/dev/.ssh", "options": "ro"}]
@@ -377,7 +429,7 @@ async def test_the_added_mount_appears_on_the_page(root):
     async with app.run_test(size=SIZE) as pilot:
         await wait_built(app, pilot)
         await fill_mount(app, pilot, "/srv/data", "/data")
-        await answer_dialog(app, pilot, "#btn-mount-add")
+        await answer_dialog(app, pilot, "#btn-mount-save")
         view = await wait_built(app, pilot)
         rows = rows_of(view.query_one("#table-mounts", DataTable))
         assert rows[0][0] == "/srv/data"
@@ -406,7 +458,7 @@ async def test_the_cursor_lands_on_the_mount_that_was_just_made(root):
     async with app.run_test(size=SIZE) as pilot:
         await wait_built(app, pilot)
         await fill_mount(app, pilot, "/srv/two", "/two")
-        await answer_dialog(app, pilot, "#btn-mount-add")
+        await answer_dialog(app, pilot, "#btn-mount-save")
         view = await wait_built(app, pilot)
         assert view._row == 1
         assert view.query_one("#table-mounts", DataTable).cursor_row == 1
@@ -420,7 +472,7 @@ async def test_a_relative_target_is_refused_before_podman_sees_it(root):
     async with app.run_test(size=SIZE) as pilot:
         await wait_built(app, pilot)
         dialog = await fill_mount(app, pilot, "/srv/data", "data")
-        await answer_dialog(app, pilot, "#btn-mount-add")
+        await answer_dialog(app, pilot, "#btn-mount-save")
         # The window stays up with the reason in it, because the field that is
         # wrong is in the window.
         assert dialog is app.screen
@@ -439,7 +491,7 @@ async def test_a_half_filled_mount_is_refused(root):
         async with app.run_test(size=SIZE) as pilot:
             await wait_built(app, pilot)
             dialog = await fill_mount(app, pilot, source, target)
-            await answer_dialog(app, pilot, "#btn-mount-add")
+            await answer_dialog(app, pilot, "#btn-mount-save")
             assert dialog is app.screen, f"closed on {source!r}:{target!r}"
         assert not toml_path(root).exists(), f"wrote a mount for {source!r}:{target!r}"
 
@@ -463,7 +515,7 @@ async def test_escape_is_cancel_on_the_add_window(root):
         await wait_built(app, pilot)
         # The screen, not only the file: a window that ignored escape would
         # also write nothing. Measured -- see the answers window's version.
-        assert not isinstance(app.screen, AddMountDialog)
+        assert not isinstance(app.screen, MountDialog)
     assert not toml_path(root).exists()
 
 
@@ -476,9 +528,180 @@ async def test_adding_keeps_the_mounts_that_were_already_there(root):
     async with app.run_test(size=SIZE) as pilot:
         await wait_built(app, pilot)
         await fill_mount(app, pilot, "/srv/two", "/two")
-        await answer_dialog(app, pilot, "#btn-mount-add")
+        await answer_dialog(app, pilot, "#btn-mount-save")
         await wait_built(app, pilot)
     assert [m["source"] for m in read_toml(root)["mounts"]] == ["/srv/one", "/srv/two"]
+
+
+# -- editing, which is the same window ---------------------------------------
+
+
+TWO_MOUNTS = (
+    'container_user = "dev"\n\n[[mounts]]\nsource = "/srv/one"\ntarget = "/one"\n'
+    'options = "z"\n\n[[mounts]]\nsource = "/srv/two"\ntarget = "/two"\noptions = "ro"\n'
+)
+
+
+async def open_edit(app, pilot):
+    return await open_dialog(app, pilot, "#btn-mount-edit")
+
+
+async def test_the_edit_window_arrives_filled_with_the_highlighted_mount(root):
+    """The point of an edit: the three answers are already there.
+
+    A window that opened empty would be the add window under another name, and
+    correcting one character would mean typing all three fields again -- which
+    is what removing and re-adding already was.
+    """
+    write_toml(root, TWO_MOUNTS)
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        dialog = await open_edit(app, pilot)
+        assert dialog.query_one("#input-mount-source", Input).value == "/srv/one"
+        assert dialog.query_one("#input-mount-target", Input).value == "/one"
+        assert dialog.query_one("#input-mount-options", Input).value == "z"
+        # And it says which act it is, in both places that name an act: two
+        # windows that look alike and do different things is the whole of what
+        # one window has to avoid, and the button is the half under the cursor.
+        assert "Edit the mount in env-a" in dialog_text(dialog)
+        assert str(dialog.query_one("#btn-mount-save", Button).label) == "Save"
+
+
+async def test_saving_an_edit_writes_the_three_answers_in_place(root):
+    write_toml(root, TWO_MOUNTS)
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await fill_window(app, pilot, "#btn-mount-edit", "/srv/one", "/elsewhere", "ro")
+        await answer_dialog(app, pilot, "#btn-mount-save")
+        await wait_built(app, pilot)
+    mounts = read_toml(root)["mounts"]
+    # In place: the edited mount is still first, and the other is untouched.
+    assert mounts == [
+        {"source": "/srv/one", "target": "/elsewhere", "options": "ro"},
+        {"source": "/srv/two", "target": "/two", "options": "ro"},
+    ]
+
+
+async def test_the_edit_acts_on_the_row_under_the_cursor(root):
+    # The same rule Remove follows, and the same defect if it does not: the
+    # second row's window opening on the first row's answers would overwrite a
+    # mount nobody was looking at.
+    write_toml(root, TWO_MOUNTS)
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        view.query_one("#table-mounts", DataTable).focus()
+        await pilot.press("down")
+        await pilot.pause()
+        dialog = await open_edit(app, pilot)
+        assert dialog.query_one("#input-mount-source", Input).value == "/srv/two"
+        dialog.query_one("#input-mount-target", Input).value = "/second"
+        await answer_dialog(app, pilot, "#btn-mount-save")
+        await wait_built(app, pilot)
+    assert [m["target"] for m in read_toml(root)["mounts"]] == ["/one", "/second"]
+
+
+async def test_editing_keeps_the_label_the_window_never_asked_about(root):
+    """A hand-written label survives an edit of the three answers.
+
+    `spec_to_document` writes a label back, and the Mounts page deliberately
+    does not show one as a column -- so an edit that built a fresh `Mount` from
+    the fields would delete a name the page cannot even display, which is the
+    worst shape a data loss can take.
+    """
+    write_toml(
+        root,
+        'container_user = "dev"\n\n[[mounts]]\nsource = "/srv/one"\ntarget = "/one"\n'
+        'options = "z"\nlabel = "the one I named"\n',
+    )
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await fill_window(app, pilot, "#btn-mount-edit", "/srv/one", "/one-again", "z")
+        await answer_dialog(app, pilot, "#btn-mount-save")
+        await wait_built(app, pilot)
+    assert read_toml(root)["mounts"] == [
+        {
+            "source": "/srv/one",
+            "target": "/one-again",
+            "options": "z",
+            "label": "the one I named",
+        }
+    ]
+
+
+async def test_editing_a_mount_devpods_refused_repairs_it(root, monkeypatch, tmp_path):
+    """The case the page exists for, now answerable on the page.
+
+    A source devpods will not expand is kept, shown and left out of every
+    launch -- and until there was an edit, the only way to correct one was to
+    remove it and type all three answers again. The refusal is recomputed from
+    the file on the way back in, so it is cleared by being fixed rather than by
+    anything here saying so.
+    """
+    home = tmp_path / "home"
+    (home / "src").mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    write_toml(
+        root,
+        'container_user = "dev"\n\n[[mounts]]\nsource = "$WORKTREE/src"\n'
+        'target = "/src"\noptions = "z"\n',
+    )
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert rows_of(view.query_one("#table-mounts", DataTable))[0][4] == "left out"
+        await fill_window(app, pilot, "#btn-mount-edit", "$HOME/src", "/src", "z")
+        await answer_dialog(app, pilot, "#btn-mount-save")
+        view = await wait_built(app, pilot)
+        row = rows_of(view.query_one("#table-mounts", DataTable))[0]
+        assert row[4] == "ok"
+        assert row[1] != row[0]
+    assert read_toml(root)["mounts"] == [
+        {"source": "$HOME/src", "target": "/src", "options": "z"}
+    ]
+
+
+async def test_cancelling_an_edit_writes_nothing(root):
+    write_toml(root, TWO_MOUNTS)
+    before = toml_path(root).read_text(encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await fill_window(app, pilot, "#btn-mount-edit", "/srv/gone", "/gone", "ro")
+        await answer_dialog(app, pilot, "#btn-mount-cancel")
+        await wait_built(app, pilot)
+    assert toml_path(root).read_text(encoding="utf-8") == before
+
+
+async def test_an_edit_that_changed_nothing_writes_nothing(root):
+    # Saving the window without touching a field is a cancel in all but name,
+    # and writing the toml for it is a changed file and a notification about a
+    # change nobody made. Asserted as the bytes, because `write_spec` is a
+    # round trip and the file would come back identical either way.
+    write_toml(root, TWO_MOUNTS)
+    before = toml_path(root).read_text(encoding="utf-8")
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await open_edit(app, pilot)
+        await answer_dialog(app, pilot, "#btn-mount-save")
+        await wait_built(app, pilot)
+    # The file devpods writes is normalised, so a page that wrote here would
+    # leave the two blank lines of the fixture behind.
+    assert toml_path(root).read_text(encoding="utf-8") == before
+
+
+async def test_neither_row_button_is_offered_with_no_mounts(root):
+    # Both act on a highlighted row, and there is no row to highlight.
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert not view.query("#btn-mount-edit")
+        assert not view.query("#btn-mount-remove")
+        assert view.query("#btn-mount-open")
 
 
 # -- removing ----------------------------------------------------------------

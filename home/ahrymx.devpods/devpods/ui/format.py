@@ -4,14 +4,52 @@ One place, so "no answer" looks the same on every page. The distinction the two
 blanks make: `UNKNOWN` is "we could not find out", `DASH` is "there is nothing
 here to say" -- an environment with no workspaces yet is not an environment
 whose workspaces could not be read.
+
+`NO_PODMAN` is here for the same reason: five pages cannot answer anything
+without podman, and five hand-written versions of that sentence were five
+chances for one of them to say something else.
+
+`base_options` is here rather than in either dialog for the same reason again:
+the wizard and the answers window ask the same question, and a row labelled
+differently in the two of them would read as two different questions.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from devpods.core.containerfile import SUPPORTED_BASES, is_supported_base
+
 UNKNOWN = "unknown"
 DASH = "—"
+
+#: What every page says when podman is missing. The install command is in it
+#: because a hint nobody can act on is a complaint, and `r` is the binding that
+#: asks again.
+NO_PODMAN = "podman is not installed (apt install podman). Press r to look again."
+
+
+#: What marks the row a `devpods.toml` put there rather than devpods.
+IN_THIS_FILE = "(in this file)"
+
+
+def base_options(current: str) -> list[tuple[str, str]]:
+    """The rows a base field offers: the supported bases, plus `current`.
+
+    `current` is included when it is not one of them, because a file that
+    already names something else is not a mistake to be corrected on open.
+    Rewriting it to the default the moment somebody looks at the answers would
+    change a build nobody asked to change -- the same rule the mounts page
+    keeps, that what the file says is what the file keeps -- so it is offered
+    as a row, marked, and the Containerfile page says what it costs.
+
+    A `Select` refuses a value that is not among its options, so this is also
+    what stops the window raising on an environment devpods did not make.
+    """
+    rows = [(image, image) for image in SUPPORTED_BASES]
+    if current and not is_supported_base(current):
+        rows.append((f"{current} {IN_THIS_FILE}", current))
+    return rows
 
 
 def or_unknown(value: object) -> str:

@@ -105,19 +105,39 @@ DOMAINS: list[DomainCategory] = [
         ],
     ),
     DomainCategory(
-        id="updates",
-        label="Updates",
-        icon="\U0001f504",
-        subtitle="What has moved on without you",
+        id="stats",
+        label="Statistics",
+        icon="\U0001f4ca",
+        subtitle="What the vault holds, and what is running",
         subcategories=[
             # One page, so the ribbon draws no pills. It shares its domain's id
-            # under rule 2 above, which is what lets `nav('updates')` mean the
+            # under rule 2 above, which is what lets `nav('stats')` mean the
             # page without a second name for the same thing.
             SubCategory(
-                id="updates",
-                label="Updates",
-                icon="\U0001f504",
-                description="Base images, the rebuild, and containers left behind",
+                id="stats",
+                label="Statistics",
+                icon="\U0001f4ca",
+                description="Environments and images counted, and what is up now",
+            ),
+        ],
+    ),
+    DomainCategory(
+        id="agent",
+        label="Agent",
+        icon="\U0001f916",
+        subtitle="Write a recipe with Claude Code",
+        subcategories=[
+            # One page, sharing its domain's id under rule 2, as Statistics does.
+            #
+            # A row of its own rather than a fourth tab under Environments:
+            # that menu is "pick a workspace and land in it", and this page
+            # lands nowhere -- its subjects are the agent's own environment and
+            # what a session wrote.
+            SubCategory(
+                id="agent",
+                label="Agent",
+                icon="\U0001f916",
+                description="A session that reads every recipe and drops revisions",
             ),
         ],
     ),

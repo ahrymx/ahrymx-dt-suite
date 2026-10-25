@@ -18,6 +18,14 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from devpods.core.agent import (
+    AGENT_CLI,
+    AGENT_ENV_NAME,
+    CLAUDE_DIR,
+    CLAUDE_STATE,
+    ENVS_TARGET,
+    OUT_TARGET,
+)
 from devpods.core.models import (
     CREDENTIAL_DIRS,
     EnvironmentSpec,
@@ -152,3 +160,110 @@ def exec_plan(
         container=container,
         mounts=list(spec.mounts),
     )
+
+
+def session_mounts(
+    root: Path,
+    out_dir: Path,
+    container_user: str,
+    *,
+    home: Path | None = None,
+) -> list[Mount]:
+    """What an agent session sees: every recipe, one writable path, the sign-in.
+
+    **`credential_mounts` is deliberately not reused.** It answers a different
+    question -- which AI-assistant directories a *workspace* container may want,
+    all of them, skipping one the host has not got -- and this is one directory
+    that has to be mounted whether or not it exists, because a session that
+    cannot keep a sign-in is a sign-in on every run. `AgentService.prepare`
+    makes it first for the same reason.
+
+    **The roots carry no relabel, and that is load-bearing.** The house style
+    would add `:z`, but `:z` relabels the source **recursively** to the shared
+    SELinux label, and every workspace is mounted `:Z` -- a private MCS category
+    that is the whole point of `:Z`. Relabelling the root shared would strip
+    that category from every workspace under it, and a container running on one
+    could lose access to its own files mid-run. So: `ro`, no relabel, and on an
+    enforcing box the session may be denied reads instead. That is the trade,
+    and it is the right way round -- one session that cannot read is recoverable
+    and one broken workspace is somebody's work.
+    """
+    base = home or Path.home()
+    mounts = [
+        Mount(
+            source=str(root),
+            target=ENVS_TARGET,
+            options="ro",
+            label="environment roots, read-only",
+        ),
+        Mount(
+            source=str(out_dir),
+            target=OUT_TARGET,
+            options="z",
+            label="the drop",
+        ),
+        Mount(
+            source=str(base / CLAUDE_DIR),
+            target=f"/home/{container_user}/{CLAUDE_DIR}",
+            options="z",
+            label="claude sign-in",
+        ),
+    ]
+    # The sign-in lives under `~/.claude`, but the first-run state is a file in
+    # `$HOME` beside it: without it every `--rm` session starts back at the
+    # onboarding prompts. Mounted only when the host has one, because podman
+    # would otherwise create a DIRECTORY of that name and the CLI would find a
+    # directory where it wants a file.
+    first_run = base / CLAUDE_STATE
+    if first_run.is_file():
+        mounts.append(
+            Mount(
+                source=str(first_run),
+                target=f"/home/{container_user}/{CLAUDE_STATE}",
+                options="z",
+                label="claude first-run state",
+            )
+        )
+    return mounts
+
+
+def session_argv(
+    image: str,
+    *,
+    root: Path,
+    out_dir: Path,
+    container_user: str,
+    stamp: str,
+    home: Path | None = None,
+) -> list[str]:
+    """`podman run` for one agent session.
+
+    **Not a `LaunchPlan`.** A plan leaves the TUI through `App.exit()` and is
+    `os.execvp`'d by `cli._exec` once Textual has put the terminal back -- which
+    is the right shape for landing in a workspace and the wrong one here, where
+    devpods has to still be running when the session ends so it can read the
+    drop. A third `kind` would make this reachable by that path, so there is
+    none: the argv is handed to `services.agent.run_session`, which suspends and
+    waits.
+
+    No workspace is mounted. This container's subject is the recipes, and the
+    image's own `WORKDIR /workspace` is overridden by `-w {OUT_TARGET}`.
+
+    `stamp` goes where a workspace name goes in `container_name`, because the
+    naming rule -- one container per thing being worked on -- is the same rule,
+    and two devpods running at once must not collide on one `--name`.
+    """
+    argv = [
+        "podman", "run", "-it", "--rm",
+        "--userns=keep-id",
+        *_terminal_env(),
+        "-w", OUT_TARGET,
+        "--name", container_name(AGENT_ENV_NAME, stamp),
+    ]
+    for mount in session_mounts(root, out_dir, container_user, home=home):
+        argv += ["-v", mount.spec]
+    # The CLI by name, not the image's default: the template sets no CMD, so the
+    # image would land in a shell, and handing the terminal to the real thing is
+    # the whole decision.
+    argv += [image, AGENT_CLI]
+    return argv

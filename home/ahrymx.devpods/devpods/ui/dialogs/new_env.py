@@ -1,4 +1,4 @@
-"""Set up a new environment: four questions, then two files and a directory.
+"""Set up a new environment: answer the questions, or work them out with an agent.
 
 The bash devpods could not do this at all -- you made the directory and wrote
 the Containerfile yourself, and the script found it or did not. Neither could
@@ -7,28 +7,42 @@ tests, since the first phase and had **no caller anywhere in the interface**.
 Three pages told the reader to create one somewhere else. This is the thing
 they were pointing at.
 
+**Two routes to the same two files.** The manual one asks what is in the image
+and how it runs; the agent one hands those questions to a session of Claude
+Code in a container devpods owns, and takes back the recipe it wrote with you.
+Both end in `set_up_environment`, so there is one writer either way, and the
+generated block is devpods' in both -- a revision that comes back from a session
+goes through `core.agent.applied_recipe`, which re-renders it.
+
 **What is automatic and what is not.** Everything the program can derive is
 derived: `devpods.toml` is written from the answers, the Containerfile's
 generated block is rendered from that same record, `workspaces/` is made, and a
 first workspace is made inside it so the Launch page has something to offer.
-What is left by hand is the region below the closing marker, which arrives as a
-comment saying so -- see `NEW_FILE_SKELETON`. The build is not started here:
-it takes minutes, it already has a log pane on three pages, and a modal is the
-wrong place to be unable to leave.
+What is left by hand is the region below the closing marker, which on the manual
+route arrives as a comment saying so -- see `NEW_FILE_SKELETON` -- and on the
+agent route is what the session wrote. The build is not started here: it takes
+minutes, it already has a log pane on four pages, and a modal is the wrong place
+to be unable to leave.
 
-**Why four steps and not one form.** The spec has seven fields and they answer
-to three different questions -- what it is called, what is in the image, how
-the container runs -- and a reader who has never made one of these cannot tell
-from a wall of inputs which ones they are allowed to ignore. One screen per
-question, and the review screen before anything is written.
+**Why steps and not one form.** The spec has seven fields and they answer to
+three different questions -- what it is called, what is in the image, how the
+container runs -- and a reader who has never made one of these cannot tell from
+a wall of inputs which ones they are allowed to ignore. One screen per question,
+and a last screen before anything is written.
 
-**Every step is composed once and hidden, never mounted on demand.** That is
-not a style preference: a widget removed while Textual's test harness is
-waiting for it to settle never answers, which is how `SubCategoryRibbon` came
-to hang four tests (`ui/widgets/subcat_ribbon.py` carries the long version).
-Hiding also means Back is free -- the typed values are still in the widgets
-that hold them, so nothing has to be copied out to state on every keystroke,
-and there is one place that reads them: `_spec`.
+**Every step of both routes is composed once and hidden, never mounted on
+demand.** That is not a style preference: a widget removed while Textual's test
+harness is waiting for it to settle never answers, which is how
+`SubCategoryRibbon` came to hang four tests (`ui/widgets/subcat_ribbon.py`
+carries the long version). Composing the *union* of the routes is what keeps
+that rule while the routes are different lengths -- and it is also why `_spec`
+needs no branch: the agent route never shows the image and run steps, so it
+reads the defaults those widgets are still holding.
+
+Steps are identified by **name, not by position**, for the same reason. Two
+routes of different lengths make an index ambiguous -- step 2 is the run
+questions on one and nothing at all on the other -- so `_ROUTES` names the
+sequence and every branch asks `_here.id`.
 
 **The act happens here, so the report happens here.** `set_up_environment` is
 called from this screen rather than from the caller, because a failure on the
@@ -41,15 +55,24 @@ decide where you end up.
 from __future__ import annotations
 
 import logging
+import shlex
+from dataclasses import dataclass
 from typing import ClassVar
 
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Input, Label, Static
+from textual.widgets import Button, Input, Label, Select, Static
 
-from devpods.core.containerfile import TOOL_SETS, packages_for
+from devpods.core.agent import (
+    DROP_RECIPE,
+    OUT_TARGET,
+    SessionBrief,
+    applied_recipe,
+    reserved_name_problem,
+)
+from devpods.core.containerfile import packages_for, render
 from devpods.core.models import (
     CREDENTIAL_DIRS,
     DEFAULT_BASE_IMAGE,
@@ -59,17 +82,40 @@ from devpods.core.models import (
 )
 from devpods.core.naming import image_name, workspace_dirname
 from devpods.core.paths import CONFIG_NAME
+from devpods.services.agent import AgentService
 from devpods.services.discovery import DiscoveryService
+from devpods.ui.format import base_options
 
 logger = logging.getLogger(__name__)
 
-#: One title per step. The count comes from here, so adding a step is one edit.
-_STEPS = ("What it is called", "What is in the image", "How it runs", "Review")
 
-#: Pre-ticked. These are the tool sets that cost nothing to carry and are
-#: wanted by almost every environment the reader will make; `build` and `node`
-#: are opinions about a language, so they are not assumed.
-_DEFAULT_TOOLS = ("python", "search")
+@dataclass(frozen=True)
+class _Step:
+    """One screen of the wizard: the id its widgets carry, and its title."""
+
+    id: str
+    title: str
+
+
+_NAME = _Step("name", "What it is called")
+_IMAGE = _Step("image", "What is in the image")
+_RUN = _Step("run", "How it runs")
+_REVIEW = _Step("review", "Review")
+_BRIEF = _Step("brief", "What to tell the agent")
+_DROP = _Step("drop", "The session, and what it wrote")
+
+#: Every step, composed once in this order and hidden: the union of the routes.
+_ALL_STEPS = (_NAME, _IMAGE, _RUN, _REVIEW, _BRIEF, _DROP)
+
+MANUAL = "manual"
+AI = "ai"
+
+#: What each route asks, in order. The title's count comes from here, so the
+#: reader is told how many screens *their* route has.
+_ROUTES: dict[str, tuple[_Step, ...]] = {
+    MANUAL: (_NAME, _IMAGE, _RUN, _REVIEW),
+    AI: (_NAME, _BRIEF, _DROP),
+}
 
 
 class NewEnvironmentDialog(ModalScreen[Environment | None]):
@@ -79,14 +125,31 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         Binding("escape", "cancel", "Cancel", show=False),
     ]
 
-    def __init__(self, discovery: DiscoveryService) -> None:
+    def __init__(self, discovery: DiscoveryService, agent: AgentService) -> None:
         super().__init__()
         self.discovery = discovery
+        # Required, not optional. An `AgentService | None = None` would make a
+        # branch no production path reaches, and a branch nothing reaches is
+        # the measured-zero shape this repo repairs by deleting.
+        self.agent = agent
+        self._route = MANUAL
         self._step = 0
-        self._tools: set[str] = set(_DEFAULT_TOOLS)
         self._credentials = True
+        #: What the session wrote, once one has run. Read on the drop step and
+        #: by `_create`; empty until a session comes back with something.
+        self._drop_text = ""
 
-    # -- the four steps -------------------------------------------------------
+    # -- which route, and where in it -----------------------------------------
+
+    @property
+    def _steps(self) -> tuple[_Step, ...]:
+        return _ROUTES[self._route]
+
+    @property
+    def _here(self) -> _Step:
+        return self._steps[self._step]
+
+    # -- the steps ------------------------------------------------------------
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog dialog-wide"):
@@ -96,6 +159,8 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
                 yield from self._recipe_step()
                 yield from self._run_step()
                 yield from self._review_step()
+                yield from self._brief_step()
+                yield from self._drop_step()
             # Always present, empty when there is nothing wrong: a label that
             # appears and disappears moves the buttons out from under the mouse.
             yield Label("", id="wizard-error", classes="field-error")
@@ -105,10 +170,9 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
                 yield Button("Next", variant="primary", id="btn-wizard-next")
 
     def _name_step(self) -> ComposeResult:
-        with Vertical(id="wizard-step-0", classes="wizard-step"):
+        with Vertical(id="wizard-step-name", classes="wizard-step"):
             yield Label(
-                f"A directory under {self.discovery.root}, holding a "
-                f"Containerfile, a {CONFIG_NAME} and a workspaces/ folder.",
+                f"A directory under {self.discovery.root}.",
                 classes="field-hint",
             )
             with Horizontal(classes="actions-row"):
@@ -122,42 +186,60 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
                 yield Label("First workspace", classes="field-label")
                 yield Input(placeholder="optional", id="input-wizard-workspace")
             yield Label(
-                "A workspace is one checkout. The Launch page makes more; one "
-                "here means there is something to launch straight away.",
+                "One checkout. The Launch page makes more.",
                 classes="field-hint",
+            )
+            # The fork is here rather than on a screen of its own: one extra
+            # screen on the manual route would be a click every reader pays for
+            # to be told about a route most of them are not taking. The refusal
+            # is named under the chips, which is before the brief either way.
+            yield Label("How it gets filled in", classes="field-label")
+            with Horizontal(classes="actions-row"):
+                yield Button(
+                    self._chip_label("choose it myself", True),
+                    variant="success",
+                    classes="chip",
+                    id="btn-wizard-route-manual",
+                )
+                yield Button(
+                    self._chip_label("create with AI", False),
+                    classes="chip",
+                    id="btn-wizard-route-ai",
+                    disabled=self._agent_reason() is not None,
+                )
+            yield Static(
+                self._agent_reason() or "",
+                id="wizard-route-reason",
+                classes="field-warning",
             )
 
     def _recipe_step(self) -> ComposeResult:
-        with Vertical(id="wizard-step-1", classes="wizard-step"):
+        with Vertical(id="wizard-step-image", classes="wizard-step"):
             yield Label(
-                "These become the generated block in the Containerfile, "
-                f"rendered from {CONFIG_NAME} and re-rendered whenever an "
-                "answer changes.",
+                f"These render the generated block, from {CONFIG_NAME}.",
                 classes="field-hint",
             )
             with Horizontal(classes="actions-row"):
                 yield Label("Base image", classes="field-label")
-                yield Input(
+                # The same list the answers window offers, for the same
+                # reason -- see `format.base_options`. A new environment has
+                # no file to disagree with, so these are the supported bases
+                # and nothing else.
+                yield Select(
+                    base_options(DEFAULT_BASE_IMAGE),
                     value=DEFAULT_BASE_IMAGE,
-                    placeholder=DEFAULT_BASE_IMAGE,
-                    id="input-wizard-base",
+                    allow_blank=False,
+                    id="select-wizard-base",
                 )
-            yield Label("Tool sets", classes="field-label")
-            with Horizontal(classes="actions-row"):
-                for name in TOOL_SETS:
-                    yield Button(
-                        self._chip_label(name, name in self._tools),
-                        variant="success" if name in self._tools else "default",
-                        classes="tool-chip",
-                        name=name,
-                    )
+            # The width of the window, and not the column the base shares:
+            # this is the only question here whose answer is a list somebody
+            # has to be able to read back.
+            yield Label("Extra apt packages", classes="field-label")
+            yield Input(placeholder="comma separated", id="input-wizard-apt")
             yield Static("", id="wizard-packages", classes="field-hint")
-            with Horizontal(classes="actions-row"):
-                yield Label("Extra apt packages", classes="field-label")
-                yield Input(placeholder="comma separated", id="input-wizard-apt")
 
     def _run_step(self) -> ComposeResult:
-        with Vertical(id="wizard-step-2", classes="wizard-step"):
+        with Vertical(id="wizard-step-run", classes="wizard-step"):
             with Horizontal(classes="actions-row"):
                 yield Label("Container user", classes="field-label")
                 yield Input(
@@ -165,9 +247,8 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
                     id="input-wizard-user",
                 )
             yield Label(
-                "The user you are inside the container. Its uid is your uid on "
-                "this machine, so files in /workspace belong to you on both "
-                "sides -- which is why the uid is not stored.",
+                "Who you are inside the container; its uid is yours, so "
+                "/workspace files stay yours.",
                 classes="field-hint",
             )
             yield Label("Credentials", classes="field-label")
@@ -175,15 +256,13 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
                 yield Button(
                     self._chip_label("mount credentials", self._credentials),
                     variant="success" if self._credentials else "default",
-                    classes="tool-chip",
+                    classes="chip",
                     id="btn-wizard-credentials",
                 )
             yield Label(
                 "Mounts "
                 + ", ".join(f"~/{name}" for name in CREDENTIAL_DIRS)
-                + " when they exist, so Claude Code and the Gemini CLI find "
-                "the sign-in you already have. This is the only place in "
-                "devpods that sets it.",
+                + " so Claude Code and the Gemini CLI find your sign-in.",
                 classes="field-hint",
             )
             yield Label("One mount, optional", classes="field-label")
@@ -197,20 +276,54 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
                 yield Label("Options", classes="field-label")
                 yield Input(value="z", placeholder="z", id="input-wizard-options")
             yield Label(
-                "Stored as written, expanded at launch. The Mounts page is "
-                "where the rest are added and where one that cannot be "
-                "expanded is reported.",
+                "Stored as written, expanded at launch. More on the Mounts page.",
                 classes="field-hint",
             )
 
     def _review_step(self) -> ComposeResult:
-        with Vertical(id="wizard-step-3", classes="wizard-step"):
+        with Vertical(id="wizard-step-review", classes="wizard-step"):
             yield Label(
-                "Nothing has been written yet. Create makes the directory, "
-                "both files and the workspace.",
+                "Create makes the directory, both files and the workspace.",
                 classes="field-hint",
             )
             yield Static("", id="wizard-review")
+
+    def _brief_step(self) -> ComposeResult:
+        with Vertical(id="wizard-step-brief", classes="wizard-step"):
+            yield Label(
+                f"devpods owns the generated block, from {CONFIG_NAME}; the agent "
+                "writes the lines below it.",
+                classes="field-hint",
+            )
+            # Stated, not asked again: this route never shows the image or run
+            # steps, so these are the defaults the hidden widgets still hold,
+            # and the answers window is where they change afterwards.
+            yield Static("", id="wizard-brief-base", classes="field-hint")
+            yield Label("What this environment is for", classes="field-label")
+            # One line, not a `TextArea`: this is the seed the session starts
+            # from, and the conversation is where the detail goes. A widget
+            # that eats Enter would also break the wizard's own contract that
+            # Enter advances.
+            yield Input(
+                placeholder="what this environment is for",
+                id="input-wizard-wanted",
+            )
+
+    def _drop_step(self) -> ComposeResult:
+        with Vertical(id="wizard-step-drop", classes="wizard-step"):
+            yield Label(
+                f"devpods steps aside, the session runs here, and {OUT_TARGET} is "
+                "read when it exits.",
+                classes="field-hint",
+            )
+            yield Static("", id="wizard-drop-state")
+            with Horizontal(classes="actions-row"):
+                yield Button(
+                    "Start session",
+                    variant="primary",
+                    classes="chip",
+                    id="btn-wizard-session",
+                )
 
     # -- which step is showing ------------------------------------------------
 
@@ -218,24 +331,34 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         self._show_step()
 
     def _show_step(self) -> None:
-        for index in range(len(_STEPS)):
-            self.query_one(f"#wizard-step-{index}").display = index == self._step
+        here = self._here
+        for step in _ALL_STEPS:
+            self.query_one(f"#wizard-step-{step.id}").display = step is here
         self.query_one("#wizard-title", Label).update(
-            f"New environment — {_STEPS[self._step]} "
-            f"({self._step + 1} of {len(_STEPS)})"
+            f"New environment — {here.title} "
+            f"({self._step + 1} of {len(self._steps)})"
         )
         self.query_one("#btn-wizard-back", Button).disabled = self._step == 0
-        last = self._step == len(_STEPS) - 1
+        last = self._step == len(self._steps) - 1
         next_button = self.query_one("#btn-wizard-next", Button)
         next_button.label = "Create" if last else "Next"
         next_button.variant = "success" if last else "primary"
         self._say(None)
-        if self._step == 0:
+        if here is _NAME:
             self._echo_name()
-        elif self._step == 1:
+        elif here is _IMAGE:
             self.query_one("#wizard-packages", Static).update(self._packages_line())
-        elif last:
+        elif here is _REVIEW:
             self.query_one("#wizard-review", Static).update(self._review())
+        elif here is _BRIEF:
+            spec = self._spec()
+            self.query_one("#wizard-brief-base", Static).update(
+                f"Base {spec.base}; container user "
+                f"{spec.container_user or 'dev'}. The answers window can change "
+                "either afterwards."
+            )
+        elif here is _DROP:
+            self.query_one("#wizard-drop-state", Static).update(self._drop_line())
         self._focus_first()
 
     def _focus_first(self) -> None:
@@ -247,7 +370,7 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         anything else typed would go into a hidden field. On the step whose
         only control is a button, the button is what the cursor should be on.
         """
-        inputs = self.query_one(f"#wizard-step-{self._step}").query(Input)
+        inputs = self.query_one(f"#wizard-step-{self._here.id}").query(Input)
         if inputs:
             inputs.first().focus()
         else:
@@ -280,6 +403,60 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
     def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "input-wizard-name":
             self._echo_name()
+        # The packages line is what the box is for: it says what the answer
+        # adds to the four that arrive whatever is typed.
+        elif event.input.id == "input-wizard-apt":
+            self.query_one("#wizard-packages", Static).update(self._packages_line())
+
+    # -- the agent route ------------------------------------------------------
+
+    def _agent_reason(self) -> str | None:
+        """Why the AI route is not available, or None.
+
+        Asked while the name step is composed, so the chip is drawn disabled
+        with the reason beside it rather than offered and then refused -- and
+        the reason names the next thing to do, which is on the Agent page.
+        """
+        return self.agent.readiness().reason
+
+    def _brief(self) -> SessionBrief:
+        """What the session is for. The target is the directory that will be made."""
+        directory = workspace_dirname(self._field("input-wizard-name"))
+        return SessionBrief(
+            envs=[env.name for env in self.discovery.environments()],
+            target=directory,
+            new_environment=True,
+            wanted=self._field("input-wizard-wanted"),
+            block=render(self._spec()),
+        )
+
+    def _drop_line(self) -> str:
+        """What the drop step says: the command before, the result after."""
+        directory = workspace_dirname(self._field("input-wizard-name"))
+        if self._drop_text:
+            return (
+                f"{len(self._drop_text.splitlines())} line(s) came back for "
+                f"{directory}."
+            )
+        argv, reason = self.agent.session_command(self._brief())
+        if reason is not None:
+            return reason
+        return shlex.join(argv)
+
+    def _start_session(self) -> None:
+        """Hand over the terminal, then read the drop for this environment."""
+        brief = self._brief()
+        outcome, _ = self.agent.start(self.app, brief)
+        drop = self.agent.drop_for(brief.target)
+        self._drop_text = drop.text if drop is not None else ""
+        if not outcome.ok and not self._drop_text:
+            self._say(outcome.message)
+        else:
+            self.notify(
+                outcome.message,
+                severity="information" if outcome.ok else "warning",
+            )
+        self._show_step()
 
     # -- reading the answers back --------------------------------------------
 
@@ -296,15 +473,16 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         return [item for item in raw.replace(",", " ").split() if item]
 
     def _spec(self) -> EnvironmentSpec:
-        """The answers as the record that gets written. One reader of the form."""
+        """The answers as the record that gets written. One reader of the form.
+
+        No branch for the route, and that is the payoff of composing every step
+        once: the agent route never shows the image or run steps, so what this
+        reads from them is the defaults they were composed with.
+        """
         spec = EnvironmentSpec(
             container_user=self._field("input-wizard-user"),
             auto_mount_credentials=self._credentials,
-            base=self._field("input-wizard-base") or DEFAULT_BASE_IMAGE,
-            # In the order the chips are drawn rather than the order they were
-            # clicked, so two environments asked for the same sets get the same
-            # file and a diff between them says something.
-            tools=[name for name in TOOL_SETS if name in self._tools],
+            base=str(self.query_one("#select-wizard-base", Select).value),
             apt_packages=self._listed(self._field("input-wizard-apt")),
         )
         source = self._field("input-wizard-source")
@@ -328,7 +506,6 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
             f"{'Directory':<18}{self.discovery.root / directory}",
             f"{'Image it builds':<18}{image_name(directory)}",
             f"{'Base':<18}{spec.base}",
-            f"{'Tool sets':<18}{', '.join(spec.tools) or '—'}",
             f"{'Extra packages':<18}{', '.join(spec.apt_packages) or '—'}",
             f"{'Container user':<18}{spec.container_user or 'dev (the default)'}",
             f"{'Credentials':<18}{'mounted when present' if spec.auto_mount_credentials else 'not mounted'}",
@@ -346,11 +523,19 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         a name that is taken is worth knowing before three more screens of
         answers, and `create_environment` would refuse it anyway -- after the
         reader had typed everything else.
+
+        Dispatched on the step's **id**. Never on its index: the two routes are
+        different lengths, so an index means a different question on each.
         """
-        if self._step == 0:
+        here = self._here
+        if here is _NAME:
             return self._name_problem()
-        if self._step == 2:
+        if here is _RUN:
             return self._mount_problem()
+        if here is _BRIEF:
+            return self._brief_problem()
+        if here is _DROP:
+            return self._drop_problem()
         return None
 
     def _name_problem(self) -> str | None:
@@ -360,6 +545,12 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         directory = workspace_dirname(typed)
         if not directory or directory.strip("._-") == "":
             return f"{typed!r} has nothing in it a directory can be named after"
+        # devpods' own, and the only place that is refused: `create_environment`
+        # deliberately has no such check, because making exactly that directory
+        # is `AgentService.ensure_environment`'s job.
+        reserved = reserved_name_problem(directory)
+        if reserved is not None:
+            return reserved
         # `resolve` matches case-insensitively, so a vault holding `TUI-dev`
         # must refuse `tui-dev`: both would resolve to the same environment and
         # the second create would fail on a directory that exists.
@@ -382,6 +573,26 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
             # Refused here rather than by podman, which takes a relative target
             # as a named volume and mounts something else entirely.
             return "The target has to be an absolute path inside the container"
+        return None
+
+    def _brief_problem(self) -> str | None:
+        if not self._field("input-wizard-wanted"):
+            return "Say what this environment is for"
+        return None
+
+    def _drop_problem(self) -> str | None:
+        """Refuse Create until a session has written something.
+
+        Named with the path, because the usual cause is a session that talked
+        about a recipe and did not write one -- and the fix is to start another
+        and say so.
+        """
+        if not self._drop_text:
+            directory = workspace_dirname(self._field("input-wizard-name"))
+            return (
+                f"Nothing came back yet. The session writes {OUT_TARGET}/"
+                f"{directory}/{DROP_RECIPE}."
+            )
         return None
 
     # -- the controls ---------------------------------------------------------
@@ -409,22 +620,47 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         elif button.id == "btn-wizard-credentials":
             self._credentials = not self._credentials
             self._restyle(button, self._credentials, "mount credentials")
-        elif "tool-chip" in button.classes and button.name:
-            self._tools.symmetric_difference_update({button.name})
-            self._restyle(button, button.name in self._tools, button.name)
-            self.query_one("#wizard-packages", Static).update(self._packages_line())
+        elif button.id == "btn-wizard-route-manual":
+            self._choose_route(MANUAL)
+        elif button.id == "btn-wizard-route-ai":
+            self._choose_route(AI)
+        elif button.id == "btn-wizard-session":
+            self._start_session()
+
+    def _choose_route(self, route: str) -> None:
+        """Switch which questions come next. Only reachable from the first step.
+
+        `_step` goes back to zero rather than being kept: both routes start on
+        the name step, so zero is where the reader already is, and an index into
+        a route that just changed length would mean a different screen.
+        """
+        if route == self._route:
+            return
+        self._route = route
+        self._step = 0
+        self._restyle(
+            self.query_one("#btn-wizard-route-manual", Button),
+            route == MANUAL,
+            "choose it myself",
+        )
+        self._restyle(
+            self.query_one("#btn-wizard-route-ai", Button),
+            route == AI,
+            "create with AI",
+        )
+        self._show_step()
 
     def _restyle(self, button: Button, on: bool, name: str) -> None:
         button.label = self._chip_label(name, on)
         button.variant = "success" if on else "default"
 
     def _packages_line(self) -> str:
-        """What the tool sets and the extra packages add up to.
+        """Everything the block will install, the four standing ones included.
 
-        Shown because the sets are named after intentions rather than packages,
-        and `ALWAYS_INSTALL` is in there too: a reader who does not know that
-        `git` arrives whatever they tick would ask for it again in the box
-        below, which is how `apt_packages` fills up with things it did not need.
+        Shown because `ALWAYS_INSTALL` is in there too: a reader who does not
+        know that `git` arrives whatever they type would ask for it again in
+        the box above, which is how `apt_packages` fills up with things it did
+        not need.
         """
         return "Installs: " + ", ".join(packages_for(self._spec()))
 
@@ -433,17 +669,27 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         if problem is not None:
             self._say(problem)
             return
-        if self._step < len(_STEPS) - 1:
+        if self._step < len(self._steps) - 1:
             self._step += 1
             self._show_step()
             return
         self._create()
 
     def _create(self) -> None:
+        spec = self._spec()
+        recipe: str | None = None
+        if self._route == AI:
+            # Through `applied_recipe`, so the block that lands is devpods'
+            # however faithfully the session copied one.
+            recipe, reason = applied_recipe(self._drop_text, spec)
+            if reason is not None:
+                self._say(reason)
+                return
         outcome, environment = self.discovery.set_up_environment(
             self._field("input-wizard-name"),
-            self._spec(),
+            spec,
             self._field("input-wizard-workspace"),
+            recipe=recipe,
         )
         if not outcome.ok or environment is None:
             # Stays open: the answers are still on the screens behind this

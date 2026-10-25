@@ -34,7 +34,7 @@ from textual.widgets import Button, DataTable, Input, Label, RichLog
 
 from devpods.core.models import RegistryHit
 from devpods.services.engine import PodmanService
-from devpods.ui.format import or_dash, truncate
+from devpods.ui.format import NO_PODMAN, or_dash, truncate
 from devpods.ui.views.base import DevpodsView
 from devpods.ui.widgets.status_card import StatusCard
 from devpods.ui.widgets.stream_log import StreamLog
@@ -79,19 +79,13 @@ class RegistryView(DevpodsView):
         if not state.available:
             with StatusCard("Podman is not available"):
                 yield Label(or_dash(state.unavailable_reason), classes="field-error")
-                yield Label(
-                    "A registry search is podman asking the registries it is "
-                    "configured for. Install podman with `sudo apt install "
-                    "podman`, then press r to look again.",
-                    classes="field-hint",
-                )
+                yield Label(NO_PODMAN, classes="field-hint")
                 yield Button("Look again", variant="primary", id="btn-engine-recheck")
             return
 
         with StatusCard("Search"):
             yield Label(
-                "Asks the registries in /etc/containers/registries.conf, over "
-                "the network. A name here is a repository, not a tag.",
+                "Searches the registries in /etc/containers/registries.conf.",
                 classes="field-hint",
             )
             with Horizontal(classes="actions-row"):
@@ -113,17 +107,13 @@ class RegistryView(DevpodsView):
                 )
             elif not self._hits:
                 yield Label(
-                    f"No image called {self._term!r} in the configured "
-                    "registries. A registry that is not in registries.conf is "
-                    "not searched, however well known it is.",
+                    f"No image called {self._term!r} in the configured registries.",
                     classes="field-warning",
                 )
             else:
                 yield DataTable(id="table-hits", cursor_type="row")
                 yield Label(
-                    f"Pulling takes :{_IMPLIED_TAG} -- search answers with "
-                    "repositories, so that is the tag a bare name means. The "
-                    "highlighted row is the one that gets pulled.",
+                    f"Pulls the highlighted row at :{_IMPLIED_TAG}.",
                     classes="field-hint",
                 )
                 with Horizontal(classes="actions-row"):
@@ -138,6 +128,7 @@ class RegistryView(DevpodsView):
             with StatusCard("Pull log"):
                 yield RichLog(id="log-pull", highlight=False, markup=False, wrap=False)
                 with Horizontal(classes="actions-row"):
+                    yield Button("Copy log", id="btn-pull-copy")
                     yield Button(
                         "Cancel pull",
                         variant="error",
@@ -145,8 +136,7 @@ class RegistryView(DevpodsView):
                         disabled=not self._log.running,
                     )
                 yield Label(
-                    "A pulled image appears on the Local page, and can be set "
-                    "as an environment's base image from there.",
+                    "A pulled image appears on the Local page.",
                     classes="field-hint",
                 )
 
@@ -190,6 +180,8 @@ class RegistryView(DevpodsView):
             self._search(self._field())
         elif button_id == "btn-hit-pull":
             self._start_pull()
+        elif button_id == "btn-pull-copy":
+            self._log.copy()
         elif button_id == "btn-pull-cancel":
             self._log.cancel()
 

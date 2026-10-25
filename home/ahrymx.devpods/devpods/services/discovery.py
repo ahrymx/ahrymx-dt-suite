@@ -17,6 +17,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from devpods.core.agent import is_agent_env
 from devpods.core.config import read_spec, spec_to_toml
 from devpods.core.containerfile import new_file
 from devpods.core.models import Environment, EnvironmentSpec, Outcome
@@ -87,6 +88,7 @@ class DiscoveryService:
                     has_toml=source == "toml",
                     has_legacy_conf=(child / LEGACY_CONFIG_NAME).is_file(),
                     workspaces=self._read_workspaces(child),
+                    reserved=is_agent_env(child.name),
                 )
             )
 
@@ -247,6 +249,8 @@ class DiscoveryService:
         name: str,
         spec: EnvironmentSpec,
         workspace: str = "",
+        *,
+        recipe: str | None = None,
     ) -> tuple[Outcome, Environment | None]:
         """Everything it takes for a new environment to be ready to build.
 
@@ -265,8 +269,20 @@ class DiscoveryService:
         workspaces as its day job -- so the reason is carried in `detail` and
         the outcome stays ok. Failing here would send the reader looking for an
         environment that exists.
+
+        **`recipe` is for a recipe somebody else wrote.** Left out, the file is
+        rendered from `spec` as it always was. Passed, it is written verbatim,
+        which is how an agent session's revision and devpods' own agent recipe
+        both get here -- and the caller owns making it safe first:
+        `core.agent.applied_recipe` is what puts a session's text through
+        `rerendered`, so devpods' block is the one that ships.
         """
-        created = self.create_environment(name, new_file(spec), spec_to_toml(spec))
+        text = new_file(spec) if recipe is None else recipe
+        if not text.strip():
+            # Caught here rather than written: an empty Containerfile makes a
+            # directory discovery lists and no page can build.
+            return Outcome(ok=False, message="that recipe has nothing in it"), None
+        created = self.create_environment(name, text, spec_to_toml(spec))
         if not created.ok:
             return created, None
 

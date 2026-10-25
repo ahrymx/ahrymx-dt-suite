@@ -16,8 +16,8 @@ never a moment when the page is showing fields and a block at the same time.
 What is **not** here is the run half -- the container user's mounts and whether
 credentials are mounted -- which belongs to the Mounts page, and the mounts
 list, which is edited a row at a time there. So the dialog is handed the spec it
-is editing and returns a copy with only its own three fields and the tool sets
-replaced: nothing it does not ask about can be lost by saving it.
+is editing and returns a copy with only its own three fields replaced:
+nothing it does not ask about can be lost by saving it.
 """
 
 from __future__ import annotations
@@ -28,15 +28,16 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Input, Label, Static
+from textual.widgets import Button, Input, Label, Select, Static
 
-from devpods.core.containerfile import TOOL_SETS, packages_for, unknown_tool_sets
-from devpods.core.models import DEFAULT_BASE_IMAGE, EnvironmentSpec
+from devpods.core.containerfile import packages_for
+from devpods.core.models import EnvironmentSpec
 from devpods.core.paths import CONFIG_NAME
+from devpods.ui.format import base_options
 
 
 class AnswersDialog(ModalScreen[EnvironmentSpec | None]):
-    """Base image, container user, apt packages and tool sets. Nothing else."""
+    """Base image, container user and apt packages. Nothing else."""
 
     BINDINGS: ClassVar[list[Binding]] = [
         Binding("escape", "cancel", "Cancel", show=False),
@@ -48,7 +49,6 @@ class AnswersDialog(ModalScreen[EnvironmentSpec | None]):
         # A deep copy: the caller's environment record is what the page is
         # drawn from, and a cancelled dialog must leave it as it was.
         self._spec = spec.model_copy(deep=True)
-        self._tools: set[str] = set(self._spec.tools)
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="dialog dialog-wide"):
@@ -57,16 +57,19 @@ class AnswersDialog(ModalScreen[EnvironmentSpec | None]):
             )
             with VerticalScroll(classes="dialog-body"):
                 yield Label(
-                    f"Stored in {CONFIG_NAME}. The generated block is rendered "
-                    "from these, which is why nothing edits the block directly.",
+                    f"Stored in {CONFIG_NAME}; the generated block is rendered from these.",
                     classes="field-hint",
                 )
                 with Horizontal(classes="actions-row"):
                     yield Label("Base image", classes="field-label")
-                    yield Input(
+                    # A list and not a field: the generated block installs
+                    # with apt, so a base devpods has no template for is a
+                    # build that fails on the block's first RUN.
+                    yield Select(
+                        base_options(self._spec.base),
                         value=self._spec.base,
-                        id="input-answers-base",
-                        placeholder=DEFAULT_BASE_IMAGE,
+                        allow_blank=False,
+                        id="select-answers-base",
                     )
                 with Horizontal(classes="actions-row"):
                     yield Label("Container user", classes="field-label")
@@ -75,59 +78,33 @@ class AnswersDialog(ModalScreen[EnvironmentSpec | None]):
                         id="input-answers-user",
                         placeholder="your username inside the container",
                     )
-                with Horizontal(classes="actions-row"):
-                    yield Label("Extra apt packages", classes="field-label")
-                    yield Input(
-                        value=", ".join(self._spec.apt_packages),
-                        id="input-answers-apt",
-                        placeholder="comma separated",
-                    )
-                yield Label("Tool sets", classes="field-label")
-                with Horizontal(classes="actions-row"):
-                    for name in TOOL_SETS:
-                        yield Button(
-                            self._chip_label(name),
-                            variant="success" if name in self._tools else "default",
-                            classes="tool-chip",
-                            name=name,
-                        )
-                # Ticking a set changes what gets installed, and the count is
-                # the only visible consequence inside the dialog -- the block
-                # itself is on the page behind it.
+                # The one question with no fixed set of answers, so it gets
+                # the width of the window rather than the column the two
+                # fields above share: a package list is long, and a list that
+                # scrolls sideways in a 36-column box cannot be read back.
+                yield Label("Extra apt packages", classes="field-label")
+                yield Input(
+                    value=", ".join(self._spec.apt_packages),
+                    id="input-answers-apt",
+                    placeholder="comma separated",
+                )
+                # What the list comes to, counted as it is typed -- the block
+                # itself is on the page behind this window.
                 yield Static("", id="answers-packages", classes="field-hint")
-                unknown = unknown_tool_sets(self._spec)
-                if unknown:
-                    yield Label(
-                        f"{CONFIG_NAME} names tool set(s) devpods does not "
-                        f"define: {', '.join(unknown)}. They install nothing, "
-                        f"and unticking them here drops them. Known sets: "
-                        f"{', '.join(TOOL_SETS)}.",
-                        classes="field-warning",
-                    )
             with Horizontal(classes="actions-row"):
                 yield Button("Cancel", id="btn-answers-cancel")
                 yield Button("Save", variant="primary", id="btn-answers-save")
 
     def on_mount(self) -> None:
         self._refresh_packages()
-        self.query_one("#input-answers-base", Input).focus()
-
-    def _chip_label(self, name: str) -> str:
-        """The tick is in the label, not only in the colour.
-
-        A `variant` is the whole of the state on the page this came from,
-        because the page rebuilt and the chips were composed again. Here they
-        are toggled in place and both halves are set, which also gives the
-        state a name a test can read.
-        """
-        return f"{'✓ ' if name in self._tools else ''}{name}"
+        self.query_one("#select-answers-base", Select).focus()
 
     def _refresh_packages(self) -> None:
         """Say how many apt packages the answers now come to.
 
         Read off a spec built from the fields as they stand, not off the record
-        the dialog was opened with: the point of the line is to answer the tick
-        that just happened.
+        the dialog was opened with: the point of the line is to answer the
+        keystroke that just happened.
         """
         spec = self._harvest()
         self.query_one("#answers-packages", Static).update(
@@ -145,36 +122,31 @@ class AnswersDialog(ModalScreen[EnvironmentSpec | None]):
         build answers cannot drop the run ones.
         """
         spec = self._spec.model_copy(deep=True)
-        # An emptied base field is the default rather than an empty FROM: a
-        # Containerfile whose base is "" does not build, and a field somebody
-        # cleared is a question they meant to re-answer, not an instruction.
-        spec.base = self._field("input-answers-base") or DEFAULT_BASE_IMAGE
+        # No `or DEFAULT_BASE_IMAGE` any more, and no empty-field case to
+        # answer: a `Select` with `allow_blank=False` has one of its own rows
+        # as its value or it does not exist.
+        spec.base = str(self.query_one("#select-answers-base", Select).value)
         spec.container_user = self._field("input-answers-user")
         spec.apt_packages = [
             part.strip()
             for part in self._field("input-answers-apt").split(",")
             if part.strip()
         ]
-        # Drawing order, not the set's: `tools` is written to a file somebody
-        # reads, and a list that reorders itself every save is a diff per save.
-        spec.tools = [name for name in TOOL_SETS if name in self._tools]
         return spec
 
     def action_cancel(self) -> None:
         self.dismiss(None)
 
+    def on_input_changed(self, event: Input.Changed) -> None:
+        # The count is the only consequence of this field that is visible
+        # without closing the window, so it answers the keystroke rather than
+        # waiting for the save.
+        if event.input.id == "input-answers-apt":
+            self._refresh_packages()
+
     def on_button_pressed(self, event: Button.Pressed) -> None:
         event.stop()
-        if event.button.has_class("tool-chip") and event.button.name:
-            name = event.button.name
-            if name in self._tools:
-                self._tools.discard(name)
-            else:
-                self._tools.add(name)
-            event.button.variant = "success" if name in self._tools else "default"
-            event.button.label = self._chip_label(name)
-            self._refresh_packages()
-        elif event.button.id == "btn-answers-save":
+        if event.button.id == "btn-answers-save":
             self.dismiss(self._harvest())
         elif event.button.id == "btn-answers-cancel":
             self.dismiss(None)

@@ -41,6 +41,7 @@ from textual.containers import Horizontal
 from textual.message import Message
 from textual.widgets import Button, DataTable, Label
 
+from devpods.core.agent import AGENT_MARK
 from devpods.core.models import Environment
 from devpods.ui.widgets.status_card import StatusCard
 
@@ -69,7 +70,14 @@ def config_label(env: Environment) -> str:
 #: The columns worth sharing. A page builds its own tuple from these plus
 #: whatever only it can answer, so the first column is the same everywhere and
 #: the rest say what that page is for.
-NAME: Column = ("Environment", lambda env: env.name)
+#: devpods' own environment is marked here rather than per page, so one edit
+#: marks it on Launch, the Containerfile page and Mounts at once. It costs no
+#: column width, and the row's key is still the real name -- `add_row` keys on
+#: `env.name`, which is what selection resolves through.
+NAME: Column = (
+    "Environment",
+    lambda env: f"{env.name} ({AGENT_MARK})" if env.reserved else env.name,
+)
 RECIPE: Column = ("Recipe", lambda env: env.recipe_name)
 WORKSPACES: Column = ("Workspaces", lambda env: str(len(env.workspaces)))
 MOUNTS: Column = ("Mounts", lambda env: str(len(env.spec.mounts)))

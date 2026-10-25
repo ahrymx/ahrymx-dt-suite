@@ -335,7 +335,7 @@ async def test_the_card_says_how_many_images_and_how_much_disk(root):
         text = page_text(view)
         assert "3 image(s)" in text
         assert "494 MB on disk" in text
-        assert "1 of them dangling" in text
+        assert "1 dangling" in text
 
 
 async def test_no_images_says_where_one_comes_from(root):
@@ -343,7 +343,7 @@ async def test_no_images_says_where_one_comes_from(root):
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
         text = page_text(view)
-        assert "no images yet" in text
+        assert "No images yet" in text
         assert "Launch" in text and "Registry" in text
         assert len(view.query("#table-images")) == 0
         # No base card either: there is no image to set as one.

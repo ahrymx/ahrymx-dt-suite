@@ -37,8 +37,27 @@ Phase-3 numbers: a count is a fact about a suite at a moment.
     engine.py: empty stdout treated as unreadable JSON             1
     engine.py: prune accepts any kind                              1
     engine.py: ps State compared case-sensitively                  1
-    engine.py: remote_digest stops naming skopeo                   1
     engine.py: _load_state stops asking shutil.which               0
+
+Round 7's six were measured against that round's suite -- **796 passing**, the
+same suite less `test_installer.py`:
+
+    engine.py: container_stats drops --no-stream                  15
+    engine.py: _opt_percent keeps the percent sign                 6
+    engine.py: a stats refusal is an empty list, not a reason      5
+    engine.py: _split_pair keeps the slash in the left half         4
+    engine.py: _opt_bytes answers 0 instead of None                2
+    engine.py: _first defaults instead of skipping empties          1
+
+**The 15 is honest about the wrong thing, and worth reading as a warning.**
+`--no-stream` matters because `podman stats` without it never exits -- it
+repaints a table until something kills it, and this read is synchronous. No
+test can reach that: `CannedPodman` answers from a table and nothing here
+starts a process. What the 15 measures is that the fake files its answer under
+the full argv, so dropping the flag means no canned answer and every statistics
+test loses its figures. That is a real signal about a real spelling, but it is
+not the hang -- which is why `check.sh` asserts the flag in the source as well,
+and why that rule has a measured row of its own.
 
 **The zero is on record rather than repaired.** `_load_state` asking
 `shutil.which` is genuinely redundant: `_run` asks the same question before
@@ -54,7 +73,7 @@ from __future__ import annotations
 import subprocess
 
 import pytest
-from fake_podman import CannedPodman, StreamingPodman, fixture
+from fake_podman import STATS_KEY, CannedPodman, StreamingPodman, fixture
 
 import devpods.services.engine as engine_module
 from devpods.services.engine import PodmanService, _bytes_from, _Ran, _when
@@ -368,59 +387,122 @@ def test_image_id_and_digest_strip_the_trailing_newline():
     assert service.image_digest("x") == ("sha256:def", None)
 
 
-# -- freshness ---------------------------------------------------------------
+# -- container statistics ----------------------------------------------------
+#
+# Two shapes, both real, and that is why there is a reader rather than a
+# `.get()`: `podman stats --format json` writes humanised STRINGS with the
+# paired figures slash-separated (`"310MB / 31.2GB"`), and the struct behind it
+# gives separate numeric fields. There is no podman on this box to settle which
+# one a given version emits, so both are parsed and both are pinned here.
 
 
-def test_without_skopeo_the_reason_names_the_tool_to_install(monkeypatch):
-    # A freshness page showing "unknown" for every environment with no reason
-    # is indistinguishable from one that is broken.
-    monkeypatch.setattr(engine_module.shutil, "which", lambda name: None)
-    service = CannedPodman({"manifest inspect": _Ran(ok=False, reason="no such host")})
-    digest, reason = service.remote_digest("debian:trixie-slim")
-    assert digest == ""
-    assert "skopeo" in (reason or "")
-    assert "no such host" in (reason or "")
+CLI_STATS = """[
+  {
+    "id": "aa11bb22cc33",
+    "name": "devpod-env-a-my_project",
+    "cpu_percent": "2.40%",
+    "mem_usage": "310MB / 31.2GB",
+    "mem_percent": "0.99%",
+    "net_io": "4.1kB / 2kB",
+    "block_io": "0B / 8.19kB",
+    "pids": "18"
+  }
+]"""
+
+API_STATS = """[
+  {
+    "ID": "aa11bb22cc33",
+    "Name": "devpod-env-a-my_project",
+    "CPU": 2.4,
+    "MemUsage": 310000000,
+    "MemLimit": 31200000000,
+    "MemPerc": 0.99,
+    "NetInput": 4100,
+    "NetOutput": 2000,
+    "BlockInput": 0,
+    "BlockOutput": 8190,
+    "PIDs": 18
+  }
+]"""
 
 
-def test_podman_manifest_inspect_answers_when_it_can(monkeypatch):
-    monkeypatch.setattr(engine_module.shutil, "which", lambda name: None)
-    service = CannedPodman({"manifest inspect": '{"digest": "sha256:aaa"}'})
-    assert service.remote_digest("debian:trixie-slim") == ("sha256:aaa", None)
+def test_the_sample_is_taken_once_and_not_streamed():
+    """`--no-stream` is the whole reason this can be a synchronous read.
+
+    Without it `podman stats` never exits: it repaints a table until it is
+    interrupted. A page that called this would not paint, ever.
+    """
+    service = CannedPodman({STATS_KEY: CLI_STATS})
+    rows, reason = service.container_stats()
+    assert reason is None
+    assert rows and rows[0].name == "devpod-env-a-my_project"
+    assert service.calls[-1][:3] == ["stats", "--no-stream", "--format"]
 
 
-def test_a_manifest_with_no_digest_still_says_to_install_skopeo(monkeypatch):
-    monkeypatch.setattr(engine_module.shutil, "which", lambda name: None)
-    service = CannedPodman({"manifest inspect": '{"schemaVersion": 2}'})
-    digest, reason = service.remote_digest("x")
-    assert digest == ""
-    assert "skopeo" in (reason or "")
+@pytest.mark.parametrize("document", [CLI_STATS, API_STATS])
+def test_both_documented_shapes_read_to_the_same_figures(document):
+    """The humanised strings and the numeric fields mean one reading."""
+    rows, reason = CannedPodman({STATS_KEY: document}).container_stats()
+    assert reason is None
+    row = rows[0]
+    assert row.cpu_percent == 2.4
+    assert row.mem_percent == 0.99
+    assert row.pids == 18
+    # The humanised form rounds -- `8.19kB` is not 8190 bytes -- so the two
+    # shapes are compared at the precision the printed one actually carries.
+    assert row.mem_bytes == 310000000
+    assert row.mem_limit == 31200000000
+    assert row.net_in == 4100
+    assert (row.block_in, row.block_out) == (0, pytest.approx(8190, abs=10))
 
 
-def test_skopeo_is_preferred_when_it_is_there(monkeypatch):
-    monkeypatch.setattr(engine_module.shutil, "which", lambda name: f"/usr/bin/{name}")
-    seen: list[list[str]] = []
+def test_a_figure_that_cannot_be_read_is_none_and_not_zero():
+    """The distinction the whole record exists for.
 
-    def fake_run(argv, **kwargs):
-        seen.append(argv)
-        return subprocess.CompletedProcess(argv, 0, "sha256:from-skopeo\n", "")
+    A shell at a prompt costs 0.0% of a CPU and 0 B of network, and that is a
+    reading. `--` is podman saying it has nothing, and a page drawing it as 0
+    reports the second as the first.
+    """
+    document = """[{"name": "devpod-x-y", "cpu_percent": "--", "mem_usage": "-- / --",
+                    "net_io": "0B / 0B", "pids": ""}]"""
+    rows, _ = CannedPodman({STATS_KEY: document}).container_stats()
+    row = rows[0]
+    assert row.cpu_percent is None
+    assert row.mem_bytes is None
+    assert row.pids is None
+    # And the true zeros on the same row are still zeros.
+    assert (row.net_in, row.net_out) == (0, 0)
 
-    monkeypatch.setattr(engine_module.subprocess, "run", fake_run)
-    digest, reason = PodmanService().remote_digest("debian:trixie-slim")
-    assert (digest, reason) == ("sha256:from-skopeo", None)
-    assert seen[0][0] == "skopeo"
-    assert seen[0][-1] == "docker://debian:trixie-slim"
+
+def test_an_empty_key_falls_through_to_the_other_spelling():
+    """`entry.get(a, entry.get(b))` is the bug `_first` exists to avoid.
+
+    A document that carries the first key but holds it empty never reaches the
+    default, so a reader written that way answers None for a row that said the
+    same thing under its other name.
+    """
+    document = '[{"name": "devpod-x-y", "cpu_percent": "", "CPU": 7.5}]'
+    rows, _ = CannedPodman({STATS_KEY: document}).container_stats()
+    assert rows[0].cpu_percent == 7.5
 
 
-def test_a_skopeo_refusal_is_reported_with_its_own_words(monkeypatch):
-    monkeypatch.setattr(engine_module.shutil, "which", lambda name: f"/usr/bin/{name}")
-    monkeypatch.setattr(
-        engine_module.subprocess,
-        "run",
-        lambda argv, **k: subprocess.CompletedProcess(argv, 1, "", "unauthorized\n"),
-    )
-    digest, reason = PodmanService().remote_digest("private/x")
-    assert digest == ""
-    assert "unauthorized" in (reason or "")
+def test_a_refusal_is_returned_rather_than_an_empty_table():
+    """Rootless `podman stats` wants cgroups v2 with the controllers delegated.
+
+    On a host without them the containers run and list perfectly well, so the
+    caller has to be able to tell "nothing is up" from "I cannot measure", and
+    draw the containers it does know about either way.
+    """
+    service = CannedPodman({STATS_KEY: _Ran(ok=False, reason="cgroups v2 required")})
+    rows, reason = service.container_stats()
+    assert rows == []
+    assert reason == "cgroups v2 required"
+
+
+def test_a_document_that_is_not_a_list_is_a_reason_not_a_crash():
+    rows, reason = CannedPodman({STATS_KEY: '{"error": "nope"}'}).container_stats()
+    assert rows == []
+    assert "not a list" in (reason or "")
 
 
 # -- acts --------------------------------------------------------------------

@@ -30,7 +30,6 @@ Phase-3 numbers: a count is a fact about a suite at a moment.
     containerfile.py: split takes the first of several pairs          4
     containerfile.py: splice appends instead of prepending            3
     containerfile.py: split returns the block without its markers     3
-    containerfile.py: unknown_tool_sets reports nothing               2
     containerfile.py: a refusal stops naming the lines                2
     containerfile.py: a FROM inside the block is reported too         2
     containerfile.py: packages_for stops deduplicating                1
@@ -63,17 +62,67 @@ left the function's own refusal reachable only through its contract, and a
 mutant that spliced a refused file anyway broke nothing. Three tests now hold
 it directly, because the promise belongs to the function every writer goes
 through, not to the two pages that currently happen to ask twice.
+
+**Round 4's three** are `SUPPORTED_BASES`, which is the list of bases devpods
+has a template for. Measured against **614**.
+
+    containerfile.py: the list holds the default and nothing else   8 failures
+    containerfile.py: every base is a supported base                5
+    containerfile.py: a base is matched by its name, not whole      1
+
+Eight for a list of one is the round's own argument, measured. Two writers draw
+the list as a `Select`, and a `Select` refuses a value that is not among its
+options -- so a list holding only the default takes `debian:bookworm-slim` away
+from the two windows that offer it, and five of the eight failures are windows
+raising rather than assertions disagreeing. It is also why there are two
+entries and not one: the list devpods ships with has to be a list the suite can
+tell apart from the default, or "the base you picked is the base that was
+written" is an assertion that passes whatever the write does.
+
+`every base is a supported base` is the gate opened, and the five it fails are
+the two halves of the same fact in both places it is said -- the row a
+`devpods.toml` put there, and the warning on the page about it. `matched by its
+name` is the narrowest and the one most likely to be written by somebody
+tidying: `debian:bookworm` is not `debian:bookworm-slim` and `debian` with no
+tag is whatever Debian released this month, so the comparison is whole or it
+answers for images nobody has tried.
+
+**Round 5 removed a row rather than adding one.** `TOOL_SETS` and
+`unknown_tool_sets` are gone -- four named bundles of apt packages were a
+second way to ask the one question `apt_packages` already asks -- so
+`unknown_tool_sets reports nothing  2` has been struck from the table above
+along with the code it measured. `packages_for` still has its two rows, and
+they are the ones that matter now: it is the only place a package list is
+assembled, and with the sets gone `apt_packages first` is the whole of the
+order it promises. What a file that still names `tools` turns into is
+`config.py`'s business, measured in `test_config.py`.
+
+**Round 6's one** is `has_from`, which exists so that "is this a Containerfile
+at all" and "whose `FROM` is this" come off one pattern. Measured against
+**769**.
+
+    containerfile.py: has_from matches the word anywhere on a line  2 failures
+
+A substring test passes on `RUN echo FROM` and on prose that happens to name
+the instruction -- which is the realistic revision an agent writes when it
+explains a recipe instead of writing one, and the one case `applied_recipe` is
+there to refuse.
+
 """
 
 from __future__ import annotations
+
+import pytest
 
 from devpods.core.containerfile import (
     ALWAYS_INSTALL,
     MARKER_CLOSE,
     MARKER_OPEN,
     NEW_FILE_SKELETON,
-    TOOL_SETS,
+    SUPPORTED_BASES,
     from_lines_outside_block,
+    has_from,
+    is_supported_base,
     new_file,
     packages_for,
     render,
@@ -81,9 +130,8 @@ from devpods.core.containerfile import (
     splice,
     split,
     template_fields,
-    unknown_tool_sets,
 )
-from devpods.core.models import EnvironmentSpec
+from devpods.core.models import DEFAULT_BASE_IMAGE, EnvironmentSpec
 
 USER_TEXT = """\
 # Mine, and nothing above touches it.
@@ -156,6 +204,42 @@ def test_every_template_placeholder_is_filled():
     assert set(template_fields()) == {"base", "container_user", "uid", "gid", "apt_block"}
 
 
+# -- the bases there is a template for ---------------------------------------
+
+
+def test_the_default_base_is_one_devpods_renders_for():
+    # The two would drift apart silently: a default outside the list is a
+    # wizard that warns about its own first answer.
+    assert is_supported_base(DEFAULT_BASE_IMAGE)
+    assert DEFAULT_BASE_IMAGE in SUPPORTED_BASES
+
+
+def test_a_base_is_matched_whole_rather_than_by_its_name():
+    """The tag is the half that matters, so nothing here is a prefix match.
+
+    `debian:bookworm-slim` is on the list and `debian:bookworm` is not -- the
+    non-slim image is a different package set -- and `debian` with no tag at
+    all is `debian:latest`, which is whatever Debian released this month.
+    """
+    assert is_supported_base("debian:bookworm-slim")
+    assert not is_supported_base("debian:bookworm")
+    assert not is_supported_base("debian")
+    assert not is_supported_base("docker.io/library/debian:trixie-slim")
+
+
+def test_an_unsupported_base_still_renders_a_block():
+    """The gate is at the doors that write, not here.
+
+    A `devpods.toml` that already names something else is read, rendered and
+    kept -- the alternative is a page that cannot draw an environment it did
+    not make. What the block does with it is apt, which is what the warning on
+    the Containerfile page says and this test is the proof it is still true.
+    """
+    block = render(a_spec(base="alpine:3.20"), uid=1000, gid=1000)
+    assert "FROM alpine:3.20" in block
+    assert "apt-get install" in block
+
+
 # -- packages ----------------------------------------------------------------
 
 
@@ -165,31 +249,21 @@ def test_the_always_installed_packages_are_in_every_block():
         assert f"    {package} \\" in block
 
 
-def test_a_tool_set_adds_its_packages():
-    spec = a_spec(tools=["python"])
-    packages = packages_for(spec)
-    for package in TOOL_SETS["python"]:
-        assert package in packages
+def test_the_listed_packages_are_installed_too():
+    packages = packages_for(a_spec(apt_packages=["python3-venv", "ripgrep"]))
+    assert "python3-venv" in packages and "ripgrep" in packages
     assert "nodejs" not in packages
 
 
 def test_packages_are_in_install_order_and_not_repeated():
-    # Order is always, then each tool set as named, then apt_packages. Asked
-    # for twice is asked for once: a duplicate in the generated block reads as
-    # devpods having made a mistake.
-    spec = a_spec(tools=["python", "build"], apt_packages=["python3", "jq"])
+    # Order is the four that always arrive, then the list as it was written.
+    # Asked for twice is asked for once: a duplicate in the generated block
+    # reads as devpods having made a mistake.
+    spec = a_spec(apt_packages=["python3", "git", "jq", "python3"])
     packages = packages_for(spec)
     assert packages[: len(ALWAYS_INSTALL)] == list(ALWAYS_INSTALL)
-    assert packages.index("python3") < packages.index("build-essential")
-    assert packages.count("python3") == 1
-    assert packages[-1] == "jq"
-
-
-def test_an_unknown_tool_set_is_reported_rather_than_installed():
-    spec = a_spec(tools=["python", "pyhton"])
-    assert unknown_tool_sets(spec) == ["pyhton"]
-    # And it contributes nothing, rather than failing the render.
-    assert "pyhton" not in render(spec, uid=1000, gid=1000)
+    assert packages == [*ALWAYS_INSTALL, "python3", "jq"]
+    assert packages.count("git") == 1
 
 
 def test_every_package_is_on_its_own_continued_line():
@@ -305,7 +379,7 @@ def test_splicing_into_an_empty_file_is_just_the_block():
 
 def test_a_re_render_leaves_the_user_text_byte_for_byte():
     first = render(a_spec(), uid=1000, gid=1000)
-    second = render(a_spec(tools=["node"], base="ubuntu:24.04"), uid=1000, gid=1000)
+    second = render(a_spec(apt_packages=["nodejs"], base="ubuntu:24.04"), uid=1000, gid=1000)
     once = splice(USER_TEXT, first)
     twice = splice(once, second)
     # Not "contains the same lines": the same text, with its blank line and its
@@ -441,7 +515,55 @@ def test_the_skeleton_is_comments_so_a_new_environment_builds_unedited():
 
 
 def test_a_new_file_is_rendered_from_the_spec_like_any_other_block():
-    text = new_file(a_spec(base="ubuntu:24.04", tools=["node"]), uid=1234, gid=5678)
+    text = new_file(a_spec(base="ubuntu:24.04", apt_packages=["nodejs"]), uid=1234, gid=5678)
     assert "FROM ubuntu:24.04" in text
     assert "nodejs" in text
     assert "1234" in text and "5678" in text
+
+
+# -- is this a Containerfile at all? -----------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "FROM debian:trixie-slim\n",
+        "  from debian:trixie-slim\n",
+        "FROM debian:trixie-slim AS build\n",
+        "# a note\nRUN echo hi\nFROM debian:trixie-slim\n",
+    ],
+)
+def test_a_from_anywhere_counts_as_one(text):
+    """One spelling of what a `FROM` line is, for both callers of it.
+
+    `has_from` asks "is this a Containerfile at all" and
+    `from_lines_outside_block` asks "whose `FROM` is this": two different
+    questions off one pattern, so they cannot come to disagree about the same
+    line.
+    """
+    assert has_from(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["", "   \n", "# I would install rust here\n", "RUN echo FROM\n", "FROMAGE\n"],
+)
+def test_text_with_no_from_instruction_is_not_a_containerfile(text):
+    """`RUN echo FROM` is the one worth the row: a word, not an instruction.
+
+    It is also the realistic failure -- an agent that wrote about a recipe
+    instead of writing one, in prose that happens to name the instruction.
+    """
+    assert not has_from(text)
+
+
+def test_the_block_counts_as_the_files_from():
+    """Which is why `has_from` looks inside the block too.
+
+    A revision that kept devpods' markers and wrote nothing of its own below
+    them is a complete Containerfile, and refusing it for having no `FROM`
+    would refuse the shape the brief asks for.
+    """
+    only_the_block = splice("", render(a_spec()))
+    assert has_from(only_the_block)
+    assert from_lines_outside_block(only_the_block) == []

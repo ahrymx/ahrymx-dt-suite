@@ -41,7 +41,7 @@ from importlib import resources
 
 from pydantic import BaseModel, Field
 
-from devpods.core.models import EnvironmentSpec
+from devpods.core.models import DEFAULT_BASE_IMAGE, EnvironmentSpec
 
 MARKER_OPEN = "# >>> devpods generated >>>"
 MARKER_CLOSE = "# <<< devpods generated <<<"
@@ -50,19 +50,32 @@ MARKER_CLOSE = "# <<< devpods generated <<<"
 #: purpose: these are the packages the Containerfile itself needs to be true --
 #: `ca-certificates` so anything can fetch over TLS, `git` because a workspace
 #: is a checkout, `curl` and `less` because every other instruction people add
-#: assumes them. Anything with an opinion in it belongs in a tool set.
+#: assumes them. Anything with an opinion in it is `apt_packages`, which is the
+#: reader's own list and the only other thing the block installs.
 ALWAYS_INSTALL = ("ca-certificates", "curl", "git", "less")
 
-#: Named groups, because "the usual Python packages" is a thing people ask for
-#: once per environment and then spell differently each time. `tools` in
-#: `devpods.toml` names any number of these; `apt_packages` is the escape
-#: hatch for everything not worth naming.
-TOOL_SETS: dict[str, tuple[str, ...]] = {
-    "build": ("build-essential", "pkg-config"),
-    "python": ("python3", "python3-venv", "python3-pip"),
-    "node": ("nodejs", "npm"),
-    "search": ("ripgrep", "fd-find"),
-}
+#: The bases devpods renders a block for, in the order a field offers them.
+#:
+#: Not a suggestion and not a default somebody may type over: the template
+#: below is **apt**, start to finish -- `DEBIAN_FRONTEND`, `apt-get install
+#: --no-install-recommends`, `/var/lib/apt/lists` -- and the packages people
+#: name are Debian package names. A base without apt produces a file
+#: that fails on the block's first `RUN`, which is why this is a list and not
+#: an `Input`. Nothing can be told from an image reference either: a private
+#: `registry.example.com/team/debian-base:1` is apt and an `org/alpine-python`
+#: is not, so the only honest test is whether devpods has a template for it.
+#:
+#: **Two rules an entry has to meet.** It must install with apt and have
+#: `groupadd`/`useradd` and `/bin/bash`; and **uid 1000 must be free in it**,
+#: because the block's `useradd` is unguarded on purpose -- a base that already
+#: holds a uid-1000 user fails the build, and some do (check before adding
+#: one). Both entries here are Debian, which is one template and one set of
+#: package names.
+#:
+#: A second *family* is not a third string: it needs its own template and its
+#: own package-name table, so this becomes a record then. `base` in
+#: `devpods.toml` stays the image reference either way.
+SUPPORTED_BASES: tuple[str, ...] = (DEFAULT_BASE_IMAGE, "debian:bookworm-slim")
 
 _TEMPLATE_FIELDS = ("base", "container_user", "uid", "gid", "apt_block")
 
@@ -102,30 +115,27 @@ def _template() -> str:
 def packages_for(spec: EnvironmentSpec) -> list[str]:
     """Every apt package the block will install, in install order, deduplicated.
 
-    Order is `ALWAYS_INSTALL`, then each named tool set in the order the spec
-    names them, then `apt_packages`. Deduplicated because naming `python` and
-    then `python3` again is a reasonable thing to do by hand and a duplicate in
-    the generated block looks like devpods made a mistake.
+    Order is `ALWAYS_INSTALL`, then `apt_packages` as the reader wrote them.
+    Deduplicated because asking for `git` again is a reasonable thing to do by
+    hand and a duplicate in the generated block looks like devpods made a
+    mistake.
     """
     out: list[str] = []
-    for name in (
-        *ALWAYS_INSTALL,
-        *(pkg for tool in spec.tools for pkg in TOOL_SETS.get(tool, ())),
-        *spec.apt_packages,
-    ):
+    for name in (*ALWAYS_INSTALL, *spec.apt_packages):
         if name and name not in out:
             out.append(name)
     return out
 
 
-def unknown_tool_sets(spec: EnvironmentSpec) -> list[str]:
-    """Tool sets the spec names that devpods does not define.
+def is_supported_base(image: str) -> bool:
+    """Whether `SUPPORTED_BASES` holds this image.
 
-    Reported rather than installed or dropped: a misspelled `pyhton` that
-    silently installs nothing is a build that succeeds and an environment
-    missing the thing it was asked for.
+    Compared whole, because a tag is the half that matters: `debian:latest`
+    follows stable and will one day be an apt release this template has never
+    been run against, so matching on `debian` would answer yes to an image
+    nobody has tried.
     """
-    return [tool for tool in spec.tools if tool not in TOOL_SETS]
+    return image in SUPPORTED_BASES
 
 
 def render(spec: EnvironmentSpec, *, uid: int | None = None, gid: int | None = None) -> str:
@@ -230,7 +240,7 @@ NEW_FILE_SKELETON = """\
 # Everything below this line is yours. devpods re-renders
 # the block above and never edits down here.
 #
-# Anything the tool sets did not cover goes here:
+# Anything `apt_packages` in devpods.toml cannot say goes here:
 #
 #   RUN cargo install just
 #   COPY etc/motd /etc/motd
@@ -256,11 +266,11 @@ def rerendered(
 
     The three calls this wraps -- check the markers, render, splice -- are the
     whole write path, and they have two callers: the Containerfile page's write
-    button, and every other page that changes an answer the block is rendered
-    from (the Images page setting a base image, and the rebuild in Updates).
-    One function, because a second copy of the sequence is a second place the
-    marker check could be left out, and leaving it out is what overwrites a
-    region somebody edited by hand.
+    button, and `core/agent.applied_recipe`, which is how a revision an agent
+    session dropped gets devpods' own block rather than whatever the agent
+    wrote between the markers. One function, because a second copy of the
+    sequence is a second place the marker check could be left out, and leaving
+    it out is what overwrites a region somebody edited by hand.
 
     Returns `("", reason)` when the file's markers are not a single pair. The
     caller shows the reason: a refusal is a thing to say on the page, not an
@@ -270,6 +280,16 @@ def rerendered(
     if not found.ok:
         return "", found.reason or "the markers are not a single pair"
     return splice(text, render(spec, uid=uid, gid=gid)), None
+
+
+def has_from(text: str) -> bool:
+    """Whether `text` holds a `FROM` instruction anywhere, block included.
+
+    The one spelling of what counts as a `FROM` line, so a caller asking "is
+    this a Containerfile at all" and `from_lines_outside_block` asking "whose
+    `FROM` is this" cannot come to disagree about the same line.
+    """
+    return any(_FROM_LINE.match(line) for line in text.splitlines())
 
 
 def from_lines_outside_block(text: str) -> list[int]:

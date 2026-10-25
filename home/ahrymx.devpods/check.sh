@@ -20,8 +20,8 @@
 # summary line come from lib/check.sh, which every package shares.
 #
 # MEASURED. Each mutant below was planted, ./check.sh was run, and the file was
-# restored. Baseline is `0 error(s), 2 warning(s)` on a box with no podman and
-# no skopeo. A check proves nothing until a mutant has been measured against it.
+# restored. Baseline is `0 error(s), 1 warning(s)` on a box with no podman.
+# A check proves nothing until a mutant has been measured against it.
 #
 #   mutant                                              result
 #   --------------------------------------------------  ----------------------
@@ -39,16 +39,38 @@
 #   the template uses a placeholder render() omits      2 error(s)
 #   render() passes a field the template ignores        1 error(s)
 #   a stray brace added to the template                 1 error(s)
+#   the autouse session net is removed                  1 error(s)
+#   the autouse net patches the wrong seam              1 error(s)
+#   the agent tail stops naming the CLI package         1 error(s)
+#   the agent tail stops giving root back               1 error(s)
+#   devpods-agent is spelled out twice                  1 error(s)
+#   podman stats asked without --no-stream              1 error(s)
+#   a page re-reads on a set_interval                   1 error(s)
 #
 # The two that matter most are the ones that are otherwise invisible: without
 # packages.find the wheel refuses to build at all (legacy/ reads as a second
 # top-level package), and without lib_set_owner_root the first legacy reclaim
 # on an upgraded machine dies instead of running.
 #
-# Three of them are about the suite rather than the package, and are here
+# Four of them are about the suite rather than the package, and are here
 # because nothing else can enforce them: a new test file with no measured table,
-# hand-written fixtures that stop admitting it, and an autouse replacement for
-# os.execvp whose absence turns a test run into a `podman run`.
+# hand-written fixtures that stop admitting it, an autouse replacement for
+# os.execvp whose absence turns a test run into a `podman run`, and the autouse
+# replacement for the agent session, whose absence hands the test runner's
+# terminal to a container.
+#
+# The agent session's check looks INSIDE the autouse fixture, because a plain
+# grep for the seam's name measured 0: `session_writes` installs the same seam
+# on request, so the string is in the file with the net itself removed.
+#
+# The last two of those suite-and-package rules are about a command that does
+# not come back and a page that never stops asking, and neither is reachable
+# from a test. `podman stats` without `--no-stream` repaints a table until
+# something kills it, and this engine's reads are synchronous -- so the fake
+# cannot show it, and what the suite notices if the flag goes is only that the
+# canned answer is filed under the full argv. A `set_interval` is worse: it
+# would pass every test, because a timer that fires once a page is open costs
+# nothing a test waits for and everything on a machine left running.
 #
 # The last three are the Containerfile template against the renderer that
 # formats it. They are here and not in the suite because `render()` cannot be
@@ -486,8 +508,8 @@ head_ "Dependencies"
 #
 # python3-venv is the one that is easy to miss: python3 is present on every
 # Debian and `python3 -m venv` still fails without it, which is the first thing
-# this installer does. podman and skopeo are warnings, never errors -- this
-# check has to pass in CI's Debian container, which deliberately has neither.
+# this installer does. podman is a warning, never an error -- this check has to
+# pass in CI's Debian container, which deliberately does not have it.
 #==============================================================================
 
 if command -v python3 >/dev/null 2>&1; then
@@ -505,12 +527,6 @@ if command -v podman >/dev/null 2>&1; then
     ok "podman is installed"
 else
     warn "podman is not installed; devpods can be installed but cannot build or run a container"
-fi
-
-if command -v skopeo >/dev/null 2>&1; then
-    ok "skopeo is installed; base-image freshness can be read without pulling"
-else
-    warn "skopeo is not installed; freshness falls back to podman manifest inspect"
 fi
 
 #==============================================================================
@@ -544,8 +560,81 @@ if [ -f tests/conftest.py ]; then
     else
         bad "tests/conftest.py no longer replaces os.execvp: a test that reaches the launch path would replace the test runner"
     fi
+    # The second seam of the same kind, and the worse one: unpatched, a test
+    # that pressed Start session suspends the interface and hands the test
+    # runner's terminal to `podman run -it`.
+    #
+    # The AUTOUSE fixture specifically, not the string anywhere in the file:
+    # `session_writes` installs the same seam on request, so a plain grep for
+    # it passes with the net itself removed -- measured, it did.
+    if grep -q 'def no_session' tests/conftest.py \
+        && grep -B 1 'def no_session' tests/conftest.py | grep -q 'autouse=True' \
+        && grep -A 14 'def no_session' tests/conftest.py | grep -q 'devpods.services.agent.run_session'; then
+        ok "the suite replaces the agent session for every test"
+    else
+        bad "tests/conftest.py has no autouse no_session replacing devpods.services.agent.run_session: a test that started a session would run a container under the test runner"
+    fi
 else
     bad "tests/conftest.py is missing"
+fi
+
+# The agent image's one reason to exist, and the one line pair that lets it
+# build. Both are silent failures: an image with no CLI has nothing to hand the
+# terminal to, and a global npm install as the non-root user the generated
+# block leaves behind fails the build on a recipe nobody hand-edits.
+if [ -f devpods/core/agent.py ]; then
+    if grep -q '@anthropic-ai/claude-code' devpods/core/agent.py; then
+        ok "the agent image installs the CLI it exists to run"
+    else
+        bad "devpods/core/agent.py no longer names @anthropic-ai/claude-code: the agent image would build with nothing to run"
+    fi
+    # -xF, so neither grep nor shellcheck has to be argued with about the `$`:
+    # whole line, fixed string. The disable says whose dollar it is.
+    # shellcheck disable=SC2016
+    if grep -qxF 'USER root' devpods/core/agent.py \
+        && grep -qxF 'USER $USERNAME' devpods/core/agent.py; then
+        ok "the agent tail takes root for the install and gives it back"
+    else
+        bad "devpods/core/agent.py's tail no longer switches to root and back: the npm install fails the build, or the image runs as root"
+    fi
+    # One answer to "which directory is ours". A second copy is a second
+    # answer, and the one a reader edits is a coin toss.
+    agent_literals=$(grep -rIo --exclude-dir=__pycache__ "devpods-agent" devpods/ | wc -l)
+    if [ "$agent_literals" -eq 1 ]; then
+        ok "devpods-agent is spelled out exactly once under devpods/"
+    else
+        bad "devpods-agent appears $agent_literals times under devpods/: a second copy is a second answer to which directory is ours"
+    fi
+else
+    bad "devpods/core/agent.py is missing"
+fi
+
+# `podman stats` without `--no-stream` NEVER EXITS: it repaints a table until it
+# is interrupted. Every read in `services/engine.py` is synchronous, so the one
+# that lost the flag would hang the interface on the frame the page opened --
+# and no test can see it, because the fake answers from a table and never
+# blocks. This is the only command in the package with that property.
+if [ -f devpods/services/engine.py ]; then
+    if grep -q '"stats", "--no-stream"' devpods/services/engine.py; then
+        ok "podman stats is asked with --no-stream"
+    else
+        bad "devpods/services/engine.py asks podman stats without --no-stream: that command never exits, and the read is synchronous"
+    fi
+else
+    bad "devpods/services/engine.py is missing"
+fi
+
+# No timers, reactives or polling anywhere. That is a property of the whole
+# package rather than of one page -- `services/engine.py` states it and names
+# the single exception, a streamed build on a worker thread -- and the
+# statistics page is where it would be broken first, by making a figure move on
+# its own. A `set_interval` on the event loop re-reading podman costs a
+# subprocess every tick, forever, for a number nobody is watching.
+timers=$(grep -rIn --exclude-dir=__pycache__ -e 'set_interval' -e 'set_timer' devpods/ | wc -l)
+if [ "$timers" -eq 0 ]; then
+    ok "nothing in devpods polls on a timer"
+else
+    bad "$timers timer call(s) under devpods/: this package reads when a page is opened and has no polling, and a timer is how that stops being true"
 fi
 
 if [ -f tests/fixtures/README.md ]; then

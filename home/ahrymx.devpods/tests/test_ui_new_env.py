@@ -46,7 +46,6 @@ recorded. Baseline: **516 passing, 0 failing** -- the suite less
     new_env.py:  an existing plain directory is accepted                1
     new_env.py:  a mount with one end is written                        1
     new_env.py:  a relative mount target is accepted                    1
-    new_env.py:  the chips are read in sorted order, not drawing order  1
     new_env.py:  a failed create dismisses the wizard anyway            1
     new_env.py:  the name echo is not refreshed while typing            1
     app.py:      the shared button id is not handled                    6
@@ -80,12 +79,100 @@ Textual's source to find out why is what this round's zeros bought:
   `test_a_half_filled_mount_is_never_in_the_record` -- in the shape
   `test_containerfile.py` already uses for `rerendered`'s refusal.
 
-Two rows at 1 that needed the fixture chosen rather than written: the
+One row at 1 needed the fixture chosen rather than written: the
 case-insensitive collision takes a name differing from `ENV-B` in case alone,
 because any other name `create_environment` would refuse anyway one step
-later; and the chips take a tick set whose drawing order is not alphabetical.
-`TOOL_SETS` is drawn `build, python, node, search`, so any set without both
-`python` and `node` in it reads the same either way.
+later. A second one did the same -- `the chips are read in sorted order, not
+drawing order`, which needed a tick set whose drawing order was not
+alphabetical -- and it went away with the tool-set chips in round 5. The chip
+left on the step is a single toggle, so there is no order to get wrong.
+
+**Round 4's three** are the base image becoming a list. Measured against
+**614**.
+
+    new_env.py: the wizard writes the default, not the chosen base  2 failures
+    new_env.py: the base list offers a blank row                    1
+    new_env.py: the wizard starts on no base in particular           0
+
+**The zero is an equivalent mutant, and only under the list's order.** A
+`Select` with `allow_blank=False` starts on its first option, and the first
+option is `DEFAULT_BASE_IMAGE` -- so dropping `value=DEFAULT_BASE_IMAGE`
+changes nothing today. It is kept rather than deleted because the thing it
+agrees with is the *order of a tuple in another module*: put
+`debian:bookworm-slim` first in `SUPPORTED_BASES` and the wizard without that
+argument would open on bookworm, which
+`test_the_wizard_offers_the_bases_devpods_renders_for_and_starts_on_one`
+asserts against by name. The test is not vacuous; the mutant is invisible to
+it. That is the one case where a zero buys an argument for keeping a line: the
+line says what the wizard means, and the day the list is reordered it is the
+difference between the default and whatever is now at the top.
+
+`allow_blank` is the other half of the same field and it bites, because a blank
+row is a base of `""`, which renders `FROM ` and fails at step one -- the
+failure the whole round is about, arriving by a different door.
+
+**Round 6's six** are the route split: the steps stopped being positions and
+became names, and a second route of a different length hangs off two chips on
+the step that was already there. Measured against **769**.
+
+    new_env.py: the chips do not switch the route                9 failures
+    new_env.py: the revision is written verbatim                 3
+    new_env.py: the AI route is offered with no agent image      2
+    new_env.py: the reserved name is not checked                 1
+    new_env.py: Create is not refused with an empty drop         1
+    new_env.py: switching route keeps the step index         0 -> 1
+
+**The nine is the id rename paying for itself.** A chip that does not switch
+`_route` leaves the reader on the manual route while the chips say otherwise,
+and because `shown()` now reads step **ids** rather than `range(4)`, every test
+that walks a route sees it. Under the old positional spine the same mistake
+would have shown up as "step 1 of 3 is the image step", which is a sentence no
+assertion was making.
+
+**The zero is a guard no gesture can reach, repaired as a contract.** Both
+routes start on the name step, so `_step` is already 0 whenever a chip can be
+pressed, and dropping the reset changed nothing a reader can do. What the line
+is standing in front of is an index into a route that just changed length -- on
+the AI route, a step that does not exist -- so it is kept and asserted by
+calling `_choose_route` from the run step, the way `_mount_problem` and
+`applied_recipe` are tested as functions rather than through buttons.
+
+**One claim this round deliberately does not make.** `reserved_name_problem`
+takes the **directory** that would be created rather than what was typed, and
+that is not measurable from the wizard: `workspace_dirname` never turns
+anything else into `devpods-agent` -- a space becomes `_`, and so does
+punctuation -- so both spellings of the check agree on every string this box
+can produce. The test asserts the half that is visible, which is that the
+refusal is case-insensitive, and says so.
+
+**Round 7's two** are the fourth door, and one of them is planted in this
+file rather than in the package. Measured against **801**.
+
+    views/stats.py: the empty vault card loses its wizard door   2
+    test_ui_new_env.py: DOORS names a page id the app has lost   0
+
+**A page id in a test is a string the navigator will forgive.** `DOORS` still
+read `"updates"` after round 7 renamed that page, and nothing failed:
+`resolve_domain_and_subcat` answers an unknown id with the first page of the
+first domain, so `test_every_page_with_nothing_on_it_opens_the_wizard` walked
+Launch twice and never opened the fourth door at all. The zero above is the
+measurement of that -- a mutant against this file's own constant, which is the
+only place the blind spot lives. With the id corrected, taking the door off the
+statistics page's empty card costs 2: this file's walk, and the statistics
+page's own assertion that an empty vault offers a way out. **A parametrised
+walk over page ids needs a mutant on the list of ids, not only on the pages.**
+
+**Round 5's one** is the package field, which in this window is the step's own
+summary of itself. Measured against **623**.
+
+    new_env.py: the packages line waits for the next step  1 failure
+
+The wizard's box is for the packages that arrive *on top of* the four
+`ALWAYS_INSTALL` names, and the line under it is the only place that sum is
+shown before the environment exists. With the tool-set chips gone it is also
+the only thing on the step that answers a keystroke, which is why it is
+measured here rather than left to the review step: a review that is right about
+a field nobody got feedback from is a review of a guess.
 """
 
 from __future__ import annotations
@@ -94,11 +181,19 @@ from pathlib import Path
 
 import pytest
 from fake_podman import CannedPodman
-from textual.widgets import Button, Input, Label, Static
+from textual.widgets import Button, Input, Label, Select, Static
 from ui_helpers import wait_built
 
-from devpods.core.containerfile import MARKER_CLOSE, MARKER_OPEN, NEW_FILE_SKELETON
+from devpods.core.agent import AGENT_ENV_NAME
+from devpods.core.containerfile import (
+    MARKER_CLOSE,
+    MARKER_OPEN,
+    NEW_FILE_SKELETON,
+    SUPPORTED_BASES,
+)
+from devpods.core.models import DEFAULT_BASE_IMAGE
 from devpods.ui.app import DevpodsApp
+from devpods.ui.dialogs import new_env
 from devpods.ui.dialogs.new_env import NewEnvironmentDialog
 
 SIZE = (140, 45)
@@ -107,11 +202,17 @@ SIZE = (140, 45)
 #: images page used to have one because its dead end was "no environment to
 #: give a base image to", and that surface was removed -- the page is podman's
 #: disk now and an empty root is not its problem.
-DOORS = ("containerfile", "launch", "mounts", "updates")
+#:
+#: `"updates"` stood here until round 7 renamed that page, and the rename was
+#: invisible: `resolve_domain_and_subcat` answers an unknown id with the first
+#: page of the first domain, so this walked Launch twice and never opened the
+#: fourth door at all. **A page id in a test is a string the navigator will
+#: silently forgive.**
+DOORS = ("containerfile", "launch", "mounts", "stats")
 
 #: The pages that keep the door when environments exist. Three of the four:
-#: every environment section carries one, and Updates is a report whose door
-#: is the empty-state card's.
+#: every environment section carries one, and Statistics is a report whose
+#: door is the empty-state card's.
 STANDING = ("containerfile", "launch", "mounts")
 
 
@@ -119,10 +220,10 @@ STANDING = ("containerfile", "launch", "mounts")
 def bare(tmp_path, monkeypatch) -> Path:
     """A DEVPODS_ROOT that exists and holds nothing.
 
-    Not the `root` fixture with its environments removed: the Updates door is
-    drawn only when there are none, and a root that does not exist at all is a
-    different page again -- discovery reports the reason and the Updates card
-    shows it instead of the hint.
+    Not the `root` fixture with its environments removed: the Statistics
+    page's door is drawn only when there are none, and a root that does not
+    exist at all is a different page again -- discovery reports the reason and
+    that card shows it instead of the hint.
     """
     base = tmp_path / "containers"
     base.mkdir()
@@ -145,8 +246,19 @@ async def open_wizard(app, pilot) -> NewEnvironmentDialog:
     return screen
 
 
-def shown(dialog: NewEnvironmentDialog) -> list[int]:
-    return [i for i in range(4) if dialog.query_one(f"#wizard-step-{i}").display]
+def shown(dialog: NewEnvironmentDialog) -> list[str]:
+    """Which steps are visible, by id.
+
+    Ids, not indices: the wizard has two routes of different lengths, so an
+    index means a different question on each -- and the union of the steps is
+    composed either way, which is what makes "exactly one is showing" the
+    thing worth asserting.
+    """
+    return [
+        step.id
+        for step in new_env._ALL_STEPS
+        if dialog.query_one(f"#wizard-step-{step.id}").display
+    ]
 
 
 def title_of(dialog: NewEnvironmentDialog) -> str:
@@ -161,6 +273,15 @@ def fill(dialog: NewEnvironmentDialog, widget_id: str, value: str) -> None:
     dialog.query_one(f"#{widget_id}", Input).value = value
 
 
+def choose_base(dialog: NewEnvironmentDialog, value: str) -> None:
+    """The base is a list, not a box, so `fill` cannot answer this one."""
+    dialog.query_one("#select-wizard-base", Select).value = value
+
+
+def base_of(dialog: NewEnvironmentDialog) -> str:
+    return str(dialog.query_one("#select-wizard-base", Select).value)
+
+
 async def press(dialog: NewEnvironmentDialog, pilot, selector: str) -> None:
     dialog.query_one(selector, Button).press()
     await pilot.pause()
@@ -172,7 +293,7 @@ async def advance(dialog: NewEnvironmentDialog, pilot, times: int = 1) -> None:
 
 
 def chip(dialog: NewEnvironmentDialog, name: str) -> Button:
-    for button in dialog.query(".tool-chip").results(Button):
+    for button in dialog.query(".chip").results(Button):
         if button.name == name:
             return button
     raise AssertionError(f"no chip for {name}")
@@ -195,7 +316,7 @@ async def test_every_page_with_nothing_on_it_opens_the_wizard(bare, category):
 
 @pytest.mark.parametrize("category", STANDING)
 async def test_a_page_with_an_environment_list_keeps_its_door(root, category):
-    # The standing doors. Updates is the only one that is on an empty page
+    # The standing doors. Statistics is the only one that is on an empty page
     # only: it has no environment section, so it has no actions row to sit in.
     app = an_app(root, category)
     async with app.run_test(size=SIZE) as pilot:
@@ -268,15 +389,15 @@ async def test_one_step_shows_at_a_time_and_the_title_counts_them(bare):
     app = an_app(bare)
     async with app.run_test(size=SIZE) as pilot:
         dialog = await open_wizard(app, pilot)
-        assert shown(dialog) == [0]
+        assert shown(dialog) == ["name"]
         assert "1 of 4" in title_of(dialog)
         assert "What it is called" in title_of(dialog)
         fill(dialog, "input-wizard-name", "thing")
         await advance(dialog, pilot)
-        assert shown(dialog) == [1]
+        assert shown(dialog) == ["image"]
         assert "2 of 4" in title_of(dialog)
         await advance(dialog, pilot, 2)
-        assert shown(dialog) == [3]
+        assert shown(dialog) == ["review"]
         assert "4 of 4" in title_of(dialog)
 
 
@@ -289,13 +410,13 @@ async def test_back_is_refused_on_the_first_step_and_keeps_the_answers(bare):
         fill(dialog, "input-wizard-workspace", "first")
         await advance(dialog, pilot)
         assert not dialog.query_one("#btn-wizard-back", Button).disabled
-        fill(dialog, "input-wizard-base", "ubuntu:24.04")
+        choose_base(dialog, "debian:bookworm-slim")
         await press(dialog, pilot, "#btn-wizard-back")
-        assert shown(dialog) == [0]
+        assert shown(dialog) == ["name"]
         assert dialog.query_one("#input-wizard-name", Input).value == "thing"
         assert dialog.query_one("#input-wizard-workspace", Input).value == "first"
         await advance(dialog, pilot)
-        assert dialog.query_one("#input-wizard-base", Input).value == "ubuntu:24.04"
+        assert base_of(dialog) == "debian:bookworm-slim"
 
 
 async def test_the_last_step_asks_to_create_rather_than_to_go_on(bare):
@@ -325,21 +446,42 @@ async def test_the_name_echo_says_what_the_directory_and_the_image_will_be(bare)
         assert "devpod-my_project:latest" in text
 
 
-async def test_the_packages_line_names_what_arrives_whatever_is_ticked(bare):
+async def test_the_packages_line_names_what_arrives_whatever_is_typed(bare):
     app = an_app(bare)
     async with app.run_test(size=SIZE) as pilot:
         dialog = await open_wizard(app, pilot)
         fill(dialog, "input-wizard-name", "thing")
         await advance(dialog, pilot)
         line = dialog.query_one("#wizard-packages", Static)
-        assert "python3" in str(line.render())
-        chip(dialog, "python").press()
+        # `ALWAYS_INSTALL` arrives whatever is typed, which is the whole
+        # reason this line is here: otherwise `git` gets asked for again in
+        # the box above it.
+        assert "git" in str(line.render())
+        assert "python3" not in str(line.render())
+        fill(dialog, "input-wizard-apt", "python3")
         await pilot.pause()
         text = str(line.render())
-        assert "python3" not in text
-        # `ALWAYS_INSTALL` arrives whatever is ticked, which is the whole
-        # reason this line is here: otherwise `git` gets asked for again below.
+        assert "python3" in text
         assert "git" in text
+
+
+async def test_the_wizard_offers_the_bases_devpods_renders_for_and_starts_on_one(bare):
+    """A new environment cannot be created on a base devpods has no template for.
+
+    The wizard is the one writer with no existing file to respect, so its list
+    is `SUPPORTED_BASES` exactly -- there is no off-list row to carry here --
+    and it starts on the default rather than on nothing, because a blank base
+    would be a refusal on a question whose answer is almost always the same.
+    """
+    app = an_app(bare)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "thing")
+        await advance(dialog, pilot)
+        assert not dialog.query("#input-wizard-base")
+        select = dialog.query_one("#select-wizard-base", Select)
+        assert [value for _, value in select._options] == list(SUPPORTED_BASES)
+        assert base_of(dialog) == DEFAULT_BASE_IMAGE
 
 
 # -- what it refuses, on the step that can still fix it ----------------------
@@ -350,7 +492,7 @@ async def test_a_nameless_environment_is_refused_and_the_step_stays(bare):
     async with app.run_test(size=SIZE) as pilot:
         dialog = await open_wizard(app, pilot)
         await advance(dialog, pilot)
-        assert shown(dialog) == [0]
+        assert shown(dialog) == ["name"]
         assert "name" in error_of(dialog).lower()
 
 
@@ -360,7 +502,7 @@ async def test_a_name_with_nothing_in_it_to_name_a_directory_after_is_refused(ba
         dialog = await open_wizard(app, pilot)
         fill(dialog, "input-wizard-name", "...")
         await advance(dialog, pilot)
-        assert shown(dialog) == [0]
+        assert shown(dialog) == ["name"]
         assert "nothing in it" in error_of(dialog)
 
 
@@ -373,7 +515,7 @@ async def test_a_name_that_differs_only_in_case_is_refused(root):
         dialog = await open_wizard(app, pilot)
         fill(dialog, "input-wizard-name", "env-b")
         await advance(dialog, pilot)
-        assert shown(dialog) == [0]
+        assert shown(dialog) == ["name"]
         assert "already exists" in error_of(dialog)
 
 
@@ -385,7 +527,7 @@ async def test_a_directory_that_is_not_an_environment_is_refused(root):
         dialog = await open_wizard(app, pilot)
         fill(dialog, "input-wizard-name", "not-an-env")
         await advance(dialog, pilot)
-        assert shown(dialog) == [0]
+        assert shown(dialog) == ["name"]
         assert "not an environment" in error_of(dialog)
 
 
@@ -395,14 +537,14 @@ async def test_a_mount_needs_both_ends_or_neither(bare):
         dialog = await open_wizard(app, pilot)
         fill(dialog, "input-wizard-name", "thing")
         await advance(dialog, pilot, 2)
-        assert shown(dialog) == [2]
+        assert shown(dialog) == ["run"]
         fill(dialog, "input-wizard-source", "$HOME/code")
         await advance(dialog, pilot)
-        assert shown(dialog) == [2]
+        assert shown(dialog) == ["run"]
         assert "source and a target" in error_of(dialog)
         fill(dialog, "input-wizard-target", "/code")
         await advance(dialog, pilot)
-        assert shown(dialog) == [3]
+        assert shown(dialog) == ["review"]
 
 
 async def test_a_half_filled_mount_is_never_in_the_record(bare):
@@ -440,7 +582,7 @@ async def test_a_relative_mount_target_is_refused(bare):
         fill(dialog, "input-wizard-source", "$HOME/code")
         fill(dialog, "input-wizard-target", "code")
         await advance(dialog, pilot)
-        assert shown(dialog) == [2]
+        assert shown(dialog) == ["run"]
         assert "absolute path" in error_of(dialog)
 
 
@@ -458,7 +600,6 @@ async def test_the_review_says_what_will_be_written_and_nothing_is_yet(bare):
         assert str(bare / "My_Project") in review
         assert "devpod-my_project:latest" in review
         assert "debian:trixie-slim" in review
-        assert "python, search" in review
         assert "dev (the default)" in review
         assert "mounted when present" in review
         assert "first" in review
@@ -471,15 +612,15 @@ async def test_the_review_reads_the_answers_rather_than_the_defaults(bare):
         dialog = await open_wizard(app, pilot)
         fill(dialog, "input-wizard-name", "thing")
         await advance(dialog, pilot)
-        fill(dialog, "input-wizard-base", "ubuntu:24.04")
-        chip(dialog, "python").press()
+        choose_base(dialog, "debian:bookworm-slim")
+        fill(dialog, "input-wizard-apt", "htop")
         await advance(dialog, pilot)
         fill(dialog, "input-wizard-user", "coder")
         await press(dialog, pilot, "#btn-wizard-credentials")
         await advance(dialog, pilot)
         review = str(dialog.query_one("#wizard-review", Static).render())
-        assert "ubuntu:24.04" in review
-        assert "python" not in review
+        assert "debian:bookworm-slim" in review
+        assert "htop" in review
         assert "coder" in review
         assert "not mounted" in review
 
@@ -506,7 +647,10 @@ async def test_create_writes_the_recipe_the_answers_and_the_first_workspace(bare
     assert [p.name for p in (made / "workspaces").iterdir()] == ["first"]
     toml = (made / "devpods.toml").read_text(encoding="utf-8")
     assert 'base = "debian:trixie-slim"' in toml
-    assert '"python"' in toml and '"search"' in toml
+    # An environment asked for nothing in particular gets nothing in
+    # particular: the four standing packages are the Containerfile's, not an
+    # answer, so the record of the answers is an empty list.
+    assert "apt_packages = []" in toml
     # The header is how a devpods toml is told from a hand-written one.
     assert toml.startswith("# devpods environment configuration.")
 
@@ -529,20 +673,16 @@ async def test_the_new_recipe_is_a_generated_block_and_a_region_left_to_hand(bar
     assert "FROM debian:trixie-slim" in text
 
 
-async def test_the_ticks_and_the_boxes_reach_the_file(bare):
+async def test_the_boxes_reach_the_file(bare):
     app = an_app(bare)
     async with app.run_test(size=SIZE) as pilot:
         dialog = await open_wizard(app, pilot)
         fill(dialog, "input-wizard-name", "thing")
         await advance(dialog, pilot)
-        fill(dialog, "input-wizard-base", "ubuntu:24.04")
-        fill(dialog, "input-wizard-apt", "htop, jq")
-        # `node` before `build`, which is the opposite of the order they are
-        # drawn in AND not alphabetical either: `python` is already ticked and
-        # sits between them, so the list below can only come out right if it
-        # was read off the chips in drawing order.
-        chip(dialog, "node").press()
-        chip(dialog, "build").press()
+        choose_base(dialog, "debian:bookworm-slim")
+        # Not alphabetical and not sorted: the file is read and diffed by a
+        # person, so the list has to come out in the order it was typed.
+        fill(dialog, "input-wizard-apt", "nodejs, htop, jq")
         await advance(dialog, pilot)
         fill(dialog, "input-wizard-user", "coder")
         await press(dialog, pilot, "#btn-wizard-credentials")
@@ -554,26 +694,22 @@ async def test_the_ticks_and_the_boxes_reach_the_file(bare):
 
     made = bare / "thing"
     toml = (made / "devpods.toml").read_text(encoding="utf-8")
-    assert 'base = "ubuntu:24.04"' in toml
+    assert 'base = "debian:bookworm-slim"' in toml
     assert 'container_user = "coder"' in toml
     assert "auto_mount_credentials = false" in toml
     assert 'source = "$HOME/code"' in toml
     assert 'target = "/code"' in toml
     assert 'options = "ro"' in toml
     recipe = (made / "Containerfile").read_text(encoding="utf-8")
-    assert "FROM ubuntu:24.04" in recipe
-    assert "nodejs" in recipe and "build-essential" in recipe
-    assert "python3" in recipe
-    assert "htop" in recipe and "jq" in recipe
-    # Drawing order, not click order: two environments asked for the same sets
-    # get the same file, so a diff between them says something.
-    tools = toml.split("tools = [", 1)[1].split("]", 1)[0]
-    assert [line.strip().strip('",') for line in tools.strip().splitlines()] == [
-        "build",
-        "python",
-        "node",
-        "search",
+    assert "FROM debian:bookworm-slim" in recipe
+    assert "nodejs" in recipe and "htop" in recipe and "jq" in recipe
+    packages = toml.split("apt_packages = [", 1)[1].split("]", 1)[0]
+    assert [line.strip().strip('",') for line in packages.strip().splitlines()] == [
+        "nodejs",
+        "htop",
+        "jq",
     ]
+    assert "tools" not in toml
 
 
 async def test_creating_lands_on_the_recipe_page_with_the_new_one_selected(bare):
@@ -617,7 +753,7 @@ async def test_a_name_taken_after_the_first_step_keeps_the_wizard_open(bare):
     async with app.run_test(size=SIZE) as pilot:
         dialog = await open_wizard(app, pilot)
         fill(dialog, "input-wizard-name", "thing")
-        fill(dialog, "input-wizard-base", "ubuntu:24.04")
+        choose_base(dialog, "debian:bookworm-slim")
         await advance(dialog, pilot, 3)
         (bare / "thing").mkdir()
         await advance(dialog, pilot)
@@ -625,7 +761,7 @@ async def test_a_name_taken_after_the_first_step_keeps_the_wizard_open(bare):
         assert "already exists" in error_of(dialog)
         await press(dialog, pilot, "#btn-wizard-back")
         await press(dialog, pilot, "#btn-wizard-back")
-        assert dialog.query_one("#input-wizard-base", Input).value == "ubuntu:24.04"
+        assert base_of(dialog) == "debian:bookworm-slim"
 
     assert list((bare / "thing").iterdir()) == []
 
@@ -646,3 +782,334 @@ async def test_leaving_the_wizard_writes_nothing(bare, answer):
         assert app.selected_env is None or app.selected_env != "thing"
 
     assert list(bare.iterdir()) == []
+
+
+# -- round 6: the two routes -------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def wizard_drop(tmp_path, monkeypatch) -> Path:
+    """Where a session started from the wizard would write.
+
+    Autouse, and not optional: `AgentService` otherwise answers from
+    `$XDG_DATA_HOME`, so a wizard test would read -- and `prepare` would write
+    -- the drop belonging to the box the suite runs on.
+    """
+    where = tmp_path / "wizard-drop"
+    monkeypatch.setattr("devpods.services.agent.agent_out_dir", lambda: where)
+    return where
+
+
+def an_agent_app(root, category="containerfile") -> DevpodsApp:
+    """An app whose agent environment is there and built, so the AI route is open."""
+    app = DevpodsApp(root=root, initial_category=category)
+    app.engine = CannedPodman(images_built=(f"devpod-{AGENT_ENV_NAME}:latest",))
+    return app
+
+
+def route_reason(dialog: NewEnvironmentDialog) -> str:
+    return str(dialog.query_one("#wizard-route-reason", Static).render())
+
+
+async def test_the_wizard_opens_on_the_manual_route(root_with_agent):
+    """Four steps, as it always had.
+
+    The fork costs the manual route nothing but two chips on a step it already
+    draws -- which is why it is not a screen of its own.
+    """
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        assert dialog._route == new_env.MANUAL
+        assert shown(dialog) == ["name"]
+        assert "1 of 4" in title_of(dialog)
+
+
+async def test_the_ai_chip_switches_which_questions_come_next(root_with_agent):
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        assert dialog._route == new_env.AI
+        assert shown(dialog) == ["name"]
+        assert "1 of 3" in title_of(dialog)
+        assert "create with AI" in str(
+            dialog.query_one("#btn-wizard-route-ai", Button).label
+        )
+
+
+async def test_each_route_shows_its_own_steps_in_order_and_only_its_own(root_with_agent):
+    """The union is composed once and hidden, so this is about `display`.
+
+    And it is the assertion the id rename was for: an index means a different
+    question on each route, so the sequence has to be read by name.
+    """
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "thing")
+        seen = [shown(dialog)]
+        for _ in range(3):
+            await advance(dialog, pilot)
+            seen.append(shown(dialog))
+        assert seen == [["name"], ["image"], ["run"], ["review"]]
+
+        await press(dialog, pilot, "#btn-wizard-back")
+        await press(dialog, pilot, "#btn-wizard-back")
+        await press(dialog, pilot, "#btn-wizard-back")
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        fill(dialog, "input-wizard-wanted", "rust")
+        ai_seen = [shown(dialog)]
+        for _ in range(1):
+            await advance(dialog, pilot)
+            ai_seen.append(shown(dialog))
+        assert ai_seen == [["name"], ["brief"]]
+
+
+async def test_switching_route_starts_the_new_one_at_its_first_step(root_with_agent):
+    """Both routes start on the name step, which is where the reader is.
+
+    Asserted as `_choose_route`'s own contract, from a step the chips are not
+    drawn on, because through the chips it cannot be seen: they live on the
+    name step, so `_step` is already 0 whenever one can be pressed, and
+    dropping the reset measured **zero** against every gesture a reader can
+    make. What the line is standing in front of is an index into a route that
+    just changed length -- on the shorter route, a step that does not exist --
+    so it is kept, and this is the test that can tell it from its absence.
+    """
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "thing")
+        await advance(dialog, pilot, 2)
+        assert shown(dialog) == ["run"]
+        dialog._choose_route(new_env.AI)
+        await pilot.pause()
+        assert dialog._step == 0
+        assert shown(dialog) == ["name"]
+
+
+async def test_with_no_agent_image_the_ai_chip_is_drawn_disabled_with_the_reason(
+    root_with_agent,
+):
+    """Named before it is offered, and the reason says where to fix it.
+
+    The Agent page is the one that builds the image, so the refusal points
+    there rather than describing a state.
+    """
+    app = DevpodsApp(root=root_with_agent, initial_category="containerfile")
+    app.engine = CannedPodman(images_built=())
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        assert dialog.query_one("#btn-wizard-route-ai", Button).disabled
+        assert "not built yet" in route_reason(dialog)
+        assert not dialog.query_one("#btn-wizard-route-manual", Button).disabled
+
+
+async def test_with_no_agent_environment_the_reason_names_the_page_that_makes_one(root):
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        assert dialog.query_one("#btn-wizard-route-ai", Button).disabled
+        assert AGENT_ENV_NAME in route_reason(dialog)
+
+
+async def test_the_reserved_name_is_refused_however_it_is_cased(root_with_agent):
+    """devpods' own environment is not a name a reader may take.
+
+    Refused on the step that can still fix it, in the one sentence that also
+    says where that environment comes from instead.
+
+    Cased, because that is the half of the rule the wizard can see. The other
+    half -- that the check reads the **directory** that would be made rather
+    than what was typed -- is not observable from here: `workspace_dirname`
+    never turns anything else into `devpods-agent` (a space becomes `_`, and
+    punctuation does too), so the two spellings of the check agree on every
+    input this box can produce. It is asserted as the function's own contract
+    in `test_agent.py`, the shape `_mount_problem` already uses.
+    """
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "DEVPODS-AGENT")
+        await advance(dialog, pilot)
+        assert shown(dialog) == ["name"]
+        assert AGENT_ENV_NAME in error_of(dialog)
+        assert "Agent page" in error_of(dialog)
+
+
+async def test_the_brief_step_states_the_defaults_rather_than_asking_again(root_with_agent):
+    """Decision 4: the conversation is where the detail goes.
+
+    This route never shows the image or run steps, so the brief step says what
+    the hidden widgets still hold -- and the answers window is where they
+    change afterwards.
+    """
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "thing")
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        await advance(dialog, pilot)
+        assert shown(dialog) == ["brief"]
+        stated = str(dialog.query_one("#wizard-brief-base", Static).render())
+        assert DEFAULT_BASE_IMAGE in stated
+        assert len(dialog.query("#select-wizard-base")) == 1  # composed, not shown
+
+
+async def test_the_brief_step_refuses_an_empty_sentence(root_with_agent):
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "thing")
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        await advance(dialog, pilot)
+        await advance(dialog, pilot)
+        assert shown(dialog) == ["brief"]
+        assert "what this environment is for" in error_of(dialog).lower()
+
+
+async def test_the_drop_step_shows_the_command_before_a_session_runs(root_with_agent):
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "thing")
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        await advance(dialog, pilot)
+        fill(dialog, "input-wizard-wanted", "rust")
+        await advance(dialog, pilot)
+        assert shown(dialog) == ["drop"]
+        assert "podman run" in str(dialog.query_one("#wizard-drop-state", Static).render())
+
+
+async def test_create_is_refused_until_something_came_back(root_with_agent, no_session):
+    """A session that talked about a recipe and did not write one.
+
+    Which is the likeliest failure of the whole route, so the refusal names the
+    path the session was told to write, and nothing is created.
+    """
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "thing")
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        await advance(dialog, pilot)
+        fill(dialog, "input-wizard-wanted", "rust")
+        await advance(dialog, pilot)
+        await press(dialog, pilot, "#btn-wizard-session")
+        await advance(dialog, pilot)
+        assert isinstance(app.screen, NewEnvironmentDialog)
+        assert "Nothing came back" in error_of(dialog)
+        assert "/out/thing/Containerfile" in error_of(dialog)
+        assert not (root_with_agent / "thing").exists()
+
+
+async def test_a_session_fills_the_drop_step_and_create_writes_the_environment(
+    root_with_agent, wizard_drop, session_writes
+):
+    """The whole route, end to end, with the session faked at the seam.
+
+    What it asserts is the handover: a revision devpods did not write becomes
+    an environment devpods did, and the block in it is devpods'.
+    """
+    session_writes(wizard_drop, "thing", "FROM debian:trixie-slim\nRUN echo agentic\n")
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "thing")
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        await advance(dialog, pilot)
+        fill(dialog, "input-wizard-wanted", "rust")
+        await advance(dialog, pilot)
+        assert not (root_with_agent / "thing").exists()  # nothing yet
+        await press(dialog, pilot, "#btn-wizard-session")
+        assert "2 line(s) came back for thing" in str(
+            dialog.query_one("#wizard-drop-state", Static).render()
+        )
+        await advance(dialog, pilot)
+        await pilot.pause()
+        assert not isinstance(app.screen, NewEnvironmentDialog)
+
+    written = (root_with_agent / "thing" / "Containerfile").read_text(encoding="utf-8")
+    assert "RUN echo agentic" in written
+    assert MARKER_OPEN in written and MARKER_CLOSE in written
+    assert (root_with_agent / "thing" / "devpods.toml").is_file()
+
+
+async def test_a_session_writes_nothing_under_the_root(
+    root_with_agent, wizard_drop, session_writes
+):
+    """"Nothing is written until Create" holds on both routes.
+
+    A session's one writable path is under `$XDG_DATA_HOME`; the root is
+    mounted read-only, and the directory is made by `set_up_environment` like
+    every other environment's.
+    """
+    session_writes(wizard_drop, "thing", "FROM debian:trixie-slim\n")
+    before = sorted(path.name for path in root_with_agent.iterdir())
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "thing")
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        await advance(dialog, pilot)
+        fill(dialog, "input-wizard-wanted", "rust")
+        await advance(dialog, pilot)
+        await press(dialog, pilot, "#btn-wizard-session")
+        assert sorted(path.name for path in root_with_agent.iterdir()) == before
+
+
+async def test_the_revision_goes_through_the_renderer_not_in_verbatim(
+    root_with_agent, wizard_drop, session_writes
+):
+    """THE one, on this route: a session cannot choose the base image.
+
+    It can write a whole file, markers and all, and the markers' contents are
+    replaced from the spec on the way in.
+    """
+    session_writes(
+        wizard_drop,
+        "thing",
+        f"{MARKER_OPEN}\nFROM alpine:edge\nRUN touch /forged\n{MARKER_CLOSE}\nRUN echo mine\n",
+    )
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "thing")
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        await advance(dialog, pilot)
+        fill(dialog, "input-wizard-wanted", "rust")
+        await advance(dialog, pilot)
+        await press(dialog, pilot, "#btn-wizard-session")
+        await advance(dialog, pilot)
+        await pilot.pause()
+
+    written = (root_with_agent / "thing" / "Containerfile").read_text(encoding="utf-8")
+    assert "alpine:edge" not in written
+    assert "/forged" not in written
+    assert f"FROM {DEFAULT_BASE_IMAGE}" in written
+    assert "RUN echo mine" in written
+
+
+async def test_a_revision_that_is_not_a_recipe_is_refused_at_create(
+    root_with_agent, wizard_drop, session_writes
+):
+    """In `applied_recipe`'s words, on the wizard's own error line.
+
+    The wizard stays open: the fix is another session, and the answers are
+    still on the screens behind the line.
+    """
+    session_writes(wizard_drop, "thing", "# I would install rust here\n")
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "thing")
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        await advance(dialog, pilot)
+        fill(dialog, "input-wizard-wanted", "rust")
+        await advance(dialog, pilot)
+        await press(dialog, pilot, "#btn-wizard-session")
+        await advance(dialog, pilot)
+        assert isinstance(app.screen, NewEnvironmentDialog)
+        assert "FROM" in error_of(dialog)
+        assert not (root_with_agent / "thing").exists()

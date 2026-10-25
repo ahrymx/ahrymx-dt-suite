@@ -12,6 +12,13 @@ and not higher up; a fake `images()` would test the fake.
 
 `StubStream` stands in for a `podman build`: a fixed list of lines and a
 returncode, iterated the way `Stream.lines` is.
+
+There is deliberately no fake for the statistics page. Everything it reads --
+`podman images`, `podman ps -a`, `podman stats` -- goes through `_run`, so
+`CannedPodman` answers all three from the table and the real parsers do the
+work. `stop` goes through `_run` too, which is why a test asserts on `calls`
+rather than on a recorder: the argv podman would have been given is the thing
+worth pinning.
 """
 
 from __future__ import annotations
@@ -20,7 +27,7 @@ import json
 from pathlib import Path
 from typing import Iterator
 
-from devpods.core.models import ContainerInfo, EngineState, Outcome
+from devpods.core.models import EngineState
 from devpods.services.engine import PodmanService, _Ran
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -35,6 +42,12 @@ def fixture_json(name: str) -> object:
     return json.loads(fixture(name))
 
 
+#: The one key a test must spell in full to replace. Keys are matched as the
+#: LONGEST prefix, so a response filed under `"stats"` loses to the default
+#: below and the fixture answers instead -- a test that looked like it was
+#: pinning a refusal while reading the happy path. Four of them did, once.
+STATS_KEY = "stats --no-stream --format json"
+
 #: What a `CannedPodman` answers unless told otherwise. Keys are matched as a
 #: prefix of the joined argument list, so `image exists` covers any reference.
 DEFAULT_RESPONSES: dict[str, str] = {
@@ -43,6 +56,9 @@ DEFAULT_RESPONSES: dict[str, str] = {
     "system df --format json": fixture("system-df.json"),
     "search --format json": fixture("search.json"),
     "image inspect": fixture("image-inspect.json"),
+    # One row, because `podman stats` reports running containers only and the
+    # second container in `containers.json` has exited.
+    STATS_KEY: fixture("stats.json"),
     "image exists": "",
 }
 
@@ -142,54 +158,6 @@ class StreamingPodman(CannedPodman):
         self.streamed.append(list(argv))
         self.last_stream = StubStream(self._build_lines, self._build_returncode)
         return self.last_stream, None
-
-
-class DigestPodman(StreamingPodman):
-    """A podman whose digests and ids come from tables, and that counts asks.
-
-    Built on `StreamingPodman` rather than `CannedPodman` because the Updates
-    page both reads digests and runs a build: `remote_digest` is faked at the
-    method because the real one shells out to `skopeo` when it is installed,
-    and `stream` is faked because it hands back a live `Popen`.
-    """
-
-    def __init__(
-        self,
-        *,
-        local: dict[str, tuple[str, str | None]] | None = None,
-        remote: dict[str, tuple[str, str | None]] | None = None,
-        ids: dict[str, tuple[str, str | None]] | None = None,
-        containers_answer: tuple[list[ContainerInfo], str | None] | None = None,
-        **kwargs: object,
-    ) -> None:
-        super().__init__(**kwargs)  # type: ignore[arg-type]
-        self._local = local or {}
-        self._remote = remote or {}
-        self._ids = ids or {}
-        self._containers = containers_answer or ([], None)
-        self.local_asks: list[str] = []
-        self.remote_asks: list[str] = []
-        self.id_asks: list[str] = []
-        self.stopped: list[str] = []
-
-    def image_digest(self, reference: str) -> tuple[str, str | None]:
-        self.local_asks.append(reference)
-        return self._local.get(reference, ("", f"{reference}: no such image"))
-
-    def remote_digest(self, reference: str) -> tuple[str, str | None]:
-        self.remote_asks.append(reference)
-        return self._remote.get(reference, ("", "install skopeo"))
-
-    def image_id(self, reference: str) -> tuple[str, str | None]:
-        self.id_asks.append(reference)
-        return self._ids.get(reference, ("", f"{reference}: no such image"))
-
-    def containers(self) -> tuple[list[ContainerInfo], str | None]:
-        return self._containers
-
-    def stop_container(self, name: str) -> Outcome:
-        self.stopped.append(name)
-        return Outcome(ok=True, message=f"Stopped {name}")
 
 
 class RefusingPodman(CannedPodman):

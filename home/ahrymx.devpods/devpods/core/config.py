@@ -38,6 +38,27 @@ _SAFE_EXPANSIONS = ("HOME", "CONTAINER_USERNAME")
 _ASSIGN = re.compile(r"^([A-Z_][A-Z0-9_]*)\+?=(.*)$")
 _UNSAFE = re.compile(r"\$\(|`|\$\{?(?!(?:" + "|".join(_SAFE_EXPANSIONS) + r")\b)[A-Za-z_]")
 
+#: The tool sets devpods used to offer, kept for exactly one purpose: reading
+#: a `devpods.toml` that still names them.
+#:
+#: Nothing writes `tools` any more. Named sets were a second way to ask for
+#: packages beside `apt_packages`, and two controls for one question on one
+#: card is a card nobody can answer -- so the sets went and the list stayed.
+#: A file that has the key is **expanded, not ignored**: dropping it would
+#: take `python3` and `ripgrep` out of the next build of an environment that
+#: has had them for months, and the reader would find out by using the image.
+#: The expansion is the sets' packages, in the order they were named, in front
+#: of whatever `apt_packages` already held -- which is exactly the order
+#: `packages_for` used to put them in, so a migrated file renders the block it
+#: rendered before, byte for byte. A name that is not a set here installed
+#: nothing then and is dropped now.
+RETIRED_TOOL_SETS: dict[str, tuple[str, ...]] = {
+    "build": ("build-essential", "pkg-config"),
+    "python": ("python3", "python3-venv", "python3-pip"),
+    "node": ("nodejs", "npm"),
+    "search": ("ripgrep", "fd-find"),
+}
+
 #: Written at the top of every devpods.toml, so a file found later says what
 #: wrote it and what reads it.
 _HEADER = """\
@@ -210,6 +231,30 @@ def _expand_spec_mounts(spec: EnvironmentSpec) -> None:
         mount.resolved_target = target
 
 
+def expand_retired_tool_sets(data: dict) -> dict:
+    """A read `devpods.toml` with any `tools` key folded into `apt_packages`.
+
+    In place of the document, not of the file: the key is left on disk until
+    something saves the environment, and then it is gone because nothing writes
+    it. See `RETIRED_TOOL_SETS` for why this expands rather than ignores.
+    """
+    tools = data.get("tools")
+    if not isinstance(tools, list):
+        return data
+    named = [
+        package
+        for tool in tools
+        for package in RETIRED_TOOL_SETS.get(tool, ())
+        if isinstance(tool, str)
+    ]
+    existing = data.get("apt_packages")
+    packages: list[str] = []
+    for package in [*named, *(existing if isinstance(existing, list) else [])]:
+        if package and package not in packages:
+            packages.append(package)
+    return {**data, "apt_packages": packages}
+
+
 def read_spec(env_dir: Path) -> tuple[EnvironmentSpec, str]:
     """An environment's answers, and which file they came from.
 
@@ -223,7 +268,7 @@ def read_spec(env_dir: Path) -> tuple[EnvironmentSpec, str]:
             data = tomllib.loads(toml_path.read_text(encoding="utf-8"))
         except (OSError, tomllib.TOMLDecodeError):
             return EnvironmentSpec(), ""
-        spec = EnvironmentSpec.model_validate(data)
+        spec = EnvironmentSpec.model_validate(expand_retired_tool_sets(data))
         _expand_spec_mounts(spec)
         return spec, "toml"
 
@@ -240,7 +285,6 @@ def spec_to_document(spec: EnvironmentSpec) -> dict:
         "container_user": spec.container_user,
         "auto_mount_credentials": spec.auto_mount_credentials,
         "base": spec.base,
-        "tools": list(spec.tools),
         "apt_packages": list(spec.apt_packages),
     }
     if spec.mounts:

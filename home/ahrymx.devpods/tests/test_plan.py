@@ -48,6 +48,24 @@ is what that looks like: the mutants did not change and neither did `plan.py`.
 plan *do* something, and one test catches it: the one that builds a plan into a
 `tmp_path` and then asserts the directory is still not there. A plan is
 arithmetic on strings, and that test is what keeps it so.
+
+**Round 6's four** are the agent session's argv, which is the first thing in
+this module that is neither a launch nor a build. Measured against **769**.
+
+    plan.py: the roots are mounted :z like everything else        3 failures
+    plan.py: the first-run state is mounted whether it exists      3
+    plan.py: the session lands in the image's default, not the CLI 3
+    plan.py: the session container is not stamped                  1
+
+**The `:z` row is the one that cost the most to get right and shows the least.**
+`:z` relabels the source **recursively** to the shared SELinux label, and every
+workspace launch in this same module mounts `:Z` -- a private MCS category.
+Relabelling the containers root shared would therefore strip that category from
+every workspace underneath it, and a container running on one could lose access
+to its own files mid-run. Nothing in a test can observe SELinux; what the three
+failures observe is the string, which is the only place the decision is
+written down besides the comment that explains it.
+
 """
 
 from __future__ import annotations
@@ -63,6 +81,8 @@ from devpods.core.plan import (
     credential_mounts,
     exec_plan,
     run_plan,
+    session_argv,
+    session_mounts,
 )
 
 
@@ -191,3 +211,128 @@ def test_build_argv_takes_pull_newer_and_no_cache():
     assert "--no-cache" in argv
     # The flags go before -f, because podman build takes the context last.
     assert argv.index("--pull=newer") < argv.index("-f")
+
+
+# -- the agent session -------------------------------------------------------
+
+
+@pytest.fixture
+def session_home(tmp_path) -> Path:
+    """A host home with a `~/.claude` in it and no first-run state yet."""
+    home = tmp_path / "home"
+    (home / ".claude").mkdir(parents=True)
+    return home
+
+
+def test_a_session_sees_the_roots_read_only_and_the_drop_writable(tmp_path, session_home):
+    mounts = session_mounts(tmp_path / "containers", tmp_path / "drop", "dev", home=session_home)
+    assert [m.target for m in mounts] == ["/envs", "/out", "/home/dev/.claude"]
+    assert [m.options for m in mounts] == ["ro", "z", "z"]
+
+
+def test_the_roots_carry_no_relabel_and_that_is_the_point(tmp_path, session_home):
+    """`:z` relabels the source RECURSIVELY to the shared SELinux label.
+
+    Every workspace launch mounts `:Z` -- a private MCS category -- so a
+    session that relabelled the root shared would strip that category from
+    every workspace under it, and a container running on one could lose access
+    to its own files mid-run. The trade is the right way round: a session
+    denied reads is recoverable, and somebody's broken workspace is not.
+    """
+    envs = session_mounts(tmp_path / "containers", tmp_path / "drop", "dev", home=session_home)[0]
+    assert envs.options == "ro"
+    assert "z" not in envs.options
+    assert "Z" not in envs.options
+
+
+def test_the_sign_in_is_mounted_even_when_the_host_has_not_got_one(tmp_path):
+    """Which is why `credential_mounts` cannot answer this.
+
+    That function skips a directory the host lacks, because a workspace that
+    does not use an assistant should not grow an empty one. Here the mount is
+    the feature: `AgentService.prepare` makes the directory first so a sign-in
+    inside the session is kept, and skipping it would mean signing in on every
+    run.
+    """
+    empty = tmp_path / "no-home"
+    mounts = session_mounts(tmp_path / "c", tmp_path / "d", "dev", home=empty)
+    assert f"{empty}/.claude" in [m.source for m in mounts]
+
+
+def test_the_first_run_state_is_mounted_only_when_the_host_has_the_file(
+    tmp_path, session_home
+):
+    """A file, not a directory, and podman would make the wrong one.
+
+    `-v` creates a missing source as a DIRECTORY, so mounting it
+    unconditionally would hand the CLI a directory where it wants
+    `.claude.json` -- which is worse than not having it, because it does not
+    heal when the host grows one.
+    """
+    without = session_mounts(tmp_path / "c", tmp_path / "d", "dev", home=session_home)
+    assert "/home/dev/.claude.json" not in [m.target for m in without]
+    (session_home / ".claude.json").write_text("{}", encoding="utf-8")
+    with_state = session_mounts(tmp_path / "c", tmp_path / "d", "dev", home=session_home)
+    assert "/home/dev/.claude.json" in [m.target for m in with_state]
+    assert with_state[-1].options == "z"
+
+
+def test_a_directory_named_like_the_first_run_state_is_not_mounted(tmp_path, session_home):
+    """`is_file`, not `exists`: the mistake it guards is already on the box."""
+    (session_home / ".claude.json").mkdir()
+    mounts = session_mounts(tmp_path / "c", tmp_path / "d", "dev", home=session_home)
+    assert "/home/dev/.claude.json" not in [m.target for m in mounts]
+
+
+def test_the_session_argv_hands_the_terminal_to_the_cli(tmp_path, session_home):
+    argv = session_argv(
+        "devpod-devpods-agent:latest",
+        root=tmp_path / "containers",
+        out_dir=tmp_path / "drop",
+        container_user="dev",
+        stamp="20261024-173512",
+        home=session_home,
+    )
+    assert argv[:5] == ["podman", "run", "-it", "--rm", "--userns=keep-id"]
+    # Interactive, so the terminal has to be described to it.
+    assert "-e" in argv
+    assert any(word.startswith("TERM=") for word in argv)
+    # The drop is the working directory, overriding the image's /workspace.
+    assert argv[argv.index("-w") + 1] == "/out"
+    assert argv[-2:] == ["devpod-devpods-agent:latest", "claude"]
+
+
+def test_the_session_container_is_named_per_run_so_two_devpods_cannot_collide(
+    tmp_path, session_home
+):
+    """The stamp stands where a workspace name goes: one container per thing.
+
+    And it survives the sanitiser unchanged, which is the only reason a
+    timestamp can be used for this.
+    """
+    argv = session_argv(
+        "devpod-devpods-agent:latest",
+        root=tmp_path / "c",
+        out_dir=tmp_path / "d",
+        container_user="dev",
+        stamp="20261024-173512",
+        home=session_home,
+    )
+    assert argv[argv.index("--name") + 1] == "devpod-devpods-agent-20261024-173512"
+
+
+def test_no_workspace_is_mounted_into_a_session(tmp_path, session_home):
+    """This container's subject is the recipes, not anybody's code.
+
+    A session that could see a workspace would be a session that could change
+    one, and nothing about writing a Containerfile needs it.
+    """
+    argv = session_argv(
+        "devpod-devpods-agent:latest",
+        root=tmp_path / "c",
+        out_dir=tmp_path / "d",
+        container_user="dev",
+        stamp="s",
+        home=session_home,
+    )
+    assert WORKSPACE_TARGET not in " ".join(argv)

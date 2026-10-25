@@ -308,6 +308,17 @@ build_payload() {
         PAYLOAD+=("app|-|$XDG_CRASH_LOG")
     fi
 
+    # The agent session's brief. `app`, like the crash log, because devpods
+    # writes it at runtime rather than placing it -- so it is removed by the
+    # uninstaller and left out of "installed", and a machine that has never
+    # started a session still reads fully installed.
+    #
+    # ONLY the brief. The revisions beside it in that directory are what an
+    # agent session produced, and an uninstall that removed them would remove
+    # somebody's work -- the same reason this installer leaves workspaces alone.
+    AGENT_BRIEF="${XDG_DATA_HOME:-$HOME/.local/share}/devpods/agent/out/CLAUDE.md"
+    PAYLOAD+=("app|-|$AGENT_BRIEF")
+
     if [ -e "$OLD_PROGRAMS_DIR" ] || [ -L "$OLD_PROGRAMS_DIR" ]; then
         PAYLOAD+=(
             "legacy|${SCRIPT_DIR}/legacy/devpods|${OLD_PROGRAMS_DIR}/devpods"

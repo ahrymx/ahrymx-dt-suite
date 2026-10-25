@@ -18,14 +18,11 @@ auto_mount_credentials = true
 # the FROM line in place.
 base = "debian:trixie-slim"
 
-# Named groups of apt packages for the generated block. devpods defines
-# "build", "python", "node" and "search"; a name it does not know is reported
-# on the Containerfile page rather than quietly installing nothing.
-tools = ["python", "build"]
-
-# Extra apt packages for the generated block, beyond the ones it always
-# installs (ca-certificates, curl, git, less) and whatever the tool sets above
-# add. Duplicates are collapsed, so naming something twice is harmless.
+# Extra apt packages for the generated block, beyond the four it always
+# installs (ca-certificates, curl, git, less). Duplicates are collapsed, so
+# naming something twice is harmless. This is the only package key: devpods
+# once had named sets as well, and a `tools` key left in an older file is read
+# as the packages it stood for and dropped the next time the file is saved.
 apt_packages = ["ripgrep", "fd-find"]
 
 # Further bind mounts, beyond the workspace and the credential dirs. Written

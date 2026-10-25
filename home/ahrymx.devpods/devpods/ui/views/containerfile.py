@@ -19,8 +19,8 @@ Two consequences shape the controls:
 
 **Two sections, and the forms are modals.** This page had six cards at once:
 the environment chooser, a legacy-conf notice, the answers, the block, the
-lines outside it, and the raw editor -- and the answers card was the expensive
-one. Sitting beside the block it renders, it forced the page to hold a *draft*:
+lines outside it, and an editor on the raw file -- and the answers card was the
+expensive one. Sitting beside the block it renders, it forced the page to hold a *draft*:
 typed-but-unsaved answers, compared against the file on every keystroke to
 decide whether Save was live and whether the block write had to be refused,
 surviving a rebuild that throws the fields away. Moving it to
@@ -37,15 +37,23 @@ unfocusable until `Edit` is pressed, because a focused `TextArea` eats printable
 keys and the page's own `n`/`r`/`e` bindings would die while somebody was merely
 reading. The rendered block keeps its line and package counts.
 
+It is also as tall as the terminal allows: the card is the page's last and the
+editor its last widget, so the stylesheet hands the card whatever the
+environment list does not want and the editor takes the rest of the card. The
+card carries a twenty-row minimum, which is what turns a terminal too short for
+it into a scrollable page rather than a card with no file in it.
+
 **A save that changed devpods' own lines is refused.** The invariant is not
 relaxed by putting an editor on the page: the region between the markers is
 written by a render and by nothing else, so a save is compared against the
 block on disk and refused by line number if it differs at all -- markers
-included. `Open <recipe>…` keeps no such rule and stays in the row beside the
-list, because the escape from every refusal cannot itself be a restricted
-editor. A file whose markers were already unreadable has no block to protect,
-so any save of it goes through: that is the case this page could not fix
-without the window.
+included. The escape from a refusal cannot itself be a restricted editor, so
+the row beside the list keeps a second door, and it leads out of devpods:
+`Open in <editor>` suspends the interface, hands the file to `$EDITOR` in the
+terminal, and re-reads it afterwards -- see `services/editor.py`. A file whose
+markers were already unreadable has no block to protect, so any save of it goes
+through here too: that is the case this page could not fix at all before it had
+an editor in it.
 """
 
 from __future__ import annotations
@@ -60,6 +68,7 @@ from devpods.core.config import migrate_legacy, read_legacy, write_spec
 from devpods.core.containerfile import (
     Split,
     from_lines_outside_block,
+    is_supported_base,
     packages_for,
     render,
     rerendered,
@@ -69,10 +78,10 @@ from devpods.core.containerfile import (
 from devpods.core.models import Environment, EnvironmentSpec
 from devpods.core.paths import CONFIG_NAME, LEGACY_CONFIG_NAME
 from devpods.services.discovery import DiscoveryService
+from devpods.services.editor import edit_file, editor_name
 from devpods.ui.dialogs.answers import AnswersDialog
 from devpods.ui.dialogs.confirm import ConfirmDialog
 from devpods.ui.dialogs.migrate import MigrateDialog
-from devpods.ui.dialogs.raw_file import RawFileDialog
 from devpods.ui.views.base import DevpodsView
 from devpods.ui.widgets.env_list import (
     CONFIG,
@@ -121,15 +130,11 @@ class ContainerfileView(DevpodsView):
         if env is None:
             with StatusCard("No environments"):
                 yield Label(
-                    f"Nothing under {self.discovery.root} holds a Containerfile "
-                    "or a Dockerfile yet.",
+                    f"No Containerfile or Dockerfile under {self.discovery.root}.",
                     classes="field-warning",
                 )
                 yield Label(
-                    "The wizard asks four questions and writes the directory, "
-                    "the recipe and the answers beside it. The hand-written "
-                    "half is the region below the generated block, and this "
-                    "page is where it is edited.",
+                    "The wizard writes the directory, the recipe and the answers.",
                     classes="field-hint",
                 )
                 with Horizontal(classes="actions-row"):
@@ -146,9 +151,7 @@ class ContainerfileView(DevpodsView):
             columns=self._columns(),
             current=env.name,
             hints=[
-                "The same environment every other page is on; moving here "
-                "moves it there too. Block says whether devpods' markers are "
-                "in that environment's recipe.",
+                "Shared with every page. Block says whether devpods' markers are in the recipe.",
             ],
             notes=list(self._legacy_note(env)),
             buttons=list(self._doors(env)),
@@ -179,10 +182,8 @@ class ContainerfileView(DevpodsView):
     def _legacy_note(self, env: Environment) -> ComposeResult:
         if env.has_legacy_conf and not env.has_toml:
             yield Label(
-                f"{env.name}'s answers are still in a bash {LEGACY_CONFIG_NAME}. "
-                f"devpods reads it, but cannot write it: it was a file the "
-                f"launcher ran. Migrating writes {CONFIG_NAME} and renames the "
-                f"conf.",
+                f"{env.name}'s answers are in a bash {LEGACY_CONFIG_NAME}, "
+                f"which devpods reads but cannot write.",
                 classes="field-warning",
             )
 
@@ -195,7 +196,16 @@ class ContainerfileView(DevpodsView):
         """
         yield Button("New environment", variant="primary", id="btn-new-env")
         yield Button("Edit answers…", id="btn-answers-open")
-        yield Button(f"Open {env.recipe_name}…", id="btn-raw-open")
+        # Named after the editor it will actually start, because what this
+        # button does is leave devpods: no ellipsis, since nothing opens
+        # in here. A box with no editor still gets the button -- pressing it
+        # is how you find out what is missing, and a door that is simply
+        # absent on the one page that owns a refusal is the worse failure.
+        editor = editor_name()
+        yield Button(
+            f"Open in {editor}" if editor else "Open in an editor",
+            id="btn-recipe-external",
+        )
         if env.has_legacy_conf and not env.has_toml:
             yield Button("Review and migrate", variant="success", id="btn-migrate")
 
@@ -209,18 +219,18 @@ class ContainerfileView(DevpodsView):
         itself shows the draft when there is one, because that is the thing the
         reader is typing into.
         """
-        with StatusCard(f"{env.recipe_name} in {env.name}"):
+        # `-fill` is what makes the editor take the rest of the terminal:
+        # the card is the page's last one, and the stylesheet hands it the
+        # room the list above it does not want.
+        with StatusCard(f"{env.recipe_name} in {env.name}", classes="-fill"):
             if not found.ok:
                 yield Label(
                     found.reason or "the markers are not a single pair",
                     classes="field-error",
                 )
                 yield Label(
-                    "The block is replaced whole, so devpods has to know "
-                    "exactly which lines are its own. It will not guess which "
-                    "pair is real. There is no block here to protect, so this "
-                    "editor will write whatever you give it -- fix the markers, "
-                    "or delete both and adopt the file again.",
+                    "Fix the markers here, or delete both and adopt the file "
+                    "again; this editor is unrestricted.",
                     classes="field-hint",
                 )
             else:
@@ -229,10 +239,20 @@ class ContainerfileView(DevpodsView):
             stray = from_lines_outside_block(text)
             if stray and found.has_block:
                 yield Label(
-                    f"FROM outside the block, on line(s) "
-                    f"{', '.join(map(str, stray))}. podman takes the LAST FROM "
-                    "as the final stage, so one below the block wins over the "
-                    "base image devpods rendered.",
+                    f"FROM outside the block on line(s) "
+                    f"{', '.join(map(str, stray))}: podman uses the last one, "
+                    "not devpods' base.",
+                    classes="field-warning",
+                )
+
+            # Beside the other warning about the block's FROM, because it is
+            # about the same line. Said on the page and not only in the window
+            # that offers the base: a file devpods did not write is read here
+            # first, and the answers window may never be opened at all.
+            if not is_supported_base(env.spec.base):
+                yield Label(
+                    f"{env.spec.base} is not a base devpods renders for; "
+                    "the block installs with apt.",
                     classes="field-warning",
                 )
 
@@ -242,16 +262,16 @@ class ContainerfileView(DevpodsView):
             if self._editing and found.has_block:
                 yield Label(
                     f"Lines {found.open_lines[0]}-{found.close_lines[0]} are "
-                    "devpods'. Change anything outside them; a save that "
-                    "changes a line inside is refused.",
+                    "devpods'; a save that changes one of them is refused.",
                     classes="field-warning",
                 )
 
             # The buttons are ABOVE the file, which is where a toolbar goes
-            # and also the only place they fit: a fourteen-row editor under a
-            # card title and a count puts anything below it off the bottom of
-            # a 46-row terminal -- measured, and the same mistake that moved
-            # the editor into a window the first time.
+            # and also the only place they stay: the editor now runs to the
+            # bottom edge of the card, so anything below it is off the bottom
+            # of the terminal by construction -- which is the same mistake,
+            # one step further on, that moved the editor into a window the
+            # first time.
             with Horizontal(classes="actions-row"):
                 yield from self._recipe_buttons(env, found, text)
 
@@ -277,23 +297,24 @@ class ContainerfileView(DevpodsView):
         own buttons off a 46-row terminal -- which is the thing this page was
         rearranged to stop doing.
 
-        The second sentence is the only thing on the card that is not the file,
-        and it stays: "would a re-render change anything" is the question the
-        button under it answers.
+        The re-render sentence is the only thing on the card that is not the
+        file, and it stays: "would a re-render change anything" is the question
+        the button under it answers. What went with the wording round is
+        `Adopting backs the file up first` -- a promise about a button, on a
+        line about the file, costing a third row of a card whose job is to show
+        the file. The README says it once; so does the confirmation.
         """
         user_lines = [line for line in found.user_text.splitlines() if line.strip()]
         if found.has_block:
             about_file = (
-                f"{len((found.block or '').splitlines())} generated line(s) "
-                f"between the markers on {found.open_lines[0]} and "
-                f"{found.close_lines[0]}, and {len(user_lines)} non-blank "
-                "line(s) of yours around them."
+                f"{len((found.block or '').splitlines())} generated line(s) on "
+                f"{found.open_lines[0]}-{found.close_lines[0]}, "
+                f"{len(user_lines)} non-blank line(s) of yours."
             )
         elif text.strip():
             about_file = (
-                f"{len(user_lines)} non-blank line(s), all of them yours: "
-                "there is no devpods block in this file yet. Adopting puts "
-                "the block above them and backs the file up first."
+                f"{len(user_lines)} non-blank line(s), all yours: no devpods "
+                "block yet."
             )
         else:
             about_file = (
@@ -417,8 +438,8 @@ class ContainerfileView(DevpodsView):
             self._save_recipe(env)
         elif button_id == "btn-recipe-cancel":
             self._cancel_edit()
-        elif button_id == "btn-raw-open":
-            self._open_raw(env)
+        elif button_id == "btn-recipe-external":
+            self._open_externally(env)
         elif button_id == "btn-migrate":
             self._offer_migration(env)
 
@@ -545,27 +566,16 @@ class ContainerfileView(DevpodsView):
             )
         self.rebuild()
 
-    def _open_raw(self, env: Environment) -> None:
-        self.app.push_screen(
-            RawFileDialog(
-                f"{env.name}'s {env.recipe_name}, as it is on disk",
-                self.discovery.recipe_text(env),
-            ),
-            lambda answer: self._raw_given(env, answer),
-        )
+    def _open_externally(self, env: Environment) -> None:
+        """Hand the file to the reader's own editor, and re-read it after.
 
-    def _raw_given(self, env: Environment, text: str | None) -> None:
-        """What the window left, written. Any draft on the page goes with it.
-
-        The window is the other editor on the same file, and it is reachable
-        while the page's own one is open. Keeping a draft across its save would
-        leave text on screen that was typed against a file that no longer
-        exists.
+        Any draft on the page goes first. The editor writes the same file the
+        page is showing, so text typed here against the version that existed
+        before would be a draft of a file that no longer exists -- and devpods
+        has no idea what the editor did, which is the point of the door.
         """
-        if text is None:
-            return
         self._end_edit()
-        outcome = self.discovery.write_recipe(env, text)
+        outcome = edit_file(self.app, env.path / env.recipe_name)
         self.notify(outcome.message, severity="information" if outcome.ok else "error")
         self.rebuild()
 

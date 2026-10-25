@@ -156,6 +156,7 @@ PACKAGE ahrymx.devpods
       installed tree   @SCRATCH@/status-seeded/data/devpods/venv
       installed gen    @SCRATCH@/status-seeded/data/devpods/uninstall.sh
       absent    app    @SCRATCH@/status-seeded/data/devpods/crash.log
+      absent    app    @SCRATCH@/status-seeded/data/devpods/agent/out/CLAUDE.md
     status: installed (4 of 4 installed)
   [over a binary of the user's at @SCRATCH@/status-foreign/bin/settuings]
     ahrymx.devpods install state:
@@ -164,6 +165,7 @@ PACKAGE ahrymx.devpods
       absent    tree   @SCRATCH@/status-foreign/data/devpods/venv
       absent    gen    @SCRATCH@/status-foreign/data/devpods/uninstall.sh
       absent    app    @SCRATCH@/status-foreign/data/devpods/crash.log
+      absent    app    @SCRATCH@/status-foreign/data/devpods/agent/out/CLAUDE.md
     status: absent (0 of 4 installed)
     [exit 1]
   [and what it would place]
@@ -173,3 +175,4 @@ PACKAGE ahrymx.devpods
       tree   @SCRATCH@/status-foreign/data/devpods/venv (built; proved by pyvenv.cfg)
       gen    @SCRATCH@/status-foreign/data/devpods/uninstall.sh (generated)
       app    @SCRATCH@/status-foreign/data/devpods/crash.log (written by the program)
+      app    @SCRATCH@/status-foreign/data/devpods/agent/out/CLAUDE.md (written by the program)

@@ -33,7 +33,7 @@ def parse_args(args: list[str] | None = None) -> argparse.Namespace:
         prog="devpods",
         description=(
             "A Textual TUI for the opinionated rootless-podman dev environment: "
-            "Containerfiles, mounts, images and updates, and a shell inside one."
+            "Containerfiles, mounts, images and statistics, and a shell inside one."
         ),
         epilog=(
             "devpods takes no other options: everything the old shell script had "

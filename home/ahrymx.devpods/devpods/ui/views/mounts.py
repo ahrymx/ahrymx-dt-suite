@@ -42,8 +42,8 @@ from devpods.core.models import CREDENTIAL_DIRS, Environment, EnvironmentSpec, M
 from devpods.core.paths import CONFIG_NAME
 from devpods.core.plan import credential_mounts
 from devpods.services.discovery import DiscoveryService
-from devpods.ui.dialogs.add_mount import AddMountDialog
 from devpods.ui.dialogs.confirm import ConfirmDialog
+from devpods.ui.dialogs.mount import MountDialog
 from devpods.ui.format import or_dash, truncate
 from devpods.ui.views.base import DevpodsView
 from devpods.ui.widgets.env_list import (
@@ -61,10 +61,7 @@ logger = logging.getLogger(__name__)
 #: The workspace is mounted by `core/plan.py` and is not an entry here. Said on
 #: the page, because a list of mounts that does not include the obvious one
 #: reads as a list with something missing.
-_WORKSPACE_NOTE = (
-    "The workspace itself is mounted at /workspace by every launch and is not "
-    "listed here."
-)
+_WORKSPACE_NOTE = "/workspace is mounted by every launch."
 
 #: The two counts this page is about, beside the file they are stored in. The
 #: credential column is a word rather than a count because it is one answer --
@@ -98,9 +95,7 @@ class MountsView(DevpodsView):
         if env is None:
             with StatusCard("No environments"):
                 yield Label(
-                    f"Nothing under {self.discovery.root} holds a Containerfile "
-                    "or a Dockerfile yet. There is nothing to mount anything "
-                    "into until there is one.",
+                    f"No Containerfile or Dockerfile under {self.discovery.root}.",
                     classes="field-warning",
                 )
                 with Horizontal(classes="actions-row"):
@@ -114,8 +109,7 @@ class MountsView(DevpodsView):
             columns=_COLUMNS,
             current=env.name,
             hints=[
-                "Mounts is how many extra ones that environment has; the card "
-                "below expands the one under the cursor.",
+                "The card below expands the highlighted mount.",
             ],
             buttons=[Button("New environment", variant="primary", id="btn-new-env")],
         )
@@ -123,15 +117,11 @@ class MountsView(DevpodsView):
         spec = env.spec
         with StatusCard(f"Mounts in {env.name}"):
             yield Label(
-                f"Stored in {env.name}/{CONFIG_NAME}. {_WORKSPACE_NOTE}",
+                f"Extra mounts, stored in {env.name}/{CONFIG_NAME}. {_WORKSPACE_NOTE}",
                 classes="field-hint",
             )
             if not spec.mounts:
-                yield Label(
-                    "No extra mounts yet. $HOME and $CONTAINER_USERNAME are "
-                    "expanded when one is read, nothing else is.",
-                    classes="field-hint",
-                )
+                yield Label("No extra mounts yet.", classes="field-hint")
             else:
                 yield DataTable(id="table-mounts", cursor_type="row")
                 # The highlighted mount, in full. The table has to truncate --
@@ -142,15 +132,19 @@ class MountsView(DevpodsView):
                 unusable = [m for m in spec.mounts if m.unusable]
                 if unusable:
                     yield Label(
-                        f"{len(unusable)} mount(s) will be left out of every "
-                        "launch. A source devpods cannot expand would make "
-                        "podman create a directory with that literal name, so "
-                        "the mount is dropped rather than guessed at.",
+                        f"{len(unusable)} mount(s) left out of every launch: "
+                        "devpods cannot expand the source.",
                         classes="field-warning",
                     )
             with Horizontal(classes="actions-row"):
                 yield Button("Add a mount…", variant="success", id="btn-mount-open")
                 if spec.mounts:
+                    # Both act on the highlighted row, so they are named for it
+                    # and they come as a pair: a list you can take a row out of
+                    # but not correct is how a mount with one character wrong
+                    # used to mean removing it and typing all three answers
+                    # again.
+                    yield Button("Edit highlighted…", id="btn-mount-edit")
                     yield Button(
                         "Remove highlighted", variant="error", id="btn-mount-remove"
                     )
@@ -158,11 +152,9 @@ class MountsView(DevpodsView):
         with StatusCard("Credential mounts"):
             derived = credential_mounts(spec)
             yield Label(
-                "devpods can mount "
+                "Mounts "
                 + ", ".join(f"~/{name}" for name in CREDENTIAL_DIRS)
-                + " so Claude Code and the Gemini CLI find the sign-in you "
-                "already have. Mounted `:z` rather than `:Z`, so several "
-                "containers can read them at once.",
+                + " so Claude Code and the Gemini CLI find your sign-in.",
                 classes="field-hint",
             )
             yield Label(
@@ -171,16 +163,13 @@ class MountsView(DevpodsView):
             )
             if not spec.container_user:
                 yield Label(
-                    "No container user set, so there is nowhere inside the "
-                    "container to mount them. Set one under Edit answers on "
-                    "the Containerfile page.",
+                    "No container user set: set one under Edit answers on the "
+                    "Containerfile page.",
                     classes="field-warning",
                 )
             elif spec.auto_mount_credentials and not derived:
                 yield Label(
-                    "None of those directories exist on this machine, so "
-                    "nothing is mounted. devpods never mounts a source that is "
-                    "not there: podman would create it.",
+                    "None of those directories exist here, so nothing is mounted.",
                     classes="field-warning",
                 )
             else:
@@ -302,6 +291,8 @@ class MountsView(DevpodsView):
         button_id = event.button.id
         if button_id == "btn-mount-open":
             self._open_add_mount()
+        elif button_id == "btn-mount-edit":
+            self._open_edit_mount()
         elif button_id == "btn-mount-remove":
             self._confirm_remove()
         elif button_id == "btn-credentials-toggle":
@@ -314,9 +305,54 @@ class MountsView(DevpodsView):
         if env is None:
             return
         self.app.push_screen(
-            AddMountDialog(env.name),
+            MountDialog(env.name),
             lambda answer: self._mount_given(env, answer),
         )
+
+    def _open_edit_mount(self) -> None:
+        env = self._selected_env()
+        if env is None or not env.spec.mounts:
+            return
+        index = min(self._row, len(env.spec.mounts) - 1)
+        self.app.push_screen(
+            MountDialog(env.name, mount=env.spec.mounts[index]),
+            lambda answer: self._mount_edited(env, index, answer),
+        )
+
+    def _mount_edited(self, env: Environment, index: int, mount: Mount | None) -> None:
+        """Replace the three answers of the mount at `index`, and nothing else.
+
+        The window asks about source, target and options. A mount in the file
+        may also carry a `label` somebody wrote by hand, and the expansions
+        `read_spec` filled in, so the new answers are merged into the old mount
+        rather than put in its place -- the expansions because they are about to
+        be recomputed from a source that may have changed, the label because
+        nothing on this page asked about it and nothing here may take it away.
+        """
+        if mount is None:
+            return
+        spec = env.spec.model_copy(deep=True)
+        if index >= len(spec.mounts):
+            return
+        was = spec.mounts[index]
+        if (was.source, was.target, was.options) == (mount.source, mount.target, mount.options):
+            # Nothing changed, so nothing is written: a toml rewritten on a
+            # cancelled-in-all-but-name edit is a changed mtime and a
+            # notification about a change nobody made.
+            return
+        spec.mounts[index] = was.model_copy(
+            update={
+                "source": mount.source,
+                "target": mount.target,
+                "options": mount.options,
+                "resolved_source": "",
+                "resolved_target": "",
+                "unusable": False,
+                "reason": "",
+            }
+        )
+        self._row = index
+        self._write(env, spec, f"changed {was.source} → {mount.source}")
 
     def _mount_given(self, env: Environment, mount: Mount | None) -> None:
         """Append what the dialog came back with. Both ends are already checked.

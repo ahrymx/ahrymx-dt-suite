@@ -3,7 +3,6 @@ area: devel
 summary: Textual TUI for rootless-podman development containers
 surface: any
 deps: podman python3 python3-venv
-deps-optional: skopeo
 install: install.sh
 install-args: -y
 uninstall-args: --uninstall -y
