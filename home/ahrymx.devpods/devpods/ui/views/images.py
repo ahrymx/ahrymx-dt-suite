@@ -51,6 +51,7 @@ from devpods.services.engine import PodmanService
 from devpods.ui.dialogs.confirm import ConfirmDialog
 from devpods.ui.format import NO_PODMAN, human_age, human_bytes, or_dash, truncate
 from devpods.ui.views.base import DevpodsView
+from devpods.ui.widgets.keybind_button import KeybindButton
 from devpods.ui.widgets.status_card import StatusCard
 
 logger = logging.getLogger(__name__)
@@ -125,8 +126,8 @@ class ImagesView(DevpodsView):
                 )
                 yield DataTable(id="table-images", cursor_type="row")
                 with Horizontal(classes="actions-row"):
-                    yield Button(
-                        "Remove highlighted", variant="error", id="btn-image-remove"
+                    yield KeybindButton(
+                        "Remove highlighted", key="1", variant="error", id="btn-image-remove"
                     )
 
         # Not drawn when the list itself could not be read: the card under a

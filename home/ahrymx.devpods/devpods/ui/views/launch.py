@@ -52,6 +52,7 @@ from devpods.ui.widgets.env_list import (
     EnvironmentList,
     environment_section,
 )
+from devpods.ui.widgets.keybind_button import KeybindButton
 from devpods.ui.widgets.status_card import StatusCard
 from devpods.ui.widgets.stream_log import StreamLog
 
@@ -121,8 +122,8 @@ class LaunchView(DevpodsView):
                     classes="field-warning",
                 )
                 with Horizontal(classes="actions-row"):
-                    yield Button(
-                        "New environment", variant="primary", id="btn-new-env"
+                    yield KeybindButton(
+                        "New environment", key="1", variant="primary", id="btn-new-env"
                     )
         else:
             yield from environment_section(
@@ -131,7 +132,9 @@ class LaunchView(DevpodsView):
                 current=self._env_name,
                 hints=[_ROOT_HINT.format(root=self.discovery.root)],
                 buttons=[
-                    Button("New environment", variant="primary", id="btn-new-env")
+                    KeybindButton(
+                        "New environment", key="1", variant="primary", id="btn-new-env"
+                    )
                 ],
             )
 
@@ -146,7 +149,9 @@ class LaunchView(DevpodsView):
                     yield DataTable(id="table-workspaces", cursor_type="row")
                 with Horizontal(classes="actions-row"):
                     yield Input(placeholder="new workspace name", id="input-new-workspace")
-                    yield Button("+ Create", variant="success", id="btn-workspace-create")
+                    yield KeybindButton(
+                        "+ Create", key="1", variant="success", id="btn-workspace-create"
+                    )
 
             with StatusCard("The command"):
                 plan = self._plan()
@@ -163,8 +168,9 @@ class LaunchView(DevpodsView):
                 with Horizontal(classes="actions-row"):
                     image = image_name(selected.name)
                     built = self.engine.image_exists(image)
-                    yield Button(
+                    yield KeybindButton(
                         "Launch",
+                        key="1",
                         variant="primary",
                         id="btn-launch",
                         disabled=plan is None or not built,
@@ -179,8 +185,9 @@ class LaunchView(DevpodsView):
                     # agreed about it. What a recipeless directory does is not
                     # appear, which is what
                     # `…_with_no_recipe_cannot_be_built` pins.
-                    yield Button(
+                    yield KeybindButton(
                         "Rebuild image" if built else "Build image",
+                        key="2",
                         variant="success" if not built else "default",
                         id="btn-build",
                     )
@@ -193,7 +200,9 @@ class LaunchView(DevpodsView):
                     # registry round trip per base to tell you something
                     # `--pull=newer` finds out for itself, for free, while
                     # doing the thing you would have done about it.
-                    yield Button("On a newer base", id="btn-build-pull")
+                    yield KeybindButton(
+                        "On a newer base", key="3", id="btn-build-pull"
+                    )
                 yield Label(
                     f"Image {image}: {'built' if built else 'not built yet'}",
                     classes="field-hint" if built else "field-warning",
@@ -203,9 +212,10 @@ class LaunchView(DevpodsView):
             with StatusCard("Build log"):
                 yield RichLog(id="log-build", highlight=False, markup=False, wrap=False)
                 with Horizontal(classes="actions-row"):
-                    yield Button("Copy log", id="btn-build-copy")
-                    yield Button(
+                    yield KeybindButton("Copy log", key="1", id="btn-build-copy")
+                    yield KeybindButton(
                         "Cancel build",
+                        key="2",
                         variant="error",
                         id="btn-build-cancel",
                         disabled=not self._log.running,

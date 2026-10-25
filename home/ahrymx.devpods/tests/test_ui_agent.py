@@ -187,7 +187,7 @@ async def test_an_unbuilt_environment_says_so_and_offers_build(root_with_agent, 
         view = await wait_built(app, pilot)
         text = page_text(view)
         assert f"{AGENT_IMAGE}: not built yet" in text
-        assert text_of(view.query_one("#btn-agent-build", Button)) == "Build image"
+        assert text_of(view.query_one("#btn-agent-build", Button)) == "1 │ Build image"
 
 
 async def test_a_built_environment_offers_a_rebuild(root_with_agent, drop):
@@ -195,7 +195,7 @@ async def test_a_built_environment_offers_a_rebuild(root_with_agent, drop):
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
         assert f"{AGENT_IMAGE}: built" in page_text(view)
-        assert text_of(view.query_one("#btn-agent-build", Button)) == "Rebuild image"
+        assert text_of(view.query_one("#btn-agent-build", Button)) == "1 │ Rebuild image"
 
 
 async def test_the_card_says_its_recipe_is_an_ordinary_one(root_with_agent, drop):

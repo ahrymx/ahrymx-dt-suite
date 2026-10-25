@@ -91,6 +91,7 @@ from devpods.ui.widgets.env_list import (
     EnvironmentList,
     environment_section,
 )
+from devpods.ui.widgets.keybind_button import KeybindButton
 from devpods.ui.widgets.status_card import StatusCard
 
 logger = logging.getLogger(__name__)
@@ -194,20 +195,21 @@ class ContainerfileView(DevpodsView):
         because that is what the list is for -- you pick an environment and
         then say what you want to do to it.
         """
-        yield Button("New environment", variant="primary", id="btn-new-env")
-        yield Button("Edit answers…", id="btn-answers-open")
+        yield KeybindButton("New environment", key="1", variant="primary", id="btn-new-env")
+        yield KeybindButton("Edit answers…", key="2", id="btn-answers-open")
         # Named after the editor it will actually start, because what this
         # button does is leave devpods: no ellipsis, since nothing opens
         # in here. A box with no editor still gets the button -- pressing it
         # is how you find out what is missing, and a door that is simply
         # absent on the one page that owns a refusal is the worse failure.
         editor = editor_name()
-        yield Button(
+        yield KeybindButton(
             f"Open in {editor}" if editor else "Open in an editor",
+            key="3",
             id="btn-recipe-external",
         )
         if env.has_legacy_conf and not env.has_toml:
-            yield Button("Review and migrate", variant="success", id="btn-migrate")
+            yield KeybindButton("Review and migrate", key="4", variant="success", id="btn-migrate")
 
     def _recipe_card(
         self, env: Environment, found: Split, text: str
@@ -342,22 +344,24 @@ class ContainerfileView(DevpodsView):
         second would silently undo the other.
         """
         if self._editing:
-            yield Button("Cancel", id="btn-recipe-cancel")
-            yield Button("Save file", variant="primary", id="btn-recipe-save")
+            yield KeybindButton("Cancel", key="1", id="btn-recipe-cancel")
+            yield KeybindButton("Save file", key="2", variant="primary", id="btn-recipe-save")
             return
 
-        yield Button("Edit", id="btn-recipe-edit")
+        yield KeybindButton("Edit", key="1", id="btn-recipe-edit")
         if not found.ok:
             return
         if found.has_block:
-            yield Button(
+            yield KeybindButton(
                 "Write block into " + env.recipe_name,
+                key="2",
                 variant="primary",
                 id="btn-block-write",
             )
         else:
-            yield Button(
+            yield KeybindButton(
                 "Adopt " + (env.recipe_name if text.strip() else "this file"),
+                key="2",
                 variant="success",
                 id="btn-block-adopt",
             )

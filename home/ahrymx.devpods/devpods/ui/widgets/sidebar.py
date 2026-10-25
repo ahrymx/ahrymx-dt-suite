@@ -68,7 +68,7 @@ class Sidebar(Widget):
         padding: 1 2;
         border-bottom: solid $primary 30%;
         margin-bottom: 1;
-        background: $surface-darken-2;
+        background: $surface-darken-1;
     }
     Sidebar #brand-title-row { height: 1; align: left middle; }
     Sidebar #sidebar-app-title {
@@ -77,7 +77,7 @@ class Sidebar(Widget):
         margin-right: 1;
     }
     Sidebar #sidebar-app-badge {
-        background: $primary 30%;
+        background: $surface-lighten-1 15%;
         color: $primary-lighten-2;
         text-style: bold;
         padding: 0 1;

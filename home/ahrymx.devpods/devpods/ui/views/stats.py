@@ -49,6 +49,7 @@ from devpods.services.stats import StatsService
 from devpods.ui.dialogs.confirm import ConfirmDialog
 from devpods.ui.format import NO_PODMAN, human_bytes, or_dash
 from devpods.ui.views.base import DevpodsView
+from devpods.ui.widgets.keybind_button import KeybindButton
 from devpods.ui.widgets.status_card import StatusCard
 
 logger = logging.getLogger(__name__)
@@ -111,8 +112,8 @@ class StatsView(DevpodsView):
                     classes="field-warning" if reason else "field-hint",
                 )
                 with Horizontal(classes="actions-row"):
-                    yield Button(
-                        "New environment", variant="primary", id="btn-new-env"
+                    yield KeybindButton(
+                        "New environment", key="1", variant="primary", id="btn-new-env"
                     )
                 return
 
@@ -123,7 +124,7 @@ class StatsView(DevpodsView):
                 classes="field-hint",
             )
             with Horizontal(classes="actions-row"):
-                yield Button("Refresh", variant="primary", id="btn-stats-refresh")
+                yield KeybindButton("Refresh", key="1", variant="primary", id="btn-stats-refresh")
 
     def _summary(self) -> str:
         """The totals line. One sentence per clause, in the order you ask them."""
@@ -190,7 +191,7 @@ class StatsView(DevpodsView):
                 # expression cannot be true. The clamp is the thing with the
                 # test (`…cursor_lands_somewhere_real…`), and it is what this
                 # button rests on.
-                yield Button("Stop container", variant="error", id="btn-stats-stop")
+                yield KeybindButton("Stop container", key="1", variant="error", id="btn-stats-stop")
 
     def after_build(self) -> None:
         # Refused at the source, not gated afterwards: see the module docstring

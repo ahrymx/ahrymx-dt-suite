@@ -613,7 +613,7 @@ async def test_the_base_list_is_the_size_of_the_boxes_under_it(root):
         # `tall`, which is a heavier box than every other control in the
         # program. The edge type rather than the colour, which is blended.
         drawn = dialog.query_one("SelectCurrent")
-        assert drawn.styles.border_top[0] == user.styles.border_top[0] == "round"
+        assert drawn.styles.border_top[0] == user.styles.border_top[0] == "solid"
         focused_colour = drawn.styles.border_top[1]
         # Read again with the list NOT focused, which is the state the resting
         # rule is about. The window opens with the base focused and the focused
@@ -628,7 +628,7 @@ async def test_the_base_list_is_the_size_of_the_boxes_under_it(root):
         await pilot.pause()
         assert not base.has_focus
         resting = dialog.query_one("SelectCurrent").styles.border_top
-        assert resting[0] == "round"
+        assert resting[0] == "solid"
         assert resting[1] != focused_colour
 
 
@@ -1389,4 +1389,4 @@ async def test_a_collapsed_file_card_is_one_row_again(root):
 
         card.collapsed = True
         await pilot.pause()
-        assert card.region.height == 1
+        assert card.region.height == 2

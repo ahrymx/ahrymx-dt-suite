@@ -38,6 +38,7 @@ from devpods.services.engine import PodmanService
 from devpods.ui.dialogs.confirm import ConfirmDialog
 from devpods.ui.format import NO_PODMAN, human_bytes, or_dash
 from devpods.ui.views.base import DevpodsView
+from devpods.ui.widgets.keybind_button import KeybindButton
 from devpods.ui.widgets.status_card import StatusCard
 
 logger = logging.getLogger(__name__)
@@ -123,11 +124,12 @@ class ReclaimView(DevpodsView):
                 "podman's own figures, read just now. The build cache has none.",
                 classes="field-hint",
             )
-            for kind, button_id, df_type, label, _ in _KINDS:
+            for idx, (kind, button_id, df_type, label, _) in enumerate(_KINDS, start=1):
                 reclaimable = self._reclaimable(df_type) if df_type else None
                 with Horizontal(classes="actions-row"):
-                    yield Button(
+                    yield KeybindButton(
                         self._button_label(label, reclaimable),
+                        key=str(idx),
                         variant="error" if reclaimable else "default",
                         id=button_id,
                         # Nothing to reclaim is not an error and not a hidden

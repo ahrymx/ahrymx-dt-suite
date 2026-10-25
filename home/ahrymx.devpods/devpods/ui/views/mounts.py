@@ -57,6 +57,7 @@ from devpods.ui.widgets.env_list import (
     EnvironmentList,
     environment_section,
 )
+from devpods.ui.widgets.keybind_button import KeybindButton
 from devpods.ui.widgets.status_card import StatusCard
 
 logger = logging.getLogger(__name__)
@@ -111,8 +112,8 @@ class MountsView(DevpodsView):
                     classes="field-warning",
                 )
                 with Horizontal(classes="actions-row"):
-                    yield Button(
-                        "New environment", variant="primary", id="btn-new-env"
+                    yield KeybindButton(
+                        "New environment", key="1", variant="primary", id="btn-new-env"
                     )
             return
 
@@ -123,7 +124,7 @@ class MountsView(DevpodsView):
             hints=[
                 "The card below expands the highlighted mount.",
             ],
-            buttons=[Button("New environment", variant="primary", id="btn-new-env")],
+            buttons=[KeybindButton("New environment", key="1", variant="primary", id="btn-new-env")],
         )
 
         spec = env.spec
@@ -149,16 +150,16 @@ class MountsView(DevpodsView):
                         classes="field-warning",
                     )
             with Horizontal(classes="actions-row"):
-                yield Button("Add a mount…", variant="success", id="btn-mount-open")
+                yield KeybindButton("Add a mount…", key="1", variant="success", id="btn-mount-open")
                 if spec.mounts:
                     # Both act on the highlighted row, so they are named for it
                     # and they come as a pair: a list you can take a row out of
                     # but not correct is how a mount with one character wrong
                     # used to mean removing it and typing all three answers
                     # again.
-                    yield Button("Edit highlighted…", id="btn-mount-edit")
-                    yield Button(
-                        "Remove highlighted", variant="error", id="btn-mount-remove"
+                    yield KeybindButton("Edit highlighted…", key="2", id="btn-mount-edit")
+                    yield KeybindButton(
+                        "Remove highlighted", key="3", variant="error", id="btn-mount-remove"
                     )
 
         with StatusCard("Credential mounts"):
@@ -188,8 +189,9 @@ class MountsView(DevpodsView):
                 for mount in derived:
                     yield Label(f"{mount.spec}  ({mount.label})", classes="field-hint")
             with Horizontal(classes="actions-row"):
-                yield Button(
+                yield KeybindButton(
                     "Turn off" if spec.auto_mount_credentials else "Turn on",
+                    key="1",
                     id="btn-credentials-toggle",
                 )
 
@@ -260,14 +262,15 @@ class MountsView(DevpodsView):
             # button labelled "Turn on" is a line that tells nobody anything.
             yield Label(refusal, classes="field-warning")
         with Horizontal(classes="actions-row"):
-            yield Button(
-                "Turn off" if spec.persist_home else "Turn on", id="btn-home-toggle"
+            yield KeybindButton(
+                "Turn off" if spec.persist_home else "Turn on", key="1", id="btn-home-toggle"
             )
             # Never replaced by its refusal, only disabled by it: the control
             # that would fix the refusal is the toggle next to it, and a card
             # that swaps its buttons for a reason takes that away.
-            yield Button(
+            yield KeybindButton(
                 "Seed from the image",
+                key="2",
                 id="btn-home-seed",
                 disabled=refusal is not None,
             )

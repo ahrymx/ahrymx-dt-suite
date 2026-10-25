@@ -391,7 +391,7 @@ async def test_a_built_image_says_so_and_offers_a_rebuild(root):
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
         assert view.query_one("#btn-launch", Button).disabled is False
-        assert text_of(view.query_one("#btn-build", Button)) == "Rebuild image"
+        assert text_of(view.query_one("#btn-build", Button)) == "2 │ Rebuild image"
         assert "built" in page_text(view)
 
 

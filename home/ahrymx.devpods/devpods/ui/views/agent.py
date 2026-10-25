@@ -57,6 +57,7 @@ from devpods.services.agent import AgentService
 from devpods.ui.dialogs.confirm import ConfirmDialog
 from devpods.ui.format import NO_PODMAN, or_dash, truncate
 from devpods.ui.views.base import DevpodsView
+from devpods.ui.widgets.keybind_button import KeybindButton
 from devpods.ui.widgets.status_card import StatusCard
 from devpods.ui.widgets.stream_log import StreamLog
 
@@ -142,8 +143,9 @@ class AgentView(DevpodsView):
                 classes="field-hint",
             )
             with Horizontal(classes="actions-row"):
-                yield Button(
+                yield KeybindButton(
                     "Rebuild image" if built else "Build image",
+                    key="1",
                     variant="default" if built else "success",
                     id="btn-agent-build",
                     disabled=self._log.running,
@@ -185,13 +187,14 @@ class AgentView(DevpodsView):
                 classes="field-hint",
             )
             with Horizontal(classes="actions-row"):
-                yield Button(
+                yield KeybindButton(
                     # Disabled by what a reader cannot fix from this card --
                     # podman, the environment, the image. An unnamed target is
                     # the one refusal that stays an act: the box is live and the
                     # page does not rebuild per keystroke, so a button disabled
                     # on it would still be disabled after they typed.
                     "Start session",
+                    key="1",
                     variant="primary",
                     id="btn-agent-session",
                     disabled=ready.reason is not None,
@@ -203,9 +206,10 @@ class AgentView(DevpodsView):
         with StatusCard("Build log"):
             yield RichLog(id="log-agent-build", highlight=False, markup=False, wrap=False)
             with Horizontal(classes="actions-row"):
-                yield Button("Copy log", id="btn-agent-build-copy")
-                yield Button(
+                yield KeybindButton("Copy log", key="1", id="btn-agent-build-copy")
+                yield KeybindButton(
                     "Cancel build",
+                    key="2",
                     variant="error",
                     id="btn-agent-build-cancel",
                     disabled=not self._log.running,
@@ -234,14 +238,16 @@ class AgentView(DevpodsView):
             if highlighted is not None and highlighted.reason is not None:
                 yield Label(highlighted.reason, classes="field-warning")
             with Horizontal(classes="actions-row"):
-                yield Button(
+                yield KeybindButton(
                     "Apply to the environment",
+                    key="1",
                     variant="primary",
                     id="btn-drop-apply",
                     disabled=highlighted is None or not highlighted.applicable,
                 )
-                yield Button(
+                yield KeybindButton(
                     "Remove from the drop",
+                    key="2",
                     variant="error",
                     id="btn-drop-remove",
                     disabled=highlighted is None,

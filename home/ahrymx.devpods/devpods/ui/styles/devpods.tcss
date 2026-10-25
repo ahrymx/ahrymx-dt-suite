@@ -37,8 +37,8 @@ Header {
     dock: top;
     height: 1;
     padding-left: 30;
-    background: $surface-darken-2;
-    color: $text;
+    background: $surface-darken-1;
+    color: $text-muted;
 }
 
 HeaderIcon {
@@ -46,12 +46,12 @@ HeaderIcon {
 }
 
 HeaderTitle {
-    text-style: bold;
-    color: $primary-lighten-2;
+    text-style: none;
+    color: $text-muted;
 }
 
 Footer {
-    background: $surface-darken-2;
+    background: $surface-darken-1;
     color: $text-muted;
     border-top: solid $primary 30%;
     height: 1;
@@ -82,7 +82,7 @@ Sidebar #sidebar-brand-box {
     padding: 1 2;
     border-bottom: solid $primary 30%;
     margin-bottom: 1;
-    background: $surface-darken-2;
+    background: $surface-darken-1;
 }
 
 Sidebar #brand-title-row {
@@ -97,7 +97,10 @@ Sidebar #sidebar-app-title {
 
 Sidebar #sidebar-app-badge {
     width: auto;
-    color: $text-muted;
+    color: $primary-lighten-2;
+    background: $surface-lighten-1 15%;
+    padding: 0 1;
+    text-style: bold;
 }
 
 /* Flat, one row, no border: the same reset `Button.ribbon-pill` gets, and for
@@ -111,13 +114,13 @@ Sidebar #btn-sidebar-collapse {
     margin: 0;
     border: none;
     background: transparent;
-    color: $text-muted;
+    color: $primary-lighten-2;
     text-style: bold;
 }
 
 Sidebar #btn-sidebar-collapse:hover {
     color: $text;
-    background: $surface-lighten-1 40%;
+    background: $surface-lighten-1 25%;
 }
 
 Sidebar #sidebar-app-subtitle {
@@ -156,17 +159,20 @@ Sidebar OptionList > .option-list--option-disabled {
 }
 
 Sidebar OptionList > .option-list--option-hover {
-    background: $surface-lighten-1 40%;
+    background: $surface-lighten-1 8%;
+    color: $text;
 }
 
 Sidebar OptionList > .option-list--option-highlighted {
-    background: $primary 25%;
+    background: $surface-lighten-1 14%;
+    color: $primary-lighten-2;
     text-style: bold;
 }
 
 Sidebar:focus-within OptionList > .option-list--option-highlighted {
-    background: $primary 40%;
-    color: $text;
+    background: $surface-lighten-1 22%;
+    color: $primary-lighten-2;
+    text-style: bold;
 }
 
 /* Whether podman answered. Docked at the bottom so it is never scrolled away
@@ -178,7 +184,7 @@ Sidebar #sidebar-footer-box {
     dock: bottom;
     padding: 1 2;
     border-top: solid $primary 30%;
-    background: $surface-darken-2;
+    background: $surface-darken-1;
 }
 
 Sidebar #sidebar-engine-label {
@@ -198,7 +204,7 @@ Sidebar #sidebar-engine-label {
     dock: top;
     width: 100%;
     height: 3;
-    background: $surface-darken-2;
+    background: $surface-darken-1;
     border-bottom: solid $primary 35%;
 }
 
@@ -206,7 +212,7 @@ Sidebar #sidebar-engine-label {
     width: 100%;
     height: 1;
     padding-left: 30;
-    background: $surface-darken-2;
+    background: $surface-darken-1;
     color: $primary-lighten-2;
     text-align: center;
     text-style: bold;
@@ -289,7 +295,7 @@ Sidebar.-collapsed.-engine-bad #sidebar-engine-label {
 SubCategoryRibbon {
     height: auto;
     dock: top;
-    background: $surface-darken-2;
+    background: $surface-darken-1;
     border-bottom: solid $primary 35%;
     padding: 0 1;
 }
@@ -322,7 +328,7 @@ SubCategoryRibbon .pill-group.active {
 
 SubCategoryRibbon Button.ribbon-pill {
     height: 1;
-    min-width: 6;
+    min-width: 8;
     padding: 0 1;
     margin-right: 1;
     border: none;
@@ -333,12 +339,12 @@ SubCategoryRibbon Button.ribbon-pill {
 
 SubCategoryRibbon Button.ribbon-pill:hover {
     color: $text;
-    background: $surface-lighten-1 40%;
+    background: $surface-lighten-1 10%;
 }
 
 SubCategoryRibbon Button.ribbon-pill.-active {
     color: $primary-lighten-2;
-    background: $primary 25%;
+    background: $surface-lighten-1 20%;
     text-style: bold;
 }
 
@@ -346,6 +352,7 @@ SubCategoryRibbon #ribbon-description {
     width: 1fr;
     height: 1;
     color: $text-muted;
+    text-style: italic;
     padding: 0 1;
 }
 
@@ -392,28 +399,40 @@ DevpodsView {
 StatusCard {
     background: $surface;
     border: none;
-    border-left: thick $primary 50%;
-    padding: 0 1;
+    border-left: thick $primary 40%;
+    padding: 0;
     margin-bottom: 1;
     height: auto;
 }
 
-StatusCard:focus-within {
-    border-left: thick $primary;
+StatusCard:focus,
+StatusCard:focus-within,
+StatusCard.-selected {
+    border-left: thick $primary-lighten-2;
     background: $surface-lighten-1 6%;
 }
 
 StatusCard > CollapsibleTitle {
-    background: transparent;
-    color: $primary-lighten-1;
+    width: 100%;
+    background: $surface-darken-1;
+    color: $primary-lighten-2;
     text-style: bold;
     padding: 0 1;
-    height: 1;
+    height: auto;
+    border-bottom: solid $primary 35%;
 }
 
 StatusCard > CollapsibleTitle:hover {
-    color: $primary-lighten-2;
+    color: $text;
     background: $surface-lighten-1 15%;
+    border-bottom: solid $primary 60%;
+}
+
+StatusCard:focus > CollapsibleTitle,
+StatusCard:focus-within > CollapsibleTitle,
+StatusCard.-selected > CollapsibleTitle {
+    background: $surface-lighten-1 10%;
+    border-bottom: solid $primary-lighten-2 50%;
 }
 
 StatusCard > Contents {
@@ -512,11 +531,11 @@ StatusCard .card-title {
 }
 
 Button {
-    min-width: 12;
+    min-width: 10;
     height: 3;
     background: $surface;
     color: $text;
-    border: round $surface-lighten-2 50%;
+    border: solid $surface-lighten-2 50%;
     content-align: center middle;
     text-style: bold;
 }
@@ -524,11 +543,11 @@ Button {
 Button:hover {
     background: $surface-lighten-1;
     color: $text;
-    border: round $primary;
+    border: solid $primary;
 }
 
 Button:focus {
-    border: round $primary;
+    border: solid $primary-lighten-2;
     color: $primary-lighten-2;
     background: $surface-lighten-1;
 }
@@ -536,36 +555,51 @@ Button:focus {
 Button.-primary {
     background: $surface;
     color: $primary-lighten-2;
-    border: round $primary 70%;
+    border: solid $primary 70%;
+}
+
+Button.-primary:hover {
+    border: solid $primary;
+    background: $surface-lighten-1;
 }
 
 Button.-success {
     background: $surface;
     color: $success-lighten-2;
-    border: round $success 70%;
+    border: solid $success 70%;
+}
+
+Button.-success:hover {
+    border: solid $success;
+    background: $surface-lighten-1;
 }
 
 Button.-error {
     background: $surface;
     color: $error-lighten-2;
-    border: round $error 70%;
+    border: solid $error 70%;
+}
+
+Button.-error:hover {
+    border: solid $error;
+    background: $surface-lighten-1;
 }
 
 Button:disabled {
     color: $text-disabled;
-    border: round $surface-lighten-2 30%;
+    border: solid $surface-lighten-2 30%;
     text-style: none;
 }
 
 Input {
-    background: $surface-darken-2;
-    border: round $surface-lighten-2 50%;
+    background: transparent;
+    border: solid $surface-lighten-2 50%;
     color: $text;
     height: 3;
 }
 
 Input:focus {
-    border: round $primary;
+    border: solid $primary;
 }
 
 /* The one field that is a list, sized and bordered as the boxes above and
@@ -580,26 +614,26 @@ Input:focus {
 }
 
 Select > SelectCurrent {
-    background: $surface-darken-2;
-    border: round $surface-lighten-2 50%;
+    background: transparent;
+    border: solid $surface-lighten-2 50%;
     padding: 0 1;
 }
 
 Select:focus > SelectCurrent {
-    border: round $primary;
+    border: solid $primary;
 }
 
 Select > SelectOverlay {
-    background: $surface-darken-2;
-    border: round $surface-lighten-2 50%;
+    background: $surface;
+    border: solid $surface-lighten-2 50%;
 }
 
 DataTable {
     height: auto;
     max-height: 16;
     margin-bottom: 1;
-    background: $surface-darken-2;
-    border: round $primary 30%;
+    background: transparent;
+    border: solid $primary 30%;
     scrollbar-background: transparent;
     scrollbar-color: $surface-lighten-2;
     scrollbar-color-hover: $primary;
@@ -644,8 +678,8 @@ DataTable > .datatable--cursor {
 #log-build, #log-pull, #log-agent-build {
     height: 14;
     margin-bottom: 1;
-    background: $surface-darken-2;
-    border: round $primary 30%;
+    background: transparent;
+    border: solid $primary 30%;
     color: $text-muted;
 }
 
@@ -718,6 +752,10 @@ ContainerfileView StatusCard.-fill {
     min-height: 20;
 }
 
+ContainerfileView StatusCard.-fill > Contents {
+    height: 1fr;
+}
+
 ContainerfileView StatusCard.-fill.-collapsed {
     height: auto;
     min-height: 0;
@@ -726,8 +764,8 @@ ContainerfileView StatusCard.-fill.-collapsed {
 #editor-recipe {
     height: 1fr;
     margin-bottom: 1;
-    background: $surface-darken-2;
-    border: round $primary 30%;
+    background: transparent;
+    border: solid $primary 30%;
 }
 
 /* A preview reads as part of the card, not as a control you failed to focus:
@@ -735,7 +773,7 @@ ContainerfileView StatusCard.-fill.-collapsed {
    was a `Static`. The border stays -- it is what says where the file ends. */
 #editor-recipe.-preview {
     color: $text-muted;
-    background: $surface-darken-2;
+    background: transparent;
 }
 
 /* -- Dialogs ---------------------------------------------------------------- */
@@ -755,7 +793,7 @@ ModalScreen {
     max-height: 80%;
     padding: 1 2;
     background: $surface;
-    border: round $primary;
+    border: solid $primary;
 }
 
 /* The migration report, which is a list of someone's own lines and so has no

@@ -36,6 +36,7 @@ from devpods.core.models import RegistryHit
 from devpods.services.engine import PodmanService
 from devpods.ui.format import NO_PODMAN, or_dash, truncate
 from devpods.ui.views.base import DevpodsView
+from devpods.ui.widgets.keybind_button import KeybindButton
 from devpods.ui.widgets.status_card import StatusCard
 from devpods.ui.widgets.stream_log import StreamLog
 
@@ -94,7 +95,7 @@ class RegistryView(DevpodsView):
                     placeholder="debian, alpine, python …",
                     id="input-search",
                 )
-                yield Button("Search", variant="primary", id="btn-search")
+                yield KeybindButton("Search", key="1", variant="primary", id="btn-search")
 
         with StatusCard("Results"):
             if self._reason is not None:
@@ -117,8 +118,9 @@ class RegistryView(DevpodsView):
                     classes="field-hint",
                 )
                 with Horizontal(classes="actions-row"):
-                    yield Button(
+                    yield KeybindButton(
                         "Pull highlighted",
+                        key="1",
                         variant="success",
                         id="btn-hit-pull",
                         disabled=self._log.running,
@@ -128,9 +130,10 @@ class RegistryView(DevpodsView):
             with StatusCard("Pull log"):
                 yield RichLog(id="log-pull", highlight=False, markup=False, wrap=False)
                 with Horizontal(classes="actions-row"):
-                    yield Button("Copy log", id="btn-pull-copy")
-                    yield Button(
+                    yield KeybindButton("Copy log", key="1", id="btn-pull-copy")
+                    yield KeybindButton(
                         "Cancel pull",
+                        key="2",
                         variant="error",
                         id="btn-pull-cancel",
                         disabled=not self._log.running,
