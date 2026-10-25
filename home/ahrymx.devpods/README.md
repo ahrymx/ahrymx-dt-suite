@@ -250,6 +250,17 @@ are what an agent session wrote, and an uninstall that removed them would
 remove work — the same reason the installer has never heard of your
 workspaces.
 
+Run as root, the first four rows move: `/usr/local/bin/devpods`,
+`/usr/share/applications/devpods.desktop`, and the venv and uninstaller under
+`/opt/devpods`. The two `app` rows do not move, because they are written by the
+program rather than placed by the installer and `/opt/devpods` is not writable
+by whoever starts devpods — so a system-wide install names two directories, and
+`--payload` shows both. Tests that let the defaults stand have to derive that
+triple from the effective uid the way `install.sh` derives it from `EUID`; the
+repo's `./check --strict` runs every suite as root inside a container, so one
+that spells out `~/.local` asserts the branch that machine never takes and goes
+green on every developer box while failing on the only gate.
+
 Two further rows appear only on a machine that has the old install:
 `~/Programs/devpods/devpods` and `~/Programs/devpods/devpods.conf.example`.
 They are claimed only when one of them is actually present — a row that can
@@ -326,8 +337,8 @@ it would not fail, it would replace the pytest process with a `podman run` and
 take the rest of the run with it.
 
 Every test file's docstring carries its own measured mutant table -- each mutant
-planted, the suite run, the file restored, the failure count recorded. 469 of
-them across twenty-four files: 462 Python mutants and 7 shell mutants against the
+planted, the suite run, the file restored, the failure count recorded. 470 of
+them across twenty-four files: 462 Python mutants and 8 shell mutants against the
 19 tests of `test_installer.py` on its own, which is all an `install.sh` mutant
 can reach. That total is a count of the rows in those docstrings, re-counted
 from the source every round rather than carried forward by addition -- the

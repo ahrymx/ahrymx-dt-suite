@@ -10,11 +10,14 @@ uninstaller, which is the pair the golden can only describe.
 not enough -- the installers honour `XDG_DATA_HOME` correctly, so a test that
 moved only `HOME` would write a crash-log row into the real `~/.local/share`.
 
-Two things here are specific to devpods and not to the shape:
+Three things here are specific to devpods and not to the shape:
 
 * **`--copy` and `--link` are refused, naming both.** This package builds a
   virtualenv and writes its launcher from a heredoc, so there is nothing to copy
   or symlink, and accepting either silently would be a lie about what happened.
+* **The default paths are derived from the uid, never spelled out.**
+  `install.sh` branches on `EUID`, and the gate that matters runs this
+  suite as root inside a container -- see `default_dirs`.
 * **The `tools/`-era install is reclaimed.** devpods used to be copied to
   `~/Programs/devpods` and run by hand. The two files in `legacy/` are kept
   purely as the fingerprint that proves a directory found there is ours --
@@ -32,6 +35,14 @@ an `install.sh` mutant can reach.
     install.sh: the --copy/--link refusal exits 0          1
     install.sh: the launcher heredoc loses its marker      1
     install.sh: `rm -rf build/` dropped before the build   0
+    install.sh: the EUID branch of the default paths       1
+
+The last row plants the per-user triple on both sides of the branch, and it was
+measured under `unshare -r`, which hands out uid 0 without a password and is how
+CI's root is reproduced on a developer box. Run as an ordinary user, that same
+mutant measures **0** -- nothing in the branch a user takes changed -- and the
+asymmetry is the whole reason `default_dirs` derives the paths rather than
+spelling them out.
 
 **The zero is on record rather than repaired.** `rm -rf build/` before the
 build is a real requirement with no single-run symptom: setuptools' `build_py`
@@ -77,6 +88,31 @@ def tree(path: Path) -> list[str]:
     return sorted(str(p.relative_to(path)) for p in path.rglob("*"))
 
 
+def default_dirs(home: Path) -> tuple[str, str, str]:
+    """`(bin, app, desktop)`, defaulted the way `install.sh` defaults them.
+
+    The installer branches on `EUID`: uid 0 gets the system triple, everybody
+    else the per-user one under `$HOME`. Only the tests that let the defaults
+    stand need this -- every install test below passes all three directories
+    explicitly, which is why they are uid-blind and this one was not.
+
+    It is derived rather than hard-coded because the gate that matters, the
+    repo's `./check --strict`, runs this suite as root inside a container: a
+    test that spells out `$HOME/.local` asserts the one branch that machine
+    never takes, and fails there while passing on every developer box. Both the
+    `EUID` branch and the hard-coded assertion arrived in the same commit, so
+    that is where it had been failing from the first run.
+    """
+    if os.geteuid() == 0:
+        return "/usr/local/bin", "/opt/devpods", "/usr/share/applications"
+    share = home / ".local" / "share"
+    return (
+        str(home / ".local" / "bin"),
+        str(share / "devpods"),
+        str(share / "applications"),
+    )
+
+
 @pytest.fixture
 def home(tmp_path) -> Path:
     scratch = tmp_path / "home"
@@ -118,13 +154,19 @@ def test_an_unknown_option_is_refused_on_stderr(home):
 
 
 def test_payload_lists_what_would_be_placed(home):
+    bin_dir, app_dir, desktop_dir = default_dirs(home)
     result = run(home, "--payload")
     assert result.returncode == 0
     assert "ahrymx.devpods would place:" in result.stdout
-    assert f"{home}/.local/bin/devpods" in result.stdout
-    assert f"{home}/.local/share/devpods/venv" in result.stdout
-    assert f"{home}/.local/share/devpods/uninstall.sh" in result.stdout
-    assert f"{home}/.local/share/applications/devpods.desktop" in result.stdout
+    assert f"{bin_dir}/devpods" in result.stdout
+    assert f"{app_dir}/venv" in result.stdout
+    assert f"{app_dir}/uninstall.sh" in result.stdout
+    assert f"{desktop_dir}/devpods.desktop" in result.stdout
+    # Asserted against `home` and not `app_dir`, deliberately: the agent brief
+    # follows the RUNNING user's data directory, because `--app-dir` can be
+    # /opt/devpods and whoever starts a session has to be able to write it. So
+    # a root payload names two directories, and this is the row that proves it.
+    assert f"{home}/.local/share/devpods/agent/out/CLAUDE.md" in result.stdout
 
 
 def test_a_query_mode_changes_nothing(home):
