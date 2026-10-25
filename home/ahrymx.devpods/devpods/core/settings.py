@@ -38,6 +38,7 @@ class Settings(BaseModel):
     #: narrow terminal is a property of how someone works, not of one run --
     #: and written only when the chevron is worked, never on a first draw.
     sidebar_collapsed: bool = Field(default=False)
+    agent_alias: str = Field(default="")
 
 
 def read_settings() -> Settings:

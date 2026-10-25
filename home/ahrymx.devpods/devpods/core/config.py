@@ -284,6 +284,7 @@ def spec_to_document(spec: EnvironmentSpec) -> dict:
     document: dict = {
         "container_user": spec.container_user,
         "auto_mount_credentials": spec.auto_mount_credentials,
+        "aliases": spec.aliases,
         "base": spec.base,
         "apt_packages": list(spec.apt_packages),
         # Written always, like `auto_mount_credentials` and unlike `mounts`:
@@ -292,6 +293,8 @@ def spec_to_document(spec: EnvironmentSpec) -> dict:
         # file where the question was never asked.
         "persist_home": spec.persist_home,
     }
+    if spec.claude_accounts:
+        document["claude_accounts"] = list(spec.claude_accounts)
     if spec.mounts:
         # The written form, never the resolved one, and the label when there is
         # one -- a mount the person named keeps its name across a save.

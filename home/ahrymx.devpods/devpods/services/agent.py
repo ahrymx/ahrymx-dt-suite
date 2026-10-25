@@ -51,7 +51,7 @@ from devpods.core.agent import (
     drop_dir,
 )
 from devpods.core.models import Environment, Outcome
-from devpods.core.naming import image_name
+from devpods.core.naming import image_name, workspace_dirname
 from devpods.core.paths import agent_out_dir
 from devpods.core.plan import build_argv, session_argv
 from devpods.services.discovery import DiscoveryService
@@ -153,7 +153,9 @@ class AgentService:
             None,
         )
 
-    def session_command(self, brief: SessionBrief) -> tuple[list[str], str | None]:
+    def session_command(
+        self, brief: SessionBrief, alias: str = ""
+    ) -> tuple[list[str], str | None]:
         """The argv for a session, or the reason there is not one.
 
         The refusal is resolved here, before anything is written and before the
@@ -176,6 +178,7 @@ class AgentService:
                 out_dir=self.base,
                 container_user=environment.spec.container_user or "dev",
                 stamp=datetime.now().strftime("%Y%m%d-%H%M%S"),
+                alias=alias,
             ),
             None,
         )
@@ -239,6 +242,10 @@ class AgentService:
         for drop in self.drops():
             if drop.dev_env == dev_env:
                 return drop
+        norm = workspace_dirname(dev_env)
+        for drop in self.drops():
+            if workspace_dirname(drop.dev_env) == norm or drop.dev_env.lower() == dev_env.lower():
+                return drop
         return None
 
     # -- acts ----------------------------------------------------------------
@@ -287,13 +294,15 @@ class AgentService:
             logger.warning("could not make ~/%s: %s", CLAUDE_DIR, error)
         return Outcome(ok=True, message=f"the session will write to {base}")
 
-    def start(self, app: Any, brief: SessionBrief) -> tuple[Outcome, list[Drop]]:
+    def start(
+        self, app: Any, brief: SessionBrief, alias: str = ""
+    ) -> tuple[Outcome, list[Drop]]:
         """Resolve, prepare, hand over the terminal, and read the drop back.
 
         The one caller of the seam. The drop is read whatever the session's exit
         code was, for the reason `run_session` gives.
         """
-        argv, reason = self.session_command(brief)
+        argv, reason = self.session_command(brief, alias=alias)
         if reason is not None:
             return Outcome(ok=False, message=reason), self.drops()
         prepared = self.prepare(brief)

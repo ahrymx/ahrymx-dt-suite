@@ -71,7 +71,7 @@ from pathlib import Path
 
 import pytest
 from fake_podman import StreamingPodman, StubStream
-from textual.widgets import Button, DataTable, Input, Label
+from textual.widgets import Button, DataTable, Input, Label, Select
 from ui_helpers import (
     answer_dialog,
     dialog_text,
@@ -603,3 +603,109 @@ async def test_a_confirmed_remove_takes_the_revision_and_not_the_recipe(
         assert not (drop / "env-a").exists()
         assert (root_with_agent / "env-a" / DROP_RECIPE).is_file()
         assert len(view.query("#table-drops")) == 0
+
+
+# -- claude alias selection --------------------------------------------------
+
+
+async def test_agent_environment_has_select_alias_button(root_with_agent, drop):
+    """The agent environment card offers selecting an alias."""
+    app = an_app(root_with_agent, drop)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert view.query_one("#btn-agent-alias", Button) is not None
+        assert "Claude alias: default (claude)" in page_text(view)
+
+
+async def test_select_alias_dialog_updates_alias_and_command(
+    root_with_agent, drop, monkeypatch, tmp_path
+):
+    """Choosing an account updates settings, the alias label, and the session preview."""
+    claude_dir = tmp_path / ".claude"
+    claude_dir.mkdir(parents=True)
+    gm_dir = claude_dir / "gm"
+    gm_dir.mkdir()
+    (gm_dir / ".claude.json").write_text("{}", encoding="utf-8")
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    from devpods.core.settings import read_settings
+
+    app = an_app(root_with_agent, drop, selected_env="env-a")
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert "CLAUDE_CONFIG_DIR" not in page_text(view)
+
+        dialog = await open_dialog(app, pilot, "#btn-agent-alias")
+        select = dialog.query_one("#select-agent-alias", Select)
+        select.value = "gm"
+        await answer_dialog(app, pilot, "#btn-dialog-select")
+        view = await wait_built(app, pilot)
+
+        assert read_settings().agent_alias == "gm"
+        assert "Claude alias: claude-gm" in page_text(view)
+        text = page_text(view)
+        assert "CLAUDE_CONFIG_DIR=/home/dev/.claude/gm" in text
+        assert "XDG_CONFIG_HOME=/home/dev/.claude/gm/.config" in text
+
+
+async def test_session_starts_with_selected_alias(
+    root_with_agent, drop, no_session, monkeypatch, tmp_path
+):
+    """Starting a session includes the alias environment variables and mount."""
+    claude_dir = tmp_path / ".claude"
+    claude_dir.mkdir(parents=True)
+    ol_dir = claude_dir / "ol"
+    ol_dir.mkdir()
+    (ol_dir / ".claude.json").write_text("{}", encoding="utf-8")
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+
+    from devpods.core.settings import update_settings
+
+    update_settings(agent_alias="ol")
+
+    app = an_app(root_with_agent, drop, selected_env="env-a")
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert "Claude alias: claude-ol" in page_text(view)
+        await press_button(app, pilot, "#btn-agent-session")
+        assert len(no_session) == 1
+        argv = no_session[0]
+        assert "CLAUDE_CONFIG_DIR=/home/dev/.claude/ol" in argv
+        assert "XDG_CONFIG_HOME=/home/dev/.claude/ol/.config" in argv
+        expected_mount = f"{ol_dir / '.claude.json'}:/home/dev/.claude.json:z"
+        assert expected_mount in argv
+
+
+async def test_select_alias_dialog_cancel_keeps_current(root_with_agent, drop):
+    """Cancelling the dialog preserves the existing alias setting."""
+    from devpods.core.settings import read_settings, update_settings
+
+    update_settings(agent_alias="")
+
+    app = an_app(root_with_agent, drop)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert "Claude alias: default (claude)" in page_text(view)
+
+        await open_dialog(app, pilot, "#btn-agent-alias")
+        await answer_dialog(app, pilot, "#btn-dialog-cancel")
+        view = await wait_built(app, pilot)
+
+        assert read_settings().agent_alias == ""
+        assert "Claude alias: default (claude)" in page_text(view)
+
+
+async def test_select_alias_dialog_escape_cancels(root_with_agent, drop):
+    """Escape key dismisses the select alias dialog without changes."""
+    app = an_app(root_with_agent, drop)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await open_dialog(app, pilot, "#btn-agent-alias")
+        assert len(app.screen_stack) == 2
+        await pilot.press("escape")
+        await pilot.pause()
+        assert len(app.screen_stack) == 1
+
+

@@ -63,11 +63,12 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
-from textual.widgets import Button, Input, Label, Select, Static
+from textual.widgets import Button, DataTable, Input, Label, Select, Static
 
 from devpods.core.agent import (
     DROP_RECIPE,
     OUT_TARGET,
+    Drop,
     SessionBrief,
     applied_recipe,
     reserved_name_problem,
@@ -109,12 +110,14 @@ _ALL_STEPS = (_NAME, _IMAGE, _RUN, _REVIEW, _BRIEF, _DROP)
 
 MANUAL = "manual"
 AI = "ai"
+FROM_DROP = "drop"
 
 #: What each route asks, in order. The title's count comes from here, so the
 #: reader is told how many screens *their* route has.
 _ROUTES: dict[str, tuple[_Step, ...]] = {
     MANUAL: (_NAME, _IMAGE, _RUN, _REVIEW),
     AI: (_NAME, _BRIEF, _DROP),
+    FROM_DROP: (_NAME, _REVIEW),
 }
 
 
@@ -138,6 +141,7 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         #: What the session wrote, once one has run. Read on the drop step and
         #: by `_create`; empty until a session comes back with something.
         self._drop_text = ""
+        self._selected_drop_env: str = ""
 
     # -- which route, and where in it -----------------------------------------
 
@@ -207,11 +211,24 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
                     id="btn-wizard-route-ai",
                     disabled=self._agent_reason() is not None,
                 )
+                yield Button(
+                    self._chip_label("from existing drop", False),
+                    classes="chip",
+                    id="btn-wizard-route-drop",
+                    disabled=len(self._available_drops()) == 0,
+                )
             yield Static(
                 self._agent_reason() or "",
                 id="wizard-route-reason",
                 classes="field-warning",
             )
+            with Vertical(id="wizard-name-drop-selection"):
+                yield Label(
+                    "Existing drop entries in ~/.local/share/devpods/agent/out:",
+                    classes="field-label",
+                )
+                yield DataTable(id="table-wizard-drops", cursor_type="row", zebra_stripes=True)
+                yield Static("", id="wizard-name-drop-echo", classes="field-hint")
 
     def _recipe_step(self) -> ComposeResult:
         with Vertical(id="wizard-step-image", classes="wizard-step"):
@@ -324,6 +341,12 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
                     classes="chip",
                     id="btn-wizard-session",
                 )
+            with Vertical(id="wizard-drop-existing-pane"):
+                yield Label(
+                    "Or select an existing entry in the drop (fail-safe):",
+                    classes="field-label",
+                )
+                yield DataTable(id="table-wizard-drop-step", cursor_type="row", zebra_stripes=True)
 
     # -- which step is showing ------------------------------------------------
 
@@ -346,6 +369,21 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         self._say(None)
         if here is _NAME:
             self._echo_name()
+            drop_pane = self.query_one("#wizard-name-drop-selection")
+            drop_pane.display = self._route == FROM_DROP
+            if self._route == FROM_DROP:
+                if not self._selected_drop_env:
+                    typed = self._field("input-wizard-name")
+                    if typed:
+                        match = self.agent.drop_for(typed)
+                        if match is not None and match.text:
+                            self._selected_drop_env = match.dev_env
+                            self._drop_text = match.text
+                self._fill_drops_table("#table-wizard-drops", auto_select=True)
+            self.query_one("#btn-wizard-route-drop", Button).disabled = (
+                len(self._available_drops()) == 0
+            )
+            self.query_one("#wizard-route-reason", Static).update(self._agent_reason() or "")
         elif here is _IMAGE:
             self.query_one("#wizard-packages", Static).update(self._packages_line())
         elif here is _REVIEW:
@@ -358,7 +396,18 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
                 "either afterwards."
             )
         elif here is _DROP:
+            if not self._drop_text:
+                directory = workspace_dirname(self._field("input-wizard-name"))
+                existing = self.agent.drop_for(directory)
+                if existing is not None and existing.text:
+                    self._drop_text = existing.text
+                    self._selected_drop_env = existing.dev_env
             self.query_one("#wizard-drop-state", Static).update(self._drop_line())
+            pane = self.query_one("#wizard-drop-existing-pane")
+            available = self._available_drops()
+            pane.display = len(available) > 0
+            if available:
+                self._fill_drops_table("#table-wizard-drop-step", auto_select=False)
         self._focus_first()
 
     def _focus_first(self) -> None:
@@ -408,7 +457,79 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         elif event.input.id == "input-wizard-apt":
             self.query_one("#wizard-packages", Static).update(self._packages_line())
 
-    # -- the agent route ------------------------------------------------------
+    # -- the agent route & drops ----------------------------------------------
+
+    def _available_drops(self) -> list[Drop]:
+        """All revisions in the drop that hold non-empty recipe text."""
+        return [d for d in self.agent.drops() if d.text.strip()]
+
+    def _fill_drops_table(self, table_id: str, auto_select: bool = False) -> None:
+        table = self.query_one(table_id, DataTable)
+        drops = self._available_drops()
+        with self.prevent(DataTable.RowHighlighted):
+            table.clear(columns=True)
+            table.add_columns("Drop Entry", "Lines")
+            selected_row = 0
+            for i, drop in enumerate(drops):
+                table.add_row(drop.dev_env, str(drop.lines), key=drop.dev_env)
+                if self._selected_drop_env and (
+                    drop.dev_env == self._selected_drop_env
+                    or workspace_dirname(drop.dev_env)
+                    == workspace_dirname(self._selected_drop_env)
+                ):
+                    selected_row = i
+            if drops:
+                table.cursor_coordinate = (selected_row, 0)
+
+        if drops:
+            if not self._selected_drop_env and auto_select:
+                self._select_drop(drops[selected_row].dev_env, table_id)
+            elif self._selected_drop_env:
+                self._update_drop_echo()
+
+    def _select_drop(self, dev_env: str, source_table_id: str) -> None:
+        drop = self.agent.drop_for(dev_env)
+        if drop is not None and drop.text:
+            prev_env = self._selected_drop_env
+            self._drop_text = drop.text
+            self._selected_drop_env = drop.dev_env
+            if self._route == FROM_DROP:
+                name_input = self.query_one("#input-wizard-name", Input)
+                if not name_input.value.strip() or (
+                    prev_env and name_input.value.strip() == prev_env
+                ):
+                    name_input.value = drop.dev_env
+                    self._echo_name()
+            self._update_drop_echo()
+            if self._here is _DROP:
+                self.query_one("#wizard-drop-state", Static).update(self._drop_line())
+            self._say(None)
+
+    def _update_drop_echo(self) -> None:
+        drop = (
+            self.agent.drop_for(self._selected_drop_env)
+            if self._selected_drop_env
+            else None
+        )
+        if self.query("#wizard-name-drop-echo"):
+            msg = (
+                f"Loaded {drop.lines} line(s) from {drop.dev_env}/{DROP_RECIPE}."
+                if drop is not None
+                else ""
+            )
+            self.query_one("#wizard-name-drop-echo", Static).update(msg)
+        if self._here is _DROP and self.query("#wizard-drop-state"):
+            self.query_one("#wizard-drop-state", Static).update(self._drop_line())
+
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
+        if event.data_table.id in ("table-wizard-drops", "table-wizard-drop-step"):
+            if event.row_key.value is not None:
+                self._select_drop(str(event.row_key.value), event.data_table.id)
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        if event.data_table.id in ("table-wizard-drops", "table-wizard-drop-step"):
+            if event.row_key.value is not None:
+                self._select_drop(str(event.row_key.value), event.data_table.id)
 
     def _agent_reason(self) -> str | None:
         """Why the AI route is not available, or None.
@@ -449,6 +570,7 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
         outcome, _ = self.agent.start(self.app, brief)
         drop = self.agent.drop_for(brief.target)
         self._drop_text = drop.text if drop is not None else ""
+        self._selected_drop_env = drop.dev_env if drop is not None else ""
         if not outcome.ok and not self._drop_text:
             self._say(outcome.message)
         else:
@@ -512,6 +634,11 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
             f"{'Mounts':<18}{spec.mounts[0].spec if spec.mounts else '— (add them on the Mounts page)'}",
             f"{'First workspace':<18}{workspace or '— (make one on the Launch page)'}",
         ]
+        if self._route in (AI, FROM_DROP) and self._drop_text:
+            source = f" ({self._selected_drop_env})" if self._selected_drop_env else ""
+            lines.append(
+                f"{'Recipe':<18}{len(self._drop_text.splitlines())} line(s) from drop{source}"
+            )
         return "\n".join(lines)
 
     # -- validation, one step at a time --------------------------------------
@@ -560,6 +687,8 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
             # Not an environment -- no recipe in it -- but the directory is
             # there, and writing into it would adopt whatever else it holds.
             return f"{directory} is already a directory, but not an environment"
+        if self._route == FROM_DROP and not self._drop_text:
+            return "Select an existing drop entry from the list"
         return None
 
     def _mount_problem(self) -> str | None:
@@ -624,6 +753,8 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
             self._choose_route(MANUAL)
         elif button.id == "btn-wizard-route-ai":
             self._choose_route(AI)
+        elif button.id == "btn-wizard-route-drop":
+            self._choose_route(FROM_DROP)
         elif button.id == "btn-wizard-session":
             self._start_session()
 
@@ -647,6 +778,11 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
             self.query_one("#btn-wizard-route-ai", Button),
             route == AI,
             "create with AI",
+        )
+        self._restyle(
+            self.query_one("#btn-wizard-route-drop", Button),
+            route == FROM_DROP,
+            "from existing drop",
         )
         self._show_step()
 
@@ -678,7 +814,7 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
     def _create(self) -> None:
         spec = self._spec()
         recipe: str | None = None
-        if self._route == AI:
+        if self._route in (AI, FROM_DROP):
             # Through `applied_recipe`, so the block that lands is devpods'
             # however faithfully the session copied one.
             recipe, reason = applied_recipe(self._drop_text, spec)

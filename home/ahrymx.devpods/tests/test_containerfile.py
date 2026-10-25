@@ -199,9 +199,37 @@ def test_every_template_placeholder_is_filled():
     # A `{foo}` the renderer does not pass would raise KeyError; one it passes
     # and the template does not use would go unnoticed, which is what this
     # catches. `check.sh` asserts the same thing against the shipped file.
-    block = render(a_spec(), uid=1000, gid=1000)
+    block = render(a_spec(aliases=False), uid=1000, gid=1000)
     assert "{" not in block.replace("${", "")
-    assert set(template_fields()) == {"base", "container_user", "uid", "gid", "apt_block"}
+    assert set(template_fields()) == {
+        "base",
+        "container_user",
+        "uid",
+        "gid",
+        "apt_block",
+        "aliases_block",
+    }
+
+
+def test_aliases_block_renders_dev_aliases_and_claude_accounts():
+    spec = a_spec(aliases=True, claude_accounts=["gm", "ol"])
+    block = render(spec, uid=1000, gid=1000)
+    assert 'alias ls="eza --icons --group-directories-first"' in block
+    assert 'alias ll="eza -la --icons --group-directories-first --git"' in block
+    assert 'alias lg="lazygit"' in block
+    assert "claude-gm() {" in block
+    assert 'CLAUDE_CONFIG_DIR="$HOME/.claude/gm"' in block
+    assert "claude-ol() {" in block
+    assert 'CLAUDE_CONFIG_DIR="$HOME/.claude/ol"' in block
+    assert ">> /etc/bash.bashrc" in block
+
+
+def test_aliases_block_can_be_disabled():
+    spec = a_spec(aliases=False, claude_accounts=["gm", "ol"])
+    block = render(spec, uid=1000, gid=1000)
+    assert "alias ls=" not in block
+    assert "claude-gm" not in block
+    assert "/etc/bash.bashrc" not in block
 
 
 # -- the bases there is a template for ---------------------------------------

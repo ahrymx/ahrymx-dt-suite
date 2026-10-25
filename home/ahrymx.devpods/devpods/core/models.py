@@ -107,6 +107,8 @@ class EnvironmentSpec(BaseModel):
 
     container_user: str = ""
     auto_mount_credentials: bool = True
+    aliases: bool = True
+    claude_accounts: list[str] = Field(default_factory=list)
     base: str = DEFAULT_BASE_IMAGE
     # No `tools`. Named sets were a second way to ask for packages beside this
     # list, and the two of them on one card read as two different questions --

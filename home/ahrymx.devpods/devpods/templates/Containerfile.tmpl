@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # --userns=keep-id: files created in /workspace must belong to you on the host.
 RUN groupadd --gid $USER_GID $USERNAME \
     && useradd --uid $USER_UID --gid $USER_GID -m -s /bin/bash $USERNAME \
-    && install -d -o $USER_UID -g $USER_GID /workspace
+    && install -d -o $USER_UID -g $USER_GID /workspace{aliases_block}
 
 USER $USERNAME
 WORKDIR /workspace

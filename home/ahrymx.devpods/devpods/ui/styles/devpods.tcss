@@ -804,7 +804,7 @@ ModalScreen {
 
 .dialog-body {
     height: auto;
-    max-height: 24;
+    max-height: 28;
     margin-bottom: 1;
 }
 
@@ -840,6 +840,13 @@ ModalScreen {
 .wizard-step {
     width: 1fr;
     height: auto;
+}
+
+#table-wizard-drops, #table-wizard-drop-step {
+    height: auto;
+    max-height: 8;
+    margin-top: 1;
+    margin-bottom: 1;
 }
 
 /* The review, which is the only place in the program showing a record that

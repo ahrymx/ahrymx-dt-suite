@@ -181,7 +181,7 @@ from pathlib import Path
 
 import pytest
 from fake_podman import CannedPodman
-from textual.widgets import Button, Input, Label, Select, Static
+from textual.widgets import Button, DataTable, Input, Label, Select, Static
 from ui_helpers import wait_built
 
 from devpods.core.agent import AGENT_ENV_NAME
@@ -1113,3 +1113,211 @@ async def test_a_revision_that_is_not_a_recipe_is_refused_at_create(
         assert isinstance(app.screen, NewEnvironmentDialog)
         assert "FROM" in error_of(dialog)
         assert not (root_with_agent / "thing").exists()
+
+
+# -- selecting existing drop entries -----------------------------------------
+
+
+async def test_no_drops_disables_from_drop_chip(root_with_agent):
+    """With no entries in out/, the from-drop route chip is disabled."""
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        assert dialog.query_one("#btn-wizard-route-drop", Button).disabled
+
+
+async def test_existing_drop_enables_chip_and_creates_environment(
+    root_with_agent, wizard_drop
+):
+    """An existing drop in out/ enables the chip and creates the environment."""
+    drop_dir = wizard_drop / "saved-env"
+    drop_dir.mkdir(parents=True)
+    (drop_dir / "Containerfile").write_text(
+        "FROM debian:trixie-slim\nRUN echo from-drop\n", encoding="utf-8"
+    )
+
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        assert not dialog.query_one("#btn-wizard-route-drop", Button).disabled
+        await press(dialog, pilot, "#btn-wizard-route-drop")
+        assert dialog._route == new_env.FROM_DROP
+        assert "1 of 2" in title_of(dialog)
+
+        # Drop table has the entry and it is autofilled
+        table = dialog.query_one("#table-wizard-drops", DataTable)
+        assert table.row_count == 1
+        assert [str(cell) for cell in table.get_row_at(0)] == ["saved-env", "2"]
+        assert dialog.query_one("#input-wizard-name", Input).value == "saved-env"
+
+        # Advance to Review (step 2 of 2)
+        await advance(dialog, pilot)
+        assert "2 of 2" in title_of(dialog)
+        assert "from drop" in str(dialog.query_one("#wizard-review", Static).render())
+
+        # Advance to Create
+        await advance(dialog, pilot)
+        await pilot.pause()
+
+    written = (root_with_agent / "saved-env" / "Containerfile").read_text(encoding="utf-8")
+    assert "RUN echo from-drop" in written
+    assert f"FROM {DEFAULT_BASE_IMAGE}" in written
+
+
+async def test_ai_route_auto_detects_existing_drop_for_target(
+    root_with_agent, wizard_drop
+):
+    """When a session had already written a drop before devpods exited, the AI route finds it."""
+    drop_dir = wizard_drop / "ai-recovered"
+    drop_dir.mkdir(parents=True)
+    (drop_dir / "Containerfile").write_text(
+        "FROM debian:trixie-slim\nRUN echo recovered\n", encoding="utf-8"
+    )
+
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "ai-recovered")
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        await advance(dialog, pilot)
+        fill(dialog, "input-wizard-wanted", "anything")
+        await advance(dialog, pilot)
+
+        # On the drop step: auto-detected, without pressing start session
+        drop_line = str(dialog.query_one("#wizard-drop-state", Static).render())
+        assert "line(s) came back for ai-recovered" in drop_line
+
+        # Can immediately Create
+        await advance(dialog, pilot)
+        await pilot.pause()
+
+    written = (root_with_agent / "ai-recovered" / "Containerfile").read_text(encoding="utf-8")
+    assert "RUN echo recovered" in written
+
+
+async def test_ai_route_drop_step_allows_selecting_existing_drop(
+    root_with_agent, wizard_drop
+):
+    """On the drop step, a user can pick a drop under another name from out/."""
+    drop_dir = wizard_drop / "existing-custom"
+    drop_dir.mkdir(parents=True)
+    (drop_dir / "Containerfile").write_text(
+        "FROM debian:trixie-slim\nRUN echo custom-drop\n", encoding="utf-8"
+    )
+
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        fill(dialog, "input-wizard-name", "brand-new")
+        await press(dialog, pilot, "#btn-wizard-route-ai")
+        await advance(dialog, pilot)
+        fill(dialog, "input-wizard-wanted", "anything")
+        await advance(dialog, pilot)
+
+        # Drop step has the selector table
+        table = dialog.query_one("#table-wizard-drop-step", DataTable)
+        assert table.row_count == 1
+        assert [str(cell) for cell in table.get_row_at(0)] == ["existing-custom", "2"]
+        table.action_select_cursor()
+        await pilot.pause()
+
+        drop_line = str(dialog.query_one("#wizard-drop-state", Static).render())
+        assert "line(s) came back for brand-new" in drop_line
+
+        # Create creates brand-new with existing-custom's recipe
+        await advance(dialog, pilot)
+        await pilot.pause()
+
+    written = (root_with_agent / "brand-new" / "Containerfile").read_text(encoding="utf-8")
+    assert "RUN echo custom-drop" in written
+
+
+async def test_from_drop_route_with_spaces_in_name(root_with_agent, wizard_drop):
+    """A drop entry with spaces in its name (like 'WoW addon development') is listed and selectable."""
+    drop_dir = wizard_drop / "WoW addon development"
+    drop_dir.mkdir(parents=True)
+    (drop_dir / "Containerfile").write_text(
+        "FROM debian:trixie-slim\nRUN echo wow\n", encoding="utf-8"
+    )
+
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        assert not dialog.query_one("#btn-wizard-route-drop", Button).disabled
+        await press(dialog, pilot, "#btn-wizard-route-drop")
+        assert dialog._route == new_env.FROM_DROP
+        assert "1 of 2" in title_of(dialog)
+
+        # Drop table has the entry
+        table = dialog.query_one("#table-wizard-drops", DataTable)
+        assert table.row_count == 1
+        assert [str(cell) for cell in table.get_row_at(0)] == ["WoW addon development", "2"]
+
+        # Name is autofilled with the drop's dev_env
+        assert dialog.query_one("#input-wizard-name", Input).value == "WoW addon development"
+
+        # Advance to Review (step 2 of 2)
+        await advance(dialog, pilot)
+        assert "2 of 2" in title_of(dialog)
+        review_text = str(dialog.query_one("#wizard-review", Static).render())
+        assert "WoW_addon_development" in review_text
+        assert "2 line(s) from drop (WoW addon development)" in review_text
+
+        # Advance to Create
+        await advance(dialog, pilot)
+        await pilot.pause()
+
+    created_dir = root_with_agent / "WoW_addon_development"
+    assert created_dir.exists()
+    written = (created_dir / "Containerfile").read_text(encoding="utf-8")
+    assert "RUN echo wow" in written
+    assert f"FROM {DEFAULT_BASE_IMAGE}" in written
+
+
+async def test_from_drop_route_cursor_navigation_selects_drop(
+    root_with_agent, wizard_drop
+):
+    """When multiple drops exist, navigating the DataTable switches the selected drop."""
+    drop_1 = wizard_drop / "first-env"
+    drop_1.mkdir(parents=True)
+    (drop_1 / "Containerfile").write_text(
+        "FROM debian:trixie-slim\nRUN echo first\n", encoding="utf-8"
+    )
+
+    drop_2 = wizard_drop / "second-env"
+    drop_2.mkdir(parents=True)
+    (drop_2 / "Containerfile").write_text(
+        "FROM debian:trixie-slim\nRUN echo second\n", encoding="utf-8"
+    )
+
+    app = an_agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        dialog = await open_wizard(app, pilot)
+        await press(dialog, pilot, "#btn-wizard-route-drop")
+
+        table = dialog.query_one("#table-wizard-drops", DataTable)
+        assert table.row_count == 2
+        # Starts with first row auto-selected
+        assert dialog.query_one("#input-wizard-name", Input).value == "first-env"
+
+        # Move cursor to second row
+        table.cursor_coordinate = (1, 0)
+        await pilot.pause()
+
+        # Name and echo update to second drop
+        assert dialog.query_one("#input-wizard-name", Input).value == "second-env"
+        echo = str(dialog.query_one("#wizard-name-drop-echo", Static).render())
+        assert "Loaded 2 line(s) from second-env/Containerfile." in echo
+
+        # Advance to Review
+        await advance(dialog, pilot)
+        review_text = str(dialog.query_one("#wizard-review", Static).render())
+        assert "second-env" in review_text
+
+        # Create
+        await advance(dialog, pilot)
+        await pilot.pause()
+
+    written = (root_with_agent / "second-env" / "Containerfile").read_text(encoding="utf-8")
+    assert "RUN echo second" in written
+

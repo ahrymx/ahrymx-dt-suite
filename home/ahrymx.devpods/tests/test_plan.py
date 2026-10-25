@@ -407,6 +407,35 @@ def test_a_directory_named_like_the_first_run_state_is_not_mounted(tmp_path, ses
     assert "/home/dev/.claude.json" not in [m.target for m in mounts]
 
 
+def test_the_first_run_state_mounts_alias_claude_json_when_present(tmp_path, session_home):
+    """An alias profile's `.claude.json` is mounted when present."""
+    alias_dir = session_home / ".claude" / "gm"
+    alias_dir.mkdir(parents=True)
+    (alias_dir / ".claude.json").write_text("{}", encoding="utf-8")
+    mounts = session_mounts(tmp_path / "c", tmp_path / "d", "dev", home=session_home, alias="gm")
+    targets = [m.target for m in mounts]
+    assert "/home/dev/.claude.json" in targets
+    mount = next(m for m in mounts if m.target == "/home/dev/.claude.json")
+    assert mount.source == str(alias_dir / ".claude.json")
+    assert mount.options == "z"
+
+
+def test_the_session_argv_with_alias_sets_env_vars(tmp_path, session_home):
+    """When an alias is supplied, session_argv exports CLAUDE_CONFIG_DIR and XDG_CONFIG_HOME."""
+    argv = session_argv(
+        "devpod-devpods-agent:latest",
+        root=tmp_path / "c",
+        out_dir=tmp_path / "d",
+        container_user="dev",
+        stamp="20261024-173512",
+        home=session_home,
+        alias="gm",
+    )
+    assert "-e" in argv
+    assert "CLAUDE_CONFIG_DIR=/home/dev/.claude/gm" in argv
+    assert "XDG_CONFIG_HOME=/home/dev/.claude/gm/.config" in argv
+
+
 def test_the_session_argv_hands_the_terminal_to_the_cli(tmp_path, session_home):
     argv = session_argv(
         "devpod-devpods-agent:latest",

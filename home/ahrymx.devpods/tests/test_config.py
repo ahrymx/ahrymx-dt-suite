@@ -150,6 +150,8 @@ def test_a_spec_round_trips_through_the_file(tmp_path):
     spec = EnvironmentSpec(
         container_user="dev",
         auto_mount_credentials=False,
+        aliases=False,
+        claude_accounts=["gm", "ol"],
         base="debian:trixie-slim",
         apt_packages=["build-essential", "ripgrep"],
         mounts=[Mount(source="/srv/data", target="/data", options="ro")],
@@ -159,6 +161,8 @@ def test_a_spec_round_trips_through_the_file(tmp_path):
     assert source == "toml"
     assert back.container_user == "dev"
     assert back.auto_mount_credentials is False
+    assert back.aliases is False
+    assert back.claude_accounts == ["gm", "ol"]
     assert back.apt_packages == ["build-essential", "ripgrep"]
     assert [m.spec for m in back.mounts] == ["/srv/data:/data:ro"]
     assert back.persist_home is False

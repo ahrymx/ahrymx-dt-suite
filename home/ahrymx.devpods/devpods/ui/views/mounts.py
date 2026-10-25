@@ -37,6 +37,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Label
 
+from devpods.core.claude import create_claude_account, discover_claude_accounts
 from devpods.core.config import write_spec
 from devpods.core.models import CREDENTIAL_DIRS, Environment, EnvironmentSpec, Mount
 from devpods.core.naming import image_name
@@ -44,6 +45,7 @@ from devpods.core.paths import CONFIG_NAME, HOME_DIR
 from devpods.core.plan import credential_mounts, seed_home_argv
 from devpods.services.discovery import DiscoveryService
 from devpods.services.engine import PodmanService
+from devpods.ui.dialogs.add_account import AddAccountDialog
 from devpods.ui.dialogs.confirm import ConfirmDialog
 from devpods.ui.dialogs.mount import MountDialog
 from devpods.ui.format import or_dash, truncate
@@ -162,7 +164,7 @@ class MountsView(DevpodsView):
                         "Remove highlighted", key="3", variant="error", id="btn-mount-remove"
                     )
 
-        with StatusCard("Credential mounts"):
+        with StatusCard("Credential mounts & aliases"):
             derived = credential_mounts(spec)
             yield Label(
                 "Mounts "
@@ -188,12 +190,50 @@ class MountsView(DevpodsView):
             else:
                 for mount in derived:
                     yield Label(f"{mount.spec}  ({mount.label})", classes="field-hint")
+
+            accounts = (
+                list(spec.claude_accounts)
+                if spec.claude_accounts
+                else discover_claude_accounts()
+            )
+            yield Label(
+                f"aliases: {'on' if spec.aliases else 'off'}",
+                classes="field-hint",
+            )
+            if accounts:
+                yield Label(
+                    f"Host Claude accounts in ~/.claude: {', '.join(accounts)}",
+                    classes="field-hint",
+                )
+                if spec.aliases:
+                    yield Label(
+                        "Dev aliases and functions "
+                        + ", ".join(f"claude-{acc}()" for acc in accounts)
+                        + " generated in Containerfile (/etc/bash.bashrc).",
+                        classes="field-hint",
+                    )
+            else:
+                yield Label(
+                    "No Claude account profiles found in ~/.claude. Use Add account… to create one.",
+                    classes="field-hint",
+                )
+                if spec.aliases:
+                    yield Label(
+                        "Dev aliases (ls, ll, tree, cat, lg) generated in Containerfile (/etc/bash.bashrc).",
+                        classes="field-hint",
+                    )
             with Horizontal(classes="actions-row"):
                 yield KeybindButton(
-                    "Turn off" if spec.auto_mount_credentials else "Turn on",
+                    "Turn off credentials" if spec.auto_mount_credentials else "Turn on credentials",
                     key="1",
                     id="btn-credentials-toggle",
                 )
+                yield KeybindButton(
+                    "Turn off aliases" if spec.aliases else "Turn on aliases",
+                    key="2",
+                    id="btn-aliases-toggle",
+                )
+                yield KeybindButton("Add account…", key="3", id="btn-account-add")
 
         with StatusCard("Persistent home"):
             yield from self._home_card(env)
@@ -420,6 +460,10 @@ class MountsView(DevpodsView):
             self._confirm_remove()
         elif button_id == "btn-credentials-toggle":
             self._toggle_credentials()
+        elif button_id == "btn-aliases-toggle":
+            self._toggle_aliases()
+        elif button_id == "btn-account-add":
+            self._open_add_account()
         elif button_id == "btn-home-toggle":
             self._toggle_home()
         elif button_id == "btn-home-seed":
@@ -541,6 +585,34 @@ class MountsView(DevpodsView):
             "credential mounts "
             + ("on" if spec.auto_mount_credentials else "off"),
         )
+
+    def _toggle_aliases(self) -> None:
+        env = self._selected_env()
+        if env is None:
+            return
+        spec = env.spec.model_copy(deep=True)
+        spec.aliases = not spec.aliases
+        self._write(
+            env,
+            spec,
+            "aliases " + ("on" if spec.aliases else "off"),
+        )
+
+    def _open_add_account(self) -> None:
+        self.app.push_screen(
+            AddAccountDialog(),
+            self._account_name_given,
+        )
+
+    def _account_name_given(self, name: str | None) -> None:
+        if not name:
+            return
+        outcome = create_claude_account(name)
+        self.notify(
+            outcome.message,
+            severity="information" if outcome.ok else "error",
+        )
+        self.rebuild()
 
     def _toggle_home(self) -> None:
         """Turn `persist_home` on or off, making the directory when it goes on.

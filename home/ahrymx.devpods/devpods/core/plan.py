@@ -247,6 +247,7 @@ def session_mounts(
     container_user: str,
     *,
     home: Path | None = None,
+    alias: str = "",
 ) -> list[Mount]:
     """What an agent session sees: every recipe, one writable path, the sign-in.
 
@@ -290,17 +291,16 @@ def session_mounts(
     ]
     # The sign-in lives under `~/.claude`, but the first-run state is a file in
     # `$HOME` beside it: without it every `--rm` session starts back at the
-    # onboarding prompts. Mounted only when the host has one, because podman
-    # would otherwise create a DIRECTORY of that name and the CLI would find a
-    # directory where it wants a file.
-    first_run = base / CLAUDE_STATE
+    # onboarding prompts. If an alias profile is selected, its own `.claude.json`
+    # is mounted if present.
+    first_run = (base / CLAUDE_DIR / alias / CLAUDE_STATE) if alias else (base / CLAUDE_STATE)
     if first_run.is_file():
         mounts.append(
             Mount(
                 source=str(first_run),
                 target=f"/home/{container_user}/{CLAUDE_STATE}",
                 options="z",
-                label="claude first-run state",
+                label=f"claude first-run state ({alias})" if alias else "claude first-run state",
             )
         )
     return mounts
@@ -314,6 +314,7 @@ def session_argv(
     container_user: str,
     stamp: str,
     home: Path | None = None,
+    alias: str = "",
 ) -> list[str]:
     """`podman run` for one agent session.
 
@@ -336,10 +337,17 @@ def session_argv(
         "podman", "run", "-it", "--rm",
         "--userns=keep-id",
         *_terminal_env(),
+    ]
+    if alias:
+        argv += [
+            "-e", f"CLAUDE_CONFIG_DIR=/home/{container_user}/.claude/{alias}",
+            "-e", f"XDG_CONFIG_HOME=/home/{container_user}/.claude/{alias}/.config",
+        ]
+    argv += [
         "-w", OUT_TARGET,
         "--name", container_name(AGENT_ENV_NAME, stamp),
     ]
-    for mount in session_mounts(root, out_dir, container_user, home=home):
+    for mount in session_mounts(root, out_dir, container_user, home=home, alias=alias):
         argv += ["-v", mount.spec]
     # The CLI by name, not the image's default: the template sets no CMD, so the
     # image would land in a shell, and handing the terminal to the real thing is

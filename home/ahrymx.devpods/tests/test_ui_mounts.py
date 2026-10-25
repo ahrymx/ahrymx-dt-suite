@@ -975,6 +975,57 @@ async def test_the_credential_toggle_writes_the_answer(root):
     assert read_toml(root)["auto_mount_credentials"] is False
 
 
+async def test_the_aliases_toggle_writes_the_answer(root):
+    write_toml(root, 'container_user = "dev"\naliases = true\n')
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert "aliases: on" in page_text(view)
+        await press_button(app, pilot, "#btn-aliases-toggle")
+        view = await wait_built(app, pilot)
+        assert "aliases: off" in page_text(view)
+    assert read_toml(root)["aliases"] is False
+
+
+async def test_the_credential_mounts_and_aliases_card_shows_accounts(root, monkeypatch, tmp_path):
+    home = tmp_path / "home"
+    acc = home / ".claude" / "gm"
+    acc.mkdir(parents=True)
+    (acc / ".claude.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    write_toml(root, 'container_user = "dev"\n')
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert "Credential mounts & aliases" in card_titles(view)
+        text = page_text(view)
+        assert "Host Claude accounts in ~/.claude: gm" in text
+        assert "claude-gm()" in text
+
+
+async def test_add_account_dialog_scaffolds_host_profile(root, monkeypatch, tmp_path):
+    from textual.widgets import Input
+
+    from devpods.ui.dialogs.add_account import AddAccountDialog
+    from tests.ui_helpers import answer_dialog, open_dialog
+
+    home = tmp_path / "home"
+    home.mkdir(parents=True)
+    monkeypatch.setenv("HOME", str(home))
+    write_toml(root, 'container_user = "dev"\n')
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        dialog = await open_dialog(app, pilot, "#btn-account-add")
+        assert isinstance(dialog, AddAccountDialog)
+        dialog.query_one("#input-account-name", Input).value = "test-acc"
+        await answer_dialog(app, pilot, "#btn-dialog-create")
+        view = await wait_built(app, pilot)
+        assert "Host Claude accounts in ~/.claude: test-acc" in page_text(view)
+    assert (home / ".claude" / "test-acc" / ".config" / "claude-code").is_dir()
+    assert (home / ".claude" / "test-acc" / ".claude.json").is_file()
+
+
 # -- the environment this page is on -----------------------------------------
 
 

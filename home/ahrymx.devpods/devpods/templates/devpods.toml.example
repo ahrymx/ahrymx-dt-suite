@@ -13,6 +13,14 @@ container_user = "youruser"
 # CLI find existing auth tokens instead of asking you to log in again.
 auto_mount_credentials = true
 
+# Install dev aliases and Claude Code multi-account functions into the
+# generated Containerfile block.
+aliases = true
+
+# Optional explicit list of Claude account profiles. When omitted or empty,
+# devpods auto-detects account folders under ~/.claude/ (e.g. gm, ol).
+claude_accounts = ["gm", "ol"]
+
 # The base image the generated Containerfile block FROMs. "Set as base image"
 # on the Images page writes this key and re-renders the block; nothing edits
 # the FROM line in place.

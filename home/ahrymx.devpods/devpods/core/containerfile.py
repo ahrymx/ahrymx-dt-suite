@@ -38,9 +38,11 @@ from __future__ import annotations
 import os
 import re
 from importlib import resources
+from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from devpods.core.claude import discover_claude_accounts
 from devpods.core.models import DEFAULT_BASE_IMAGE, EnvironmentSpec
 
 MARKER_OPEN = "# >>> devpods generated >>>"
@@ -77,7 +79,7 @@ ALWAYS_INSTALL = ("ca-certificates", "curl", "git", "less")
 #: `devpods.toml` stays the image reference either way.
 SUPPORTED_BASES: tuple[str, ...] = (DEFAULT_BASE_IMAGE, "debian:bookworm-slim")
 
-_TEMPLATE_FIELDS = ("base", "container_user", "uid", "gid", "apt_block")
+_TEMPLATE_FIELDS = ("base", "container_user", "uid", "gid", "apt_block", "aliases_block")
 
 _FROM_LINE = re.compile(r"^\s*FROM\s", re.I)
 
@@ -138,7 +140,56 @@ def is_supported_base(image: str) -> bool:
     return image in SUPPORTED_BASES
 
 
-def render(spec: EnvironmentSpec, *, uid: int | None = None, gid: int | None = None) -> str:
+def aliases_for(spec: EnvironmentSpec, home: Path | None = None) -> str:
+    """The generated dev & Claude Code multi-account aliases block, or empty string.
+
+    Appended to `/etc/bash.bashrc` so that interactive shells always execute
+    the aliases and account functions, even when `persist_home` mounts
+    `<env>/home` over `/home/<user>`.
+    """
+    if not spec.aliases:
+        return ""
+    accounts = (
+        list(spec.claude_accounts)
+        if spec.claude_accounts
+        else discover_claude_accounts(home)
+    )
+    lines = [
+        "",
+        "",
+        "# Setup bashrc environment with ChronoAnvil / JS development & AI aliases",
+        "RUN printf '%s\\n' \\",
+        "    '' \\",
+        "    'export COLORTERM=truecolor' \\",
+        '    \'export CLAUDE_CONFIG_DIR="$HOME/.claude"\' \\',
+        "    '' \\",
+        '    \'alias ls="eza --icons --group-directories-first"\' \\',
+        '    \'alias ll="eza -la --icons --group-directories-first --git"\' \\',
+        '    \'alias tree="eza --tree --icons"\' \\',
+        '    \'alias cat="bat --paging=never --style=plain"\' \\',
+        '    \'alias lg="lazygit"\' \\',
+    ]
+    for acc in accounts:
+        lines.extend([
+            f"    'claude-{acc}() {{' \\",
+            f"    '    export CLAUDE_CONFIG_DIR=\"$HOME/.claude/{acc}\"' \\",
+            f"    '    export XDG_CONFIG_HOME=\"$HOME/.claude/{acc}/.config\"' \\",
+            f"    '    mkdir -p \"$HOME/.claude/{acc}/.config/claude-code\"' \\",
+            f"    '    ln -sf \"$HOME/.claude/{acc}/.claude.json\" \"$HOME/.claude.json\" 2>/dev/null || true' \\",
+            "    '    command claude \"$@\"' \\",
+            "    '}' \\",
+        ])
+    lines.append("    >> /etc/bash.bashrc")
+    return "\n".join(lines)
+
+
+def render(
+    spec: EnvironmentSpec,
+    *,
+    uid: int | None = None,
+    gid: int | None = None,
+    home: Path | None = None,
+) -> str:
     """The generated block, markers included, for `spec`.
 
     `uid`/`gid` default to this process's -- see the module docstring for why
@@ -154,6 +205,7 @@ def render(spec: EnvironmentSpec, *, uid: int | None = None, gid: int | None = N
         uid=os.getuid() if uid is None else uid,
         gid=os.getgid() if gid is None else gid,
         apt_block=apt_block,
+        aliases_block=aliases_for(spec, home=home),
     )
     return rendered.strip("\n")
 
@@ -247,7 +299,13 @@ NEW_FILE_SKELETON = """\
 """
 
 
-def new_file(spec: EnvironmentSpec, *, uid: int | None = None, gid: int | None = None) -> str:
+def new_file(
+    spec: EnvironmentSpec,
+    *,
+    uid: int | None = None,
+    gid: int | None = None,
+    home: Path | None = None,
+) -> str:
     """The whole Containerfile a new environment starts with.
 
     `splice` rather than string concatenation, deliberately: where the block
@@ -256,11 +314,16 @@ def new_file(spec: EnvironmentSpec, *, uid: int | None = None, gid: int | None =
     of splicing into text that has no block yet, so it takes the same path as
     adopting somebody else's file and cannot drift from it.
     """
-    return splice(NEW_FILE_SKELETON, render(spec, uid=uid, gid=gid))
+    return splice(NEW_FILE_SKELETON, render(spec, uid=uid, gid=gid, home=home))
 
 
 def rerendered(
-    text: str, spec: EnvironmentSpec, *, uid: int | None = None, gid: int | None = None
+    text: str,
+    spec: EnvironmentSpec,
+    *,
+    uid: int | None = None,
+    gid: int | None = None,
+    home: Path | None = None,
 ) -> tuple[str, str | None]:
     """`text` with devpods' block rendered again from `spec`, or a refusal.
 
@@ -279,7 +342,7 @@ def rerendered(
     found = split(text)
     if not found.ok:
         return "", found.reason or "the markers are not a single pair"
-    return splice(text, render(spec, uid=uid, gid=gid)), None
+    return splice(text, render(spec, uid=uid, gid=gid, home=home)), None
 
 
 def has_from(text: str) -> bool:

@@ -50,11 +50,14 @@ from devpods.core.agent import (
     agent_spec,
     stray_from_lines,
 )
+from devpods.core.claude import discover_claude_accounts
 from devpods.core.containerfile import render
 from devpods.core.models import Environment
 from devpods.core.paths import CONFIG_NAME
+from devpods.core.settings import read_settings, update_settings
 from devpods.services.agent import AgentService
 from devpods.ui.dialogs.confirm import ConfirmDialog
+from devpods.ui.dialogs.select_alias import SelectAliasDialog
 from devpods.ui.format import NO_PODMAN, or_dash, truncate
 from devpods.ui.views.base import DevpodsView
 from devpods.ui.widgets.keybind_button import KeybindButton
@@ -85,6 +88,7 @@ class AgentView(DevpodsView):
         #: A position, not a name: the table is thrown away by every rebuild and
         #: the drop is read again, so what survives is where the cursor was.
         self._row = 0
+        self._alias: str = read_settings().agent_alias
         self._log = StreamLog(
             self,
             engine=self.engine,
@@ -113,6 +117,7 @@ class AgentView(DevpodsView):
     def _environment_card(self) -> ComposeResult:
         environment = self.agent.environment()
         image = self.agent.image()
+        alias_display = f"claude-{self._alias}" if self._alias else "default (claude)"
         with StatusCard("The agent environment"):
             if environment is None:
                 yield Label(
@@ -124,11 +129,17 @@ class AgentView(DevpodsView):
                     f"A directory under {self.discovery.root}, with devpods' own recipe.",
                     classes="field-hint",
                 )
+                yield Label(f"Claude alias: {alias_display}", classes="field-hint")
                 with Horizontal(classes="actions-row"):
                     yield Button(
                         "Create the agent environment",
                         variant="success",
                         id="btn-agent-create",
+                    )
+                    yield KeybindButton(
+                        "Select alias…",
+                        key="2",
+                        id="btn-agent-alias",
                     )
                 return
 
@@ -142,6 +153,7 @@ class AgentView(DevpodsView):
                 "Its recipe is on the Containerfile page, like any other.",
                 classes="field-hint",
             )
+            yield Label(f"Claude alias: {alias_display}", classes="field-hint")
             with Horizontal(classes="actions-row"):
                 yield KeybindButton(
                     "Rebuild image" if built else "Build image",
@@ -150,6 +162,11 @@ class AgentView(DevpodsView):
                     id="btn-agent-build",
                     disabled=self._log.running,
                 )
+                yield KeybindButton(
+                    "Select alias…",
+                    key="2",
+                    id="btn-agent-alias",
+                )
 
     def _session_card(self) -> ComposeResult:
         ready = self.agent.readiness()
@@ -157,7 +174,8 @@ class AgentView(DevpodsView):
         # below -- during `build()` that Input is not mounted yet, so reading it
         # would answer "" and the card would draw a refusal of its own making.
         argv, reason = self.agent.session_command(
-            self._brief(target=self.app.selected_env or "")
+            self._brief(target=self.app.selected_env or ""),
+            alias=self._alias,
         )
         with StatusCard("Session"):
             yield Label(
@@ -352,6 +370,8 @@ class AgentView(DevpodsView):
             self._create_environment()
         elif button_id == "btn-agent-build":
             self._start_build()
+        elif button_id == "btn-agent-alias":
+            self._open_select_alias()
         elif button_id == "btn-agent-build-copy":
             self._log.copy()
         elif button_id == "btn-agent-build-cancel":
@@ -364,6 +384,22 @@ class AgentView(DevpodsView):
             self._confirm_remove()
 
     # -- the acts -------------------------------------------------------------
+
+    def _open_select_alias(self) -> None:
+        accounts = discover_claude_accounts()
+        self.app.push_screen(
+            SelectAliasDialog(accounts, current=self._alias),
+            self._alias_chosen,
+        )
+
+    def _alias_chosen(self, chosen: str | None) -> None:
+        if chosen is None:
+            return
+        self._alias = chosen
+        update_settings(agent_alias=chosen)
+        alias_display = f"claude-{chosen}" if chosen else "default (claude)"
+        self.notify(f"Selected alias: {alias_display}")
+        self.rebuild()
 
     def _create_environment(self) -> None:
         outcome, _ = self.agent.ensure_environment()
@@ -382,7 +418,7 @@ class AgentView(DevpodsView):
         if not brief.target:
             self.notify("Name the environment this session is about", severity="warning")
             return
-        outcome, _ = self.agent.start(self.app, brief)
+        outcome, _ = self.agent.start(self.app, brief, alias=self._alias)
         self.notify(outcome.message, severity="information" if outcome.ok else "error")
         self.rebuild()
 
