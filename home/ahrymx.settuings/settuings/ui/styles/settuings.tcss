@@ -29,6 +29,10 @@ Header {
     border-bottom: solid $primary 35%;
 }
 
+Screen.-drawer Header {
+    padding-left: 11;
+}
+
 HeaderIcon {
     display: none;
 }
@@ -182,6 +186,73 @@ Sidebar #sidebar-version-label {
     color: $surface-lighten-2;
 }
 
+Sidebar #btn-sidebar-collapse {
+    min-width: 3;
+    width: 3;
+    height: 1;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: $primary-lighten-2;
+    margin-left: 1;
+}
+
+Sidebar #btn-sidebar-collapse:hover {
+    color: $text;
+    background: $surface-lighten-1 20%;
+}
+
+/* -- The drawer ------------------------------------------------------------- */
+
+Sidebar.-collapsed {
+    width: 11;
+}
+
+Sidebar.-collapsed #sidebar-brand-box {
+    padding: 1 1;
+}
+
+Sidebar.-collapsed #sidebar-app-title {
+    width: auto;
+    margin-right: 0;
+}
+
+Sidebar.-collapsed #btn-sidebar-collapse {
+    min-width: 3;
+    width: 3;
+    height: 1;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: $primary-lighten-2;
+    margin-left: 0;
+}
+
+Sidebar.-collapsed #sidebar-app-badge,
+Sidebar.-collapsed #sidebar-app-subtitle {
+    display: none;
+}
+
+Sidebar.-collapsed #sidebar-list {
+    padding: 0;
+}
+
+Sidebar.-collapsed OptionList > .option-list--option {
+    padding: 0 1;
+    content-align: center middle;
+    height: 2;
+}
+
+Sidebar.-collapsed OptionList > .option-list--option-highlighted {
+    border-left: none;
+    padding-left: 0;
+    background: $primary 35%;
+}
+
+Sidebar.-collapsed #sidebar-footer-box {
+    display: none;
+}
+
 /* Main Content Area */
 #right-window {
     height: 1fr;
@@ -329,10 +400,19 @@ SubCategoryRibbon Button.subcat-pill.active-pill {
     text-style: bold;
 }
 
-SubCategoryRibbon Button#btn-toggle-collapse {
-    min-width: 16;
-    height: 3;
+SubCategoryRibbon Button.subcat-pill:last-of-type {
+    margin-right: 0;
+}
+
+Screen.-drawer SubCategoryRibbon Button#btn-toggle-collapse {
+    min-width: 10;
     padding: 0;
+}
+
+SubCategoryRibbon Button#btn-toggle-collapse {
+    min-width: 14;
+    height: 3;
+    padding: 0 1;
     background: $surface;
     border: round $surface-lighten-2 30%;
     color: $text-muted;
@@ -454,7 +534,30 @@ StatusCard > CollapsibleTitle:hover {
 }
 
 StatusCard > Contents {
-    padding: 0 1 1 2;
+    padding: 0 1;
+}
+
+DisplayLayoutCanvas {
+    height: auto;
+    min-height: 8;
+    background: $surface;
+    border: solid $accent;
+    padding: 0 1;
+    margin-bottom: 1;
+}
+
+DisplayLayoutCanvas #canvas-art {
+    height: auto;
+    min-height: 5;
+    content-align: center middle;
+    margin-bottom: 0;
+}
+
+DisplayLayoutCanvas #monitor-buttons-row {
+    layout: wrap;
+    height: auto;
+    min-height: 3;
+    align: center top;
 }
 
 StatusCard .card-title {

@@ -22,10 +22,10 @@ class DisplayLayoutCanvas(Widget):
     DEFAULT_CSS = """
     DisplayLayoutCanvas {
         height: auto;
-        min-height: 12;
+        min-height: 8;
         background: $surface;
         border: solid $accent;
-        padding: 1;
+        padding: 0 1;
         margin-bottom: 1;
     }
     DisplayLayoutCanvas > Vertical {
@@ -33,9 +33,9 @@ class DisplayLayoutCanvas(Widget):
     }
     DisplayLayoutCanvas #canvas-art {
         height: auto;
-        min-height: 7;
+        min-height: 5;
         content-align: center middle;
-        margin-bottom: 1;
+        margin-bottom: 0;
     }
     DisplayLayoutCanvas #monitor-buttons-row {
         layout: wrap;

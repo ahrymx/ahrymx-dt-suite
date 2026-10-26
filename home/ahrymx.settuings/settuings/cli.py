@@ -63,6 +63,14 @@ def parse_args(args: list[str] | None = None) -> argparse.Namespace:
         help="List available window manager backends and exit",
     )
     parser.add_argument(
+        "--collapsed",
+        "--drawer",
+        action="store_true",
+        default=None,
+        dest="collapsed",
+        help="Start with navigation sidebar collapsed into icon drawer",
+    )
+    parser.add_argument(
         "--version",
         action="version",
         version=f"settuings {__version__}",
@@ -139,7 +147,11 @@ def main(args: list[str] | None = None) -> int:
 
     try:
         wm_choice = "mock" if parsed.demo else parsed.wm
-        app = SettuiApp(preferred_wm=wm_choice, initial_category=parsed.view)
+        app = SettuiApp(
+            preferred_wm=wm_choice,
+            initial_category=parsed.view,
+            sidebar_collapsed=parsed.collapsed,
+        )
         app.run()
         if app.return_code != 0:
             exc = getattr(app, "_exception", None)

@@ -17,7 +17,7 @@ from textual.widgets import ContentSwitcher, Footer, Header
 import settuings.ui.layouts as _layouts  # noqa: F401
 from settuings.core.exceptions import WMNotAvailableError
 from settuings.core.plugin import get_plugin_registry
-from settuings.core.settings_file import read_setting
+from settuings.core.settings_file import read_setting, update_settings
 from settuings.ui.navigation import (
     DOMAIN_MAP,
     DOMAINS,
@@ -184,6 +184,7 @@ class SettuiApp(App):
         Binding("m", "toggle_backend", "Toggle Backend", show=True),
         Binding("e", "toggle_collapse_all", "Toggle Sections", show=True),
         Binding("grave", "toggle_console", "Console Log", show=True),
+        Binding("ctrl+b", "toggle_sidebar", "Toggle Sidebar", show=False),
         Binding("[", "prev_subcat", "Prev Tab", show=False),
         Binding("]", "next_subcat", "Next Tab", show=False),
         # 1-9: one key per row of the left column, in the order they appear.
@@ -227,6 +228,8 @@ class SettuiApp(App):
         preferred_wm: str | None = None,
         initial_category: str = "displays",
         theme: str | None = None,
+        sidebar_collapsed: bool | None = None,
+        console_collapsed: bool | None = None,
     ) -> None:
         super().__init__()
         self.preferred_wm = preferred_wm or os.environ.get("SETTUINGS_WM")
@@ -237,6 +240,17 @@ class SettuiApp(App):
         # from our own settings file rather than through AppearanceService,
         # which would also go and ask gsettings about GTK themes.
         self.theme = theme or os.environ.get("SETTUINGS_THEME") or _saved_tui_theme() or "tokyo-night"
+
+        self._sidebar_collapsed = (
+            sidebar_collapsed
+            if sidebar_collapsed is not None
+            else (read_setting("sidebar_collapsed", default=False, expect=bool) or False)
+        )
+        self._console_collapsed = (
+            console_collapsed
+            if console_collapsed is not None
+            else (read_setting("console_collapsed", default=False, expect=bool) or False)
+        )
 
         # Plugins register navigation entries, so discovery has to happen before
         # the sidebar and ribbon are composed. It imports; it does not query.
@@ -258,7 +272,8 @@ class SettuiApp(App):
         self._update_app_title()
 
     def _update_app_title(self) -> None:
-        self.sub_title = f"System Settings  •  {self.wm.display_name}"
+        main_wm, _ = Sidebar._parse_wm_name(self.wm.display_name)
+        self.sub_title = f"System Settings  •  {main_wm}"
 
     def _create_view(self, view_id: str) -> Widget | None:
         """Build one view, importing its module and its services on the way.
@@ -307,6 +322,7 @@ class SettuiApp(App):
             current_category=self._initial_category,
             has_battery=_battery_is_present(),
             wm_name=self.wm.display_name,
+            collapsed=self._sidebar_collapsed,
             id="app-sidebar",
         )
         with Vertical(id="right-window"):
@@ -320,7 +336,7 @@ class SettuiApp(App):
             with ContentSwitcher(initial=self._initial_category, id="main-content"):
                 if initial_view is not None:
                     yield initial_view
-            yield ConsoleLogPane(id="console-log-pane")
+            yield ConsoleLogPane(collapsed=self._console_collapsed, id="console-log-pane")
         yield Footer()
 
     def on_sidebar_category_selected(self, event: Sidebar.CategorySelected) -> None:
@@ -565,7 +581,15 @@ class SettuiApp(App):
             except Exception:
                 logger.exception("%s.%s failed", type(view).__name__, hook)
 
+    def _mark_drawer(self, collapsed: bool) -> None:
+        """Tell the header and views how wide the column beside them is."""
+        try:
+            self.screen.set_class(collapsed, "-drawer")
+        except Exception:
+            pass
+
     def on_mount(self) -> None:
+        self._mark_drawer(self._sidebar_collapsed)
         try:
             console_pane = self.query_one("#console-log-pane", ConsoleLogPane)
             self._log_handler = TextualLogHandler(console_pane)
@@ -582,6 +606,24 @@ class SettuiApp(App):
                 logging.getLogger("settuings").removeHandler(self._log_handler)
             except Exception:
                 pass
+
+    def on_sidebar_collapse_toggled(self, event: Sidebar.CollapseToggled) -> None:
+        self._sidebar_collapsed = event.collapsed
+        self._mark_drawer(event.collapsed)
+        update_settings({"sidebar_collapsed": event.collapsed})
+
+    def action_toggle_sidebar(self) -> None:
+        """Collapse the menu column to icons, or open it again."""
+        try:
+            self.query_one("#app-sidebar", Sidebar).toggle_collapsed()
+        except Exception:
+            pass
+
+    def on_console_log_pane_collapse_toggled(
+        self, event: ConsoleLogPane.CollapseToggled
+    ) -> None:
+        self._console_collapsed = event.collapsed
+        update_settings({"console_collapsed": event.collapsed})
 
     def action_toggle_console(self) -> None:
         """Toggle the console log pane between minimized and expanded."""

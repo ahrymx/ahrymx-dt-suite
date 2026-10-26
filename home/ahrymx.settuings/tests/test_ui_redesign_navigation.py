@@ -783,3 +783,104 @@ async def test_the_retry_for_an_early_page_asks_for_that_same_page():
             "the retry must name the page and keep the exact intent; "
             f"it was scheduled with {args!r}"
         )
+
+
+@pytest.mark.asyncio
+async def test_sidebar_collapse_toggle_via_button_and_shortcut():
+    """Verify that sidebar can collapse to a drawer of icons and expand back."""
+    app = SettuiApp(wm_backend=MockWMBackend(), initial_category="displays", sidebar_collapsed=False)
+    async with app.run_test(size=(120, 40)) as pilot:
+        await wait_built(app, pilot)
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        btn_collapse = sidebar.query_one("#btn-sidebar-collapse", Button)
+        title_label = sidebar.query_one("#sidebar-app-title", Label)
+        ol = sidebar.query_one("#sidebar-list", OptionList)
+
+        assert not sidebar.collapsed
+        assert not app.screen.has_class("-drawer")
+        assert btn_collapse.label == "«"
+        assert title_label.content == "⚡ SETTUINGS"
+
+        # Click the chevron toggle button
+        btn_collapse.press()
+        await pilot.pause()
+
+        assert sidebar.collapsed
+        assert app.screen.has_class("-drawer")
+        assert btn_collapse.label == "»"
+        assert title_label.content == "⚡"
+
+        # When collapsed, there are no disabled section headings, only domain icons
+        collapsed_rows = [ol.get_option_at_index(i) for i in range(ol.option_count)]
+        assert all(not r.disabled for r in collapsed_rows)
+        # Active domain highlight is preserved
+        highlighted_opt = ol.get_option_at_index(ol.highlighted)
+        assert highlighted_opt.id == "window_manager"
+        assert str(highlighted_opt.prompt) == "🪟"
+
+        # Press ctrl+b to toggle back
+        await pilot.press("ctrl+b")
+        await pilot.pause()
+
+        assert not sidebar.collapsed
+        assert not app.screen.has_class("-drawer")
+        assert btn_collapse.label == "«"
+        assert title_label.content == "⚡ SETTUINGS"
+
+        # Headings are restored
+        expanded_rows = [ol.get_option_at_index(i) for i in range(ol.option_count)]
+        assert any(r.disabled for r in expanded_rows)
+        highlighted_opt_after = ol.get_option_at_index(ol.highlighted)
+        assert highlighted_opt_after.id == "window_manager"
+
+
+@pytest.mark.asyncio
+async def test_small_window_navigation_and_tab_visibility():
+    """Verify that at small window sizes (95x28) with collapsed drawer, tabs and controls fit."""
+    app = SettuiApp(wm_backend=MockWMBackend(), initial_category="displays", sidebar_collapsed=True)
+    async with app.run_test(size=(95, 28)) as pilot:
+        await wait_built(app, pilot)
+
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        assert sidebar.collapsed
+        assert app.screen.has_class("-drawer")
+
+        # In Window Manager, all 5 tabs should be visible within the ribbon
+        box = app.query_one("#ribbon-pills-box", Horizontal)
+        for subcat in ("displays", "inputs", "wm", "wm_keys", "wm_exec"):
+            tab = app.query_one(f"#btn-subcat-{subcat}", Button)
+            assert tab.region.right <= box.region.right, (
+                f"Tab {subcat} right edge {tab.region.right} exceeded box {box.region.right}"
+            )
+
+        # Console log toggle button is visible and clickable
+        from settuings.ui.widgets.console_log import ConsoleLogPane
+        console = app.query_one("#console-log-pane", ConsoleLogPane)
+        btn_console_toggle = console.query_one("#btn-console-toggle", Button)
+        assert btn_console_toggle.region.right <= console.region.right
+
+        # Toggle console log to collapsed
+        btn_console_toggle.press()
+        await pilot.pause()
+        assert console.collapsed
+        assert console.region.height <= 2
+
+
+@pytest.mark.asyncio
+async def test_sidebar_and_console_state_persistence():
+    """Verify that sidebar and console collapse state are persisted to settings.json."""
+    from settuings.core import settings_file
+
+    app = SettuiApp(wm_backend=MockWMBackend(), initial_category="displays", sidebar_collapsed=False)
+    async with app.run_test(size=(120, 40)) as pilot:
+        await wait_built(app, pilot)
+
+        # Toggle sidebar
+        app.action_toggle_sidebar()
+        await pilot.pause()
+        assert settings_file.read_setting("sidebar_collapsed") is True
+
+        # Toggle console log
+        app.action_toggle_console()
+        await pilot.pause()
+        assert settings_file.read_setting("console_collapsed") is True

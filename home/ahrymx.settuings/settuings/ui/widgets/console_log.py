@@ -24,23 +24,25 @@ class ConsoleLogPane(Widget):
     ConsoleLogPane {
         dock: bottom;
         height: 10;
-        min-height: 3;
+        min-height: 1;
+        max-height: 35%;
         background: $surface-darken-2;
         border-top: solid $primary 35%;
         padding: 0;
     }
     ConsoleLogPane.collapsed {
-        height: 3;
+        height: 1;
+        min-height: 1;
+        max-height: 1;
     }
     ConsoleLogPane.collapsed #console-rich-log {
         display: none;
     }
     ConsoleLogPane #console-log-header {
-        height: 3;
+        height: 1;
         align: left middle;
         padding: 0 1;
         background: $surface-darken-1;
-        border-bottom: solid $surface-lighten-1 15%;
     }
     ConsoleLogPane #console-log-title {
         color: $primary-lighten-1;
@@ -55,10 +57,11 @@ class ConsoleLogPane(Widget):
     }
     ConsoleLogPane .spacer {
         width: 1fr;
+        min-width: 0;
     }
     ConsoleLogPane Button.console-btn {
         height: 1;
-        min-width: 8;
+        min-width: 6;
         border: none;
         padding: 0 1;
         margin-left: 1;
@@ -78,6 +81,13 @@ class ConsoleLogPane(Widget):
     }
     """
 
+    class CollapseToggled(Message):
+        """Dispatched when the pane is minimized or expanded."""
+
+        def __init__(self, collapsed: bool) -> None:
+            super().__init__()
+            self.collapsed = collapsed
+
     class LogMessage(Message):
         """Internal message dispatched to log a new entry."""
 
@@ -94,21 +104,22 @@ class ConsoleLogPane(Widget):
             self.logger_name = logger_name
             self.timestamp = timestamp or time.strftime("%H:%M:%S")
 
-    def __init__(self, id: str | None = None) -> None:
+    def __init__(self, collapsed: bool = False, id: str | None = None) -> None:
         super().__init__(id=id)
         self.entry_count: int = 0
-        self.collapsed: bool = False
+        self.collapsed: bool = collapsed
         self._buffer: list[tuple[str, str, str, str]] = []
         self._plain_lines: list[str] = []
 
     def compose(self) -> ComposeResult:
+        btn_label = "▲ Expand" if self.collapsed else "▼ Minimize"
         with Horizontal(id="console-log-header"):
             yield Label("❯_ Console Log", id="console-log-title")
             yield Label("[ 0 logs ]", id="console-log-count")
             yield Static("", classes="spacer")
             yield Button("Copy", id="btn-console-copy", classes="console-btn")
             yield Button("Clear", id="btn-console-clear", classes="console-btn")
-            yield Button("▼ Minimize", id="btn-console-toggle", classes="console-btn")
+            yield Button(btn_label, id="btn-console-toggle", classes="console-btn")
         yield RichLog(
             id="console-rich-log",
             highlight=False,
@@ -118,6 +129,8 @@ class ConsoleLogPane(Widget):
         )
 
     def on_mount(self) -> None:
+        if self.collapsed:
+            self.set_class(True, "collapsed")
         # Flush any buffered logs
         if self._buffer:
             for msg, lvl, name, ts in self._buffer:
@@ -228,6 +241,7 @@ class ConsoleLogPane(Widget):
             btn.label = "▲ Expand" if self.collapsed else "▼ Minimize"
         except Exception:
             pass
+        self.post_message(self.CollapseToggled(self.collapsed))
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "btn-console-copy":
