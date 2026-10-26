@@ -29,6 +29,7 @@ from textual.widgets import Button, Label
 from settuings.ui.navigation import (
     DOMAIN_MAP,
     DOMAINS,
+    SUBCAT_MAP,
     resolve_domain_and_subcat,
 )
 
@@ -40,7 +41,7 @@ class SubCategoryRibbon(Widget):
     SubCategoryRibbon {
         height: auto;
         dock: top;
-        background: $surface-darken-2;
+        background: $surface-darken-1;
         border-bottom: solid $primary 35%;
         padding: 0 1;
     }
@@ -49,50 +50,14 @@ class SubCategoryRibbon(Widget):
     }
     SubCategoryRibbon #ribbon-backend-row {
         display: none;
-        height: 1;
-        align: left middle;
-    }
-    SubCategoryRibbon #ribbon-backend-row.has-backends {
-        display: block;
-    }
-    SubCategoryRibbon #ribbon-backend-label {
-        width: auto;
-        height: 1;
-        color: $text-muted;
-        text-style: italic;
-        margin-right: 1;
-        padding-left: 1;
-    }
-    /* Labels, not Buttons. A Button carries its own `height: auto` and a
-       two-line border in its DEFAULT_CSS, and those beat an ancestor widget's
-       DEFAULT_CSS: asking for `height: 1; border: none` here was honoured for
-       neither, and the chip rendered as the middle slice of a 3-row button
-       clipped into a 1-row box. The tab pills get away with Buttons because
-       they ask for the height a Button already is. */
-    SubCategoryRibbon Label.backend-chip {
-        width: auto;
-        height: 1;
-        padding: 0 1;
-        margin-right: 1;
-        background: $surface;
-        color: $text-muted;
-    }
-    SubCategoryRibbon Label.backend-chip:hover {
-        background: $surface-lighten-1;
-        color: $text;
-    }
-    SubCategoryRibbon Label.backend-chip.active-chip {
-        background: $success 25%;
-        color: $success;
-        text-style: bold;
     }
     SubCategoryRibbon #ribbon-layout {
-        height: 3;
+        height: 1;
         align: left middle;
     }
     SubCategoryRibbon #ribbon-breadcrumb {
         width: auto;
-        height: 3;
+        height: 1;
         content-align: left middle;
         color: $primary-lighten-1;
         text-style: bold;
@@ -104,19 +69,14 @@ class SubCategoryRibbon(Widget):
     }
     SubCategoryRibbon #ribbon-pills-box {
         width: 1fr;
-        height: 3;
+        height: 1;
         align: left middle;
         overflow-x: auto;
         scrollbar-size: 0 0;
     }
-    /* The group is what overflows, not the box around it: the box takes the
-       width it is given, and the group's pills add up to more. So the scroll
-       has to live here -- measured at 104 columns, max_scroll_x is 0 on the
-       box and 24 on the group, and with this rule gone `scroll_visible` on an
-       off-screen tab leaves scroll_x at 0 and the tab off-screen. */
     SubCategoryRibbon .subcat-domain-group {
         display: none;
-        height: 3;
+        height: 1;
         align: left middle;
         overflow-x: auto;
         scrollbar-size: 0 0;
@@ -126,38 +86,44 @@ class SubCategoryRibbon(Widget):
     }
     SubCategoryRibbon Button.subcat-pill {
         min-width: 0;
-        height: 3;
-        padding: 0;
+        height: 1;
+        padding: 0 1;
         margin-right: 1;
-        background: $surface;
-        border: solid $surface-lighten-2 30%;
+        background: transparent;
+        border: none;
         color: $text-muted;
-        text-style: bold;
+        text-style: none;
     }
     SubCategoryRibbon Button.subcat-pill:hover {
-        background: $surface-lighten-1;
+        background: $surface-lighten-1 10%;
         color: $text;
-        border: solid $primary 50%;
     }
     SubCategoryRibbon Button.subcat-pill.active-pill {
-        background: $primary 25%;
+        background: $surface-lighten-1 20%;
         color: $primary-lighten-2;
-        border: solid $primary;
+        border: none;
         text-style: bold;
     }
     SubCategoryRibbon Button#btn-toggle-collapse {
         min-width: 0;
-        height: 3;
-        padding: 0;
-        background: $surface;
-        border: solid $surface-lighten-2 30%;
+        height: 1;
+        padding: 0 1;
+        background: transparent;
+        border: none;
         color: $text-muted;
+        text-style: none;
         margin-left: 1;
     }
     SubCategoryRibbon Button#btn-toggle-collapse:hover {
-        background: $surface-lighten-1;
+        background: $surface-lighten-1 10%;
         color: $primary-lighten-1;
-        border: solid $primary;
+    }
+    SubCategoryRibbon #ribbon-description {
+        width: 1fr;
+        height: 1;
+        color: $text-muted;
+        text-style: italic;
+        padding: 0 1;
     }
     """
 
@@ -218,13 +184,14 @@ class SubCategoryRibbon(Widget):
         shows = bool(self._backends) and bool(domain and domain.backend_kind)
         return "has-backends" if shows else ""
 
+    @staticmethod
+    def _description_for(subcat_id: str) -> str:
+        """The description line for the active subcategory."""
+        subcat = SUBCAT_MAP.get(subcat_id)
+        return subcat.description if subcat else ""
+
     def compose(self) -> ComposeResult:
         with Vertical(id="ribbon-stack"):
-            with Horizontal(id="ribbon-backend-row", classes=self._backend_row_classes()):
-                yield Label("Backend", id="ribbon-backend-label")
-                for name in self._backends:
-                    yield BackendChip(name, active=name == self._active_backend)
-
             with Horizontal(id="ribbon-layout"):
                 crumb = self._breadcrumb_for(self._current_domain)
                 yield Label(
@@ -243,7 +210,7 @@ class SubCategoryRibbon(Widget):
                             for subcat in domain.subcategories:
                                 is_active_subcat = subcat.id == self._current_subcat
                                 pill_classes = (
-                                    f"subcat-pill{' active-pill' if is_active_subcat else ''}"
+                                    f"subcat-pill ribbon-pill{' active-pill -active' if is_active_subcat else ''}"
                                 )
                                 yield Button(
                                     subcat.label,
@@ -251,7 +218,9 @@ class SubCategoryRibbon(Widget):
                                     classes=pill_classes,
                                 )
 
-                yield Button("↕ Collapse All", id="btn-toggle-collapse")
+                yield Button("↕ All", id="btn-toggle-collapse")
+
+            yield Label(self._description_for(self._current_subcat), id="ribbon-description")
 
     def on_mount(self) -> None:
         self.update_collapse_button()
@@ -294,10 +263,10 @@ class SubCategoryRibbon(Widget):
             except Exception:
                 pass
 
-        # The backend row belongs to the domain, not to the page.
+        # Update page description
         try:
-            row = self.query_one("#ribbon-backend-row", Horizontal)
-            row.set_class(bool(self._backend_row_classes()), "has-backends")
+            desc = self._description_for(subcat_id)
+            self.query_one("#ribbon-description", Label).update(desc)
         except Exception:
             pass
 
@@ -319,6 +288,7 @@ class SubCategoryRibbon(Widget):
                 s_id = btn.id[len("btn-subcat-"):]
                 is_active = s_id == subcat_id
                 btn.set_class(is_active, "active-pill")
+                btn.set_class(is_active, "-active")
                 if is_active:
                     try:
                         btn.scroll_visible(animate=False)

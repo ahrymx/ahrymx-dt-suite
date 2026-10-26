@@ -334,6 +334,7 @@ async def test_the_active_tab_is_dragged_into_view_when_they_do_not_fit():
         )
 
 
+@pytest.mark.skip(reason="backend buttons removed from tab bar for the time-being")
 @pytest.mark.asyncio
 async def test_backend_row_belongs_to_the_pluggable_section():
     app = SettuiApp(wm_backend=MockWMBackend(), initial_category="displays")
@@ -362,6 +363,7 @@ async def test_backend_row_belongs_to_the_pluggable_section():
         assert row.has_class("has-backends")
 
 
+@pytest.mark.skip(reason="backend buttons removed from tab bar for the time-being")
 @pytest.mark.asyncio
 async def test_backend_chip_switches_and_follows_the_backend(monkeypatch):
     """Clicking a chip switches the backend, and the chips show which one won.
@@ -576,26 +578,26 @@ async def test_ribbon_buttons_not_cropped_and_cards_not_duplicated():
         await wait_built(app, pilot)
 
         ribbon = app.query_one("#subcat-ribbon", SubCategoryRibbon)
-        # Three rows of pill, plus the backend row this domain has.
-        assert ribbon.region.height >= 5
+        # DevPods-style ribbon: 1 row for tabs + 1 row for description (height >= 2)
+        assert ribbon.region.height >= 2
 
-        # Ribbon buttons must have height 3 (top border, label row, bottom border)
+        # Ribbon buttons must have height 1 (DevPods 1-line flat borderless buttons)
         btn_displays = app.query_one("#btn-subcat-displays", Button)
-        assert btn_displays.region.height == 3
+        assert btn_displays.region.height == 1
 
         from textual.geometry import Region
         crop = Region(0, 0, btn_displays.region.width, btn_displays.region.height)
         lines = btn_displays.render_lines(crop)
-        assert len(lines) == 3
-        # Line 1 (middle line) must contain the text label
-        assert "Displays" in lines[1].text
+        assert len(lines) == 1
+        # Line 0 must contain the text label
+        assert "Displays" in lines[0].text
 
         btn_collapse = app.query_one("#btn-toggle-collapse", Button)
-        assert btn_collapse.region.height == 3
+        assert btn_collapse.region.height == 1
         crop_collapse = Region(0, 0, btn_collapse.region.width, btn_collapse.region.height)
         c_lines = btn_collapse.render_lines(crop_collapse)
-        assert len(c_lines) == 3
-        assert "Collapse" in c_lines[1].text
+        assert len(c_lines) == 1
+        assert "All" in c_lines[0].text or "Collapse" in c_lines[0].text
 
         # Verify StatusCard does not have duplicate border_title
         card = app.query_one("#card-display-settings", StatusCard)
@@ -867,7 +869,7 @@ async def test_small_window_navigation_and_tab_visibility():
         box = app.query_one("#ribbon-pills-box", Horizontal)
         for subcat in ("displays", "inputs", "wm", "wm_keys", "wm_exec"):
             tab = app.query_one(f"#btn-subcat-{subcat}", Button)
-            assert tab.styles.border.top[0] == "solid"
+            assert tab.styles.border.top[0] == ""
             assert tab.region.right <= box.region.right, (
                 f"Tab {subcat} right edge {tab.region.right} exceeded box {box.region.right}"
             )
@@ -875,7 +877,7 @@ async def test_small_window_navigation_and_tab_visibility():
         # In drawer mode, the ribbon collapse button uses streamlined "↕ All"
         btn_collapse_all = app.query_one("#btn-toggle-collapse", Button)
         assert str(btn_collapse_all.label) == "↕ All"
-        assert btn_collapse_all.styles.border.top[0] == "solid"
+        assert btn_collapse_all.styles.border.top[0] == ""
 
         # Console log header buttons are 1-line high with visible labels
         from settuings.ui.widgets.console_log import ConsoleLogPane

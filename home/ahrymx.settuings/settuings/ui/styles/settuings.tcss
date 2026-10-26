@@ -296,7 +296,7 @@ Sidebar.-collapsed #sidebar-footer-box {
 SubCategoryRibbon {
     height: auto;
     dock: top;
-    background: $surface-darken-2;
+    background: $surface-darken-1;
     border-bottom: solid $primary 35%;
     padding: 0 1;
 }
@@ -307,55 +307,16 @@ SubCategoryRibbon #ribbon-stack {
 
 SubCategoryRibbon #ribbon-backend-row {
     display: none;
-    height: 1;
-    align: left middle;
-}
-
-SubCategoryRibbon #ribbon-backend-row.has-backends {
-    display: block;
-}
-
-SubCategoryRibbon #ribbon-backend-label {
-    width: auto;
-    height: 1;
-    color: $text-muted;
-    text-style: italic;
-    margin-right: 1;
-    padding-left: 1;
-}
-
-/* Labels, not Buttons: a Button's own DEFAULT_CSS carries `height: auto` and a
-   two-line border, and asking a Button for `height: 1; border: none` from an
-   ancestor's rules is honoured for neither. The tab pills get away with
-   Buttons only because they ask for the height a Button already is. */
-SubCategoryRibbon Label.backend-chip {
-    width: auto;
-    height: 1;
-    padding: 0 1;
-    margin-right: 1;
-    background: $surface;
-    color: $text-muted;
-}
-
-SubCategoryRibbon Label.backend-chip:hover {
-    background: $surface-lighten-1;
-    color: $text;
-}
-
-SubCategoryRibbon Label.backend-chip.active-chip {
-    background: $success 25%;
-    color: $success;
-    text-style: bold;
 }
 
 SubCategoryRibbon #ribbon-layout {
-    height: 3;
+    height: 1;
     align: left middle;
 }
 
 SubCategoryRibbon #ribbon-breadcrumb {
     width: auto;
-    height: 3;
+    height: 1;
     content-align: left middle;
     color: $primary-lighten-1;
     text-style: bold;
@@ -371,7 +332,7 @@ SubCategoryRibbon #ribbon-breadcrumb.no-crumb {
 
 SubCategoryRibbon #ribbon-pills-box {
     width: 1fr;
-    height: 3;
+    height: 1;
     align: left middle;
     overflow-x: auto;
     scrollbar-size: 0 0;
@@ -384,7 +345,7 @@ SubCategoryRibbon #ribbon-pills-box {
    scroll_x at 0 and the tab off-screen. */
 SubCategoryRibbon .subcat-domain-group {
     display: none;
-    height: 3;
+    height: 1;
     align: left middle;
     overflow-x: auto;
     scrollbar-size: 0 0;
@@ -395,26 +356,25 @@ SubCategoryRibbon .subcat-domain-group.active {
 }
 
 SubCategoryRibbon Button.subcat-pill {
+    height: 1;
     min-width: 0;
-    height: 3;
-    padding: 0;
+    padding: 0 1;
     margin-right: 1;
-    background: $surface;
-    border: solid $surface-lighten-2 30%;
+    border: none;
+    background: transparent;
     color: $text-muted;
-    text-style: bold;
+    text-style: none;
 }
 
 SubCategoryRibbon Button.subcat-pill:hover {
-    background: $surface-lighten-1;
+    background: $surface-lighten-1 10%;
     color: $text;
-    border: solid $primary 50%;
 }
 
 SubCategoryRibbon Button.subcat-pill.active-pill {
-    background: $primary 25%;
+    background: $surface-lighten-1 20%;
     color: $primary-lighten-2;
-    border: solid $primary;
+    border: none;
     text-style: bold;
 }
 
@@ -424,23 +384,31 @@ SubCategoryRibbon Button.subcat-pill:last-of-type {
 
 Screen.-drawer SubCategoryRibbon Button#btn-toggle-collapse {
     min-width: 0;
-    padding: 0;
+    padding: 0 1;
 }
 
 SubCategoryRibbon Button#btn-toggle-collapse {
+    height: 1;
     min-width: 0;
-    height: 3;
-    padding: 0;
-    background: $surface;
-    border: solid $surface-lighten-2 30%;
+    padding: 0 1;
+    border: none;
+    background: transparent;
     color: $text-muted;
+    text-style: none;
     margin-left: 1;
 }
 
 SubCategoryRibbon Button#btn-toggle-collapse:hover {
-    background: $surface-lighten-1;
+    background: $surface-lighten-1 10%;
     color: $primary-lighten-1;
-    border: solid $primary;
+}
+
+SubCategoryRibbon #ribbon-description {
+    width: 1fr;
+    height: 1;
+    color: $text-muted;
+    text-style: italic;
+    padding: 0 1;
 }
 
 /* =============================================================================
