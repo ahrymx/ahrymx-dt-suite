@@ -254,6 +254,7 @@ class SubCategoryRibbon(Widget):
                 yield Button("↕ Collapse All", id="btn-toggle-collapse")
 
     def on_mount(self) -> None:
+        self.update_collapse_button()
         self.call_after_refresh(self._scroll_active_into_view)
 
     def on_resize(self, _event: events.Resize) -> None:
@@ -331,11 +332,20 @@ class SubCategoryRibbon(Widget):
         for chip in self.query(BackendChip):
             chip.set_class(chip.backend_name == active_backend, "active-chip")
 
-    def update_collapse_button(self, all_collapsed: bool) -> None:
+    def update_collapse_button(self, all_collapsed: bool | None = None) -> None:
         """Update the collapse/expand toggle button label."""
-        self._all_collapsed = all_collapsed
+        if all_collapsed is not None:
+            self._all_collapsed = all_collapsed
         try:
-            lbl = "↕ Expand All" if all_collapsed else "↕ Collapse All"
+            is_drawer = False
+            try:
+                is_drawer = self.screen.has_class("-drawer")
+            except Exception:
+                pass
+            if is_drawer:
+                lbl = "↕ Expand" if self._all_collapsed else "↕ All"
+            else:
+                lbl = "↕ Expand All" if self._all_collapsed else "↕ Collapse All"
             self.query_one("#btn-toggle-collapse", Button).label = lbl
         except Exception:
             pass

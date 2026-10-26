@@ -209,7 +209,10 @@ Sidebar.-collapsed {
 }
 
 Sidebar.-collapsed #sidebar-brand-box {
-    padding: 1 1;
+    height: 1;
+    padding: 0 1;
+    margin-bottom: 0;
+    border-bottom: solid $primary 35%;
 }
 
 Sidebar.-collapsed #sidebar-app-title {
@@ -237,14 +240,17 @@ Sidebar.-collapsed #sidebar-app-subtitle {
 Sidebar.-collapsed #sidebar-list {
     padding: 0;
     text-align: center;
+    scrollbar-size: 0 0;
 }
 
 Sidebar.-collapsed OptionList > .option-list--option {
+    width: 100%;
     padding: 0;
-    height: 3;
+    height: 2;
 }
 
-Sidebar.-collapsed OptionList > .option-list--option-highlighted {
+Sidebar.-collapsed OptionList > .option-list--option-highlighted,
+Sidebar.-collapsed:focus-within OptionList > .option-list--option-highlighted {
     border-left: none;
     padding-left: 0;
     background: $primary 35%;
@@ -671,14 +677,14 @@ ValueStepper Button.step-btn {
     margin-right: 1;
     background: $surface;
     color: $primary-lighten-1;
-    border: round $primary 50%;
+    border: solid $primary 50%;
     text-style: bold;
 }
 
 ValueStepper Button.step-btn:hover {
     background: $surface-lighten-1;
     color: $primary-lighten-2;
-    border: round $primary;
+    border: solid $primary;
 }
 
 ValueStepper Button#btn-inc {
@@ -690,7 +696,7 @@ ValueStepper .stepper-value-badge {
     height: 3;
     content-align: center middle;
     background: $surface;
-    border: round $primary;
+    border: solid $primary;
     text-style: bold;
     color: $primary-lighten-2;
     margin-right: 1;
@@ -702,27 +708,27 @@ ValueStepper .stepper-preset-btn {
     margin-right: 1;
     background: $surface;
     color: $text-muted;
-    border: round $surface-lighten-2 30%;
+    border: solid $surface-lighten-2 30%;
     text-style: bold;
 }
 
 ValueStepper .stepper-preset-btn:hover {
     background: $surface-lighten-1;
     color: $text;
-    border: round $primary 60%;
+    border: solid $primary 60%;
 }
 
 ValueStepper .stepper-preset-btn.active-preset {
     background: $surface;
     color: $primary-lighten-2;
-    border: round $primary;
+    border: solid $primary;
     text-style: bold;
 }
 
 ValueStepper .stepper-preset-btn.active-preset:hover {
     background: $surface-lighten-1;
     color: $primary-lighten-2;
-    border: round $primary-lighten-1;
+    border: solid $primary-lighten-1;
 }
 
 /* Buttons */
@@ -731,7 +737,7 @@ Button {
     height: 3;
     background: $surface;
     color: $text;
-    border: round $surface-lighten-2 50%;
+    border: solid $surface-lighten-2 50%;
     content-align: center middle;
     text-style: bold;
 }
@@ -739,11 +745,11 @@ Button {
 Button:hover {
     background: $surface-lighten-1;
     color: $text;
-    border: round $primary;
+    border: solid $primary;
 }
 
 Button:focus {
-    border: round $primary;
+    border: solid $primary;
     color: $primary-lighten-2;
     background: $surface-lighten-1;
     text-style: bold;
@@ -752,77 +758,77 @@ Button:focus {
 Button.-primary {
     background: $surface;
     color: $primary-lighten-2;
-    border: round $primary;
+    border: solid $primary;
     text-style: bold;
 }
 
 Button.-primary:hover {
     background: $surface-lighten-1;
     color: $primary-lighten-2;
-    border: round $primary-lighten-1;
+    border: solid $primary-lighten-1;
 }
 
 Button.-primary:focus {
     background: $surface-lighten-1;
     color: $primary-lighten-2;
-    border: round $primary-lighten-1;
+    border: solid $primary-lighten-1;
 }
 
 Button.-success {
     background: $surface;
     color: $success-lighten-2;
-    border: round $success;
+    border: solid $success;
     text-style: bold;
 }
 
 Button.-success:hover {
     background: $surface-lighten-1;
     color: $success-lighten-2;
-    border: round $success-lighten-1;
+    border: solid $success-lighten-1;
 }
 
 Button.-success:focus {
     background: $surface-lighten-1;
     color: $success-lighten-2;
-    border: round $success-lighten-1;
+    border: solid $success-lighten-1;
 }
 
 Button.-warning {
     background: $surface;
     color: $warning-lighten-2;
-    border: round $warning;
+    border: solid $warning;
     text-style: bold;
 }
 
 Button.-warning:hover {
     background: $surface-lighten-1;
     color: $warning-lighten-2;
-    border: round $warning-lighten-1;
+    border: solid $warning-lighten-1;
 }
 
 Button.-warning:focus {
     background: $surface-lighten-1;
     color: $warning-lighten-2;
-    border: round $warning-lighten-1;
+    border: solid $warning-lighten-1;
 }
 
 Button.-error {
     background: $surface;
     color: $error-lighten-2;
-    border: round $error;
+    border: solid $error;
     text-style: bold;
 }
 
 Button.-error:hover {
     background: $surface-lighten-1;
     color: $error-lighten-2;
-    border: round $error-lighten-1;
+    border: solid $error-lighten-1;
 }
 
 Button.-error:focus {
     background: $surface-lighten-1;
     color: $error-lighten-2;
-    border: round $error-lighten-1;
+    border: solid $error-lighten-1;
 }
 
 /* Rows of buttons, and rows that filter a table
@@ -1095,5 +1101,74 @@ ProgressBar > Bar {
     margin-top: 1;
     padding: 0 1;
     color: $text-muted;
+}
+
+/* Console Log Pane */
+ConsoleLogPane {
+    dock: bottom;
+    height: 10;
+    min-height: 1;
+    max-height: 35%;
+    background: $surface-darken-2;
+    border-top: solid $primary 35%;
+    padding: 0;
+}
+
+ConsoleLogPane.collapsed {
+    height: 1;
+    min-height: 1;
+    max-height: 1;
+}
+
+ConsoleLogPane.collapsed #console-rich-log {
+    display: none;
+}
+
+ConsoleLogPane #console-log-header {
+    height: 1;
+    align: left middle;
+    padding: 0 1;
+    background: $surface-darken-1;
+}
+
+ConsoleLogPane #console-log-title {
+    color: $primary-lighten-1;
+    text-style: bold;
+    margin-right: 1;
+}
+
+ConsoleLogPane #console-log-count {
+    background: $primary 25%;
+    color: $primary-lighten-2;
+    text-style: bold;
+    padding: 0 1;
+}
+
+ConsoleLogPane .spacer {
+    width: 1fr;
+    min-width: 0;
+}
+
+ConsoleLogPane Button.console-btn {
+    height: 1;
+    min-width: 0;
+    border: none;
+    padding: 0 1;
+    margin-left: 1;
+    background: $surface;
+    color: $text-muted;
+}
+
+ConsoleLogPane Button.console-btn:hover {
+    background: $primary 30%;
+    color: $primary-lighten-2;
+}
+
+ConsoleLogPane #console-rich-log {
+    height: 1fr;
+    background: $surface-darken-3;
+    color: $text;
+    scrollbar-size: 1 1;
+    padding: 0 1;
 }
 

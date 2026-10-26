@@ -847,6 +847,16 @@ async def test_small_window_navigation_and_tab_visibility():
         assert sidebar.region.width == 7
         assert app.screen.has_class("-drawer")
 
+        # Sidebar brand box is streamlined to height 1, aligning with Header
+        brand_box = sidebar.query_one("#sidebar-brand-box")
+        assert brand_box.region.height == 1
+
+        # All 11 domain options fit vertically without scrollbar overflow
+        ol = sidebar.query_one("#sidebar-list", OptionList)
+        assert ol.option_count == 11
+        assert ol.get_option_at_index(10).id == "system"
+        assert ol.max_scroll_y == 0
+
         # In Window Manager, all 5 tabs should be visible within the ribbon
         box = app.query_one("#ribbon-pills-box", Horizontal)
         for subcat in ("displays", "inputs", "wm", "wm_keys", "wm_exec"):
@@ -856,10 +866,22 @@ async def test_small_window_navigation_and_tab_visibility():
                 f"Tab {subcat} right edge {tab.region.right} exceeded box {box.region.right}"
             )
 
-        # Console log toggle button is visible and clickable
+        # In drawer mode, the ribbon collapse button uses streamlined "↕ All"
+        btn_collapse_all = app.query_one("#btn-toggle-collapse", Button)
+        assert str(btn_collapse_all.label) == "↕ All"
+        assert btn_collapse_all.styles.border.top[0] == "solid"
+
+        # Console log header buttons are 1-line high with visible labels
         from settuings.ui.widgets.console_log import ConsoleLogPane
         console = app.query_one("#console-log-pane", ConsoleLogPane)
+        btn_console_copy = console.query_one("#btn-console-copy", Button)
+        btn_console_clear = console.query_one("#btn-console-clear", Button)
         btn_console_toggle = console.query_one("#btn-console-toggle", Button)
+        assert btn_console_copy.region.height == 1
+        assert btn_console_clear.region.height == 1
+        assert btn_console_toggle.region.height == 1
+        assert "Copy" in str(btn_console_copy.label)
+        assert "Clear" in str(btn_console_clear.label)
         assert btn_console_toggle.region.right <= console.region.right
 
         # Toggle console log to collapsed

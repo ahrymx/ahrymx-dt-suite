@@ -210,7 +210,7 @@ class Sidebar(Widget):
 
     def _label_for(self, domain: DomainCategory) -> str:
         if self._collapsed:
-            return f"\n{domain.icon}\n"
+            return f"{domain.icon}\n"
         subcat_count = len(domain.subcategories)
         return domain.label if subcat_count < 2 else f"{domain.label}  ({subcat_count})"
 

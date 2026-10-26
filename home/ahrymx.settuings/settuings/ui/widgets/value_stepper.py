@@ -46,13 +46,13 @@ class ValueStepper(Widget):
         margin-right: 1;
         background: $surface;
         color: $primary-lighten-1;
-        border: round $primary 50%;
+        border: solid $primary 50%;
         text-style: bold;
     }
     ValueStepper Button.step-btn:hover {
         background: $surface-lighten-1;
         color: $primary-lighten-2;
-        border: round $primary;
+        border: solid $primary;
     }
     ValueStepper Button#btn-inc {
         margin-right: 2;
@@ -62,7 +62,7 @@ class ValueStepper(Widget):
         height: 3;
         content-align: center middle;
         background: $surface;
-        border: round $primary;
+        border: solid $primary;
         text-style: bold;
         color: $primary-lighten-2;
         margin-right: 1;
@@ -73,24 +73,24 @@ class ValueStepper(Widget):
         margin-right: 1;
         background: $surface;
         color: $text-muted;
-        border: round $surface-lighten-2 30%;
+        border: solid $surface-lighten-2 30%;
         text-style: bold;
     }
     ValueStepper .stepper-preset-btn:hover {
         background: $surface-lighten-1;
         color: $text;
-        border: round $primary 60%;
+        border: solid $primary 60%;
     }
     ValueStepper .stepper-preset-btn.active-preset {
         background: $surface;
         color: $primary-lighten-2;
-        border: round $primary;
+        border: solid $primary;
         text-style: bold;
     }
     ValueStepper .stepper-preset-btn.active-preset:hover {
         background: $surface-lighten-1;
         color: $primary-lighten-2;
-        border: round $primary-lighten-1;
+        border: solid $primary-lighten-1;
     }
     """
 

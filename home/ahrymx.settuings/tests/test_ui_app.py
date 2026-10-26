@@ -186,8 +186,8 @@ async def test_button_and_preset_borders():
         btn_mon = app.query_one("#mon-btn-eDP-1", Button)
         lines_mon = btn_mon.render_lines(btn_mon.region.at_offset((0, 0)))
         assert len(lines_mon) == 3
-        assert "╭" in lines_mon[0].text and "╮" in lines_mon[0].text
-        assert "╰" in lines_mon[2].text and "╯" in lines_mon[2].text
+        assert "┌" in lines_mon[0].text and "┐" in lines_mon[0].text
+        assert "└" in lines_mon[2].text and "┘" in lines_mon[2].text
         # Ensure high contrast between border fg and bg
         mon_seg = lines_mon[2]._segments[0]
         assert mon_seg.style.color != mon_seg.style.bgcolor
@@ -196,20 +196,20 @@ async def test_button_and_preset_borders():
         btn_apply = app.query_one("#btn-apply-display", Button)
         lines_apply = btn_apply.render_lines(btn_apply.region.at_offset((0, 0)))
         assert len(lines_apply) == 3
-        assert "╰" in lines_apply[2].text and "╯" in lines_apply[2].text
+        assert "└" in lines_apply[2].text and "┘" in lines_apply[2].text
 
         # 3. Reset button (default)
         btn_reset = app.query_one("#btn-reset-display", Button)
         lines_reset = btn_reset.render_lines(btn_reset.region.at_offset((0, 0)))
         assert len(lines_reset) == 3
-        assert "╰" in lines_reset[2].text and "╯" in lines_reset[2].text
+        assert "└" in lines_reset[2].text and "┘" in lines_reset[2].text
 
         # 4. Active preset chip in display scale stepper
         stepper = app.query_one("#stepper-display-scale", ValueStepper)
         preset_btn = stepper.query(".stepper-preset-btn.active-preset").first()
         lines_preset = preset_btn.render_lines(preset_btn.region.at_offset((0, 0)))
         assert len(lines_preset) == 3
-        assert "╰" in lines_preset[2].text and "╯" in lines_preset[2].text
+        assert "└" in lines_preset[2].text and "┘" in lines_preset[2].text
         preset_seg = lines_preset[2]._segments[0]
         assert preset_seg.style.color != preset_seg.style.bgcolor
 
@@ -218,20 +218,20 @@ async def test_button_and_preset_borders():
         btn_toggle = app.query_one("#btn-kb-toggle", Button)
         lines_toggle = btn_toggle.render_lines(btn_toggle.region.at_offset((0, 0)))
         assert len(lines_toggle) == 3
-        assert "╰" in lines_toggle[2].text and "╯" in lines_toggle[2].text
+        assert "└" in lines_toggle[2].text and "┘" in lines_toggle[2].text
 
         await enter_view(app, pilot, "wm")
         btn_reload = app.query_one("#btn-wm-reload", Button)
         lines_reload = btn_reload.render_lines(btn_reload.region.at_offset((0, 0)))
         assert len(lines_reload) == 3
-        assert "╰" in lines_reload[2].text and "╯" in lines_reload[2].text
+        assert "└" in lines_reload[2].text and "┘" in lines_reload[2].text
 
         # 6. Navigate to Services view: Error stop button
         await enter_view(app, pilot, "services")
         btn_stop = app.query_one("#btn-srv-stop", Button)
         lines_stop = btn_stop.render_lines(btn_stop.region.at_offset((0, 0)))
         assert len(lines_stop) == 3
-        assert "╰" in lines_stop[2].text and "╯" in lines_stop[2].text
+        assert "└" in lines_stop[2].text and "┘" in lines_stop[2].text
 
 
 @pytest.mark.asyncio

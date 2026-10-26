@@ -587,6 +587,10 @@ class SettuiApp(App):
             self.screen.set_class(collapsed, "-drawer")
         except Exception:
             pass
+        try:
+            self.query_one(SubCategoryRibbon).update_collapse_button()
+        except Exception:
+            pass
 
     def on_mount(self) -> None:
         self._mark_drawer(self._sidebar_collapsed)
