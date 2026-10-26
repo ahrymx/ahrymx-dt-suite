@@ -65,7 +65,7 @@ jobs:
           # and devpods writes each environment's devpods.toml.
           /opt/ci/bin/pip install \
             'ruff==0.16.6' \
-            pytest pytest-asyncio \
+            pytest pytest-asyncio pytest-xdist \
             'textual>=8.0.0' 'rich>=13.0.0' 'pydantic>=2.0.0' 'tomli-w>=1.0'
           echo /opt/ci/bin >> "$GITHUB_PATH"
 

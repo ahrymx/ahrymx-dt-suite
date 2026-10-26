@@ -953,6 +953,7 @@ async def test_devpods_header_bar_style_and_menu_update():
 async def test_slim_footer_bar_and_console_chevron():
     """Verify that the footer is a slim 1-line bar with keys and a console toggle button."""
     from textual.widgets import Button, Footer
+
     from settuings.ui.widgets.console_log import ConsoleLogPane
 
     app = SettuiApp(wm_backend=MockWMBackend(), initial_category="displays")

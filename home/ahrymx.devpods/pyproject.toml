@@ -54,7 +54,7 @@ include = ["devpods*"]
 devpods = ["**/*.tcss", "templates/*"]
 
 [tool.pytest.ini_options]
-addopts = "-n auto"
+addopts = "-n auto --dist loadfile"
 asyncio_mode = "auto"
 testpaths = ["tests"]
 # The tests do `from devpods...` with no path setup, so without this they pass
