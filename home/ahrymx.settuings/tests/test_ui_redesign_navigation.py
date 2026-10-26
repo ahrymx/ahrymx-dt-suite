@@ -801,7 +801,7 @@ async def test_sidebar_collapse_toggle_via_button_and_shortcut():
         assert not sidebar.collapsed
         assert not app.screen.has_class("-drawer")
         assert btn_collapse.label == "«"
-        assert title_label.content == "⚡ SETTUINGS"
+        assert title_label.content == "SETTUINGS"
 
         # Click the chevron toggle button
         btn_collapse.press()
@@ -810,7 +810,7 @@ async def test_sidebar_collapse_toggle_via_button_and_shortcut():
         assert sidebar.collapsed
         assert app.screen.has_class("-drawer")
         assert btn_collapse.label == "»"
-        assert title_label.content == "⚡"
+        assert title_label.content == ""
 
         # When collapsed, there are no disabled section headings, only domain icons
         collapsed_rows = [ol.get_option_at_index(i) for i in range(ol.option_count)]
@@ -828,7 +828,7 @@ async def test_sidebar_collapse_toggle_via_button_and_shortcut():
         assert not sidebar.collapsed
         assert not app.screen.has_class("-drawer")
         assert btn_collapse.label == "«"
-        assert title_label.content == "⚡ SETTUINGS"
+        assert title_label.content == "SETTUINGS"
 
         # Headings are restored
         expanded_rows = [ol.get_option_at_index(i) for i in range(ol.option_count)]

@@ -218,10 +218,9 @@ class SettuingsView(VerticalScroll):
     # -- the frame -----------------------------------------------------------
 
     def compose(self) -> ComposeResult:
-        with Vertical(classes="view-header"):
-            yield Label(self.view_title, classes="view-heading")
-            if self.view_subtitle:
-                yield Label(self.view_subtitle, classes="view-subheading")
+        # The body and nothing else. The ribbon's active tab is the title, and its
+        # description line is the subtitle. Removing the redundant page info block
+        # gives back rows for content and matches devpods.
         yield self._body
 
     def on_mount(self) -> None:

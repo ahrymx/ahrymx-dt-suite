@@ -39,7 +39,7 @@ class Sidebar(Widget):
         padding: 1 2;
         border-bottom: solid $primary 30%;
         margin-bottom: 1;
-        background: $surface-darken-2;
+        background: $surface-darken-1;
     }
     Sidebar #brand-title-row {
         height: 1;
@@ -122,7 +122,7 @@ class Sidebar(Widget):
         height: auto;
         padding: 1 2;
         border-top: solid $primary 30%;
-        background: $surface-darken-2;
+        background: $surface-darken-1;
     }
     Sidebar #sidebar-wm-status {
         width: 1fr;
@@ -189,7 +189,7 @@ class Sidebar(Widget):
         return wm_name.strip(), ""
 
     def _brand_title(self) -> str:
-        return "⚡" if self._collapsed else "⚡ SETTUINGS"
+        return "" if self._collapsed else "SETTUINGS"
 
     def _chevron(self) -> str:
         return CHEVRON_EXPAND if self._collapsed else CHEVRON_COLLAPSE

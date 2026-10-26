@@ -92,7 +92,7 @@ Sidebar #sidebar-brand-box {
     padding: 1 2;
     border-bottom: solid $primary 30%;
     margin-bottom: 1;
-    background: $surface-darken-2;
+    background: $surface-darken-1;
 }
 
 Sidebar #brand-title-row {
@@ -174,7 +174,7 @@ Sidebar #sidebar-footer-box {
     height: auto;
     padding: 1 2;
     border-top: solid $primary 30%;
-    background: $surface-darken-2;
+    background: $surface-darken-1;
 }
 
 Sidebar #sidebar-wm-status {
@@ -224,22 +224,27 @@ Sidebar.-collapsed #sidebar-brand-box {
     padding: 1 1 0 1;
     margin-bottom: 0;
     border-bottom: solid $primary 35%;
+    background: $surface-darken-1;
+}
+
+Sidebar.-collapsed #brand-title-row {
+    width: 100%;
+    height: 1;
+    align: center middle;
 }
 
 Sidebar.-collapsed #sidebar-app-title {
-    width: auto;
-    margin-right: 0;
+    display: none;
 }
 
 Sidebar.-collapsed #btn-sidebar-collapse {
-    dock: right;
-    min-width: 1;
-    width: 1;
+    width: 100%;
     height: 1;
     padding: 0;
     border: none;
     background: transparent;
     color: $primary-lighten-2;
+    content-align: center middle;
     margin-left: 0;
 }
 
@@ -495,28 +500,40 @@ SettuingsView {
 StatusCard {
     background: $surface;
     border: none;
-    border-left: thick $primary 30%;
-    padding: 0 1 0 1;
+    border-left: thick $primary 40%;
+    padding: 0;
     margin-bottom: 1;
     height: auto;
 }
 
-StatusCard:focus-within {
-    border-left: thick $primary;
-    background: $surface-lighten-1 8%;
+StatusCard:focus,
+StatusCard:focus-within,
+StatusCard.-selected {
+    border-left: thick $primary-lighten-2;
+    background: $surface-lighten-1 6%;
 }
 
 StatusCard > CollapsibleTitle {
-    background: transparent;
-    color: $primary-lighten-1;
+    width: 100%;
+    background: $surface-darken-1;
+    color: $primary-lighten-2;
     text-style: bold;
     padding: 0 1;
-    height: 1;
+    height: auto;
+    border-bottom: solid $primary 35%;
 }
 
 StatusCard > CollapsibleTitle:hover {
-    color: $primary-lighten-2;
-    background: $surface-lighten-1 12%;
+    color: $text;
+    background: $surface-lighten-1 15%;
+    border-bottom: solid $primary 60%;
+}
+
+StatusCard:focus > CollapsibleTitle,
+StatusCard:focus-within > CollapsibleTitle,
+StatusCard.-selected > CollapsibleTitle {
+    background: $surface-lighten-1 10%;
+    border-bottom: solid $primary-lighten-2 50%;
 }
 
 StatusCard > Contents {
