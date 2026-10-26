@@ -947,3 +947,48 @@ async def test_devpods_header_bar_style_and_menu_update():
         app.action_nav("appearance")
         await pilot.pause()
         assert "Appearance & Theme" in str(menu.render())
+
+
+@pytest.mark.asyncio
+async def test_slim_footer_bar_and_console_chevron():
+    """Verify that the footer is a slim 1-line bar with keys and a console toggle button."""
+    from textual.widgets import Button, Footer
+    from settuings.ui.widgets.console_log import ConsoleLogPane
+
+    app = SettuiApp(wm_backend=MockWMBackend(), initial_category="displays")
+    async with app.run_test(size=(100, 24)) as pilot:
+        await wait_built(app, pilot)
+
+        app_footer = app.query_one("#app-footer")
+        assert app_footer.region.height == 1
+
+        footer_keys = app.query_one("#footer-keys", Footer)
+        assert footer_keys is not None
+
+        btn_console = app.query_one("#btn-footer-console", Button)
+        console_pane = app.query_one("#console-log-pane", ConsoleLogPane)
+
+        # Initial state (collapsed=False by default)
+        assert console_pane.collapsed is False
+        assert console_pane.display is True
+        assert btn_console.label == "▼ Console"
+
+        # Press chevron button to collapse
+        btn_console.press()
+        await pilot.pause()
+
+        assert console_pane.collapsed is True
+        assert console_pane.display is False
+        assert btn_console.label == "▲ Console"
+        assert app_footer.region.height == 1
+
+        # Press again to re-expand
+        btn_console.press()
+        await pilot.pause()
+
+        assert console_pane.collapsed is False
+        assert console_pane.display is True
+        assert btn_console.label == "▼ Console"
+        assert console_pane.region.height > 0
+        assert app_footer.region.height == 1
+

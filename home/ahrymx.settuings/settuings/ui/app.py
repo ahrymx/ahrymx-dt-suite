@@ -9,10 +9,10 @@ from typing import ClassVar
 
 from textual.app import App, ComposeResult
 from textual.binding import Binding
-from textual.containers import Vertical
+from textual.containers import Horizontal, Vertical
 from textual.css.query import NoMatches
 from textual.widget import Widget
-from textual.widgets import ContentSwitcher, Footer, Header, Label
+from textual.widgets import Button, ContentSwitcher, Footer, Header, Label
 
 import settuings.ui.layouts as _layouts  # noqa: F401
 from settuings.core.exceptions import WMNotAvailableError
@@ -183,7 +183,7 @@ class SettuiApp(App):
         Binding("r", "reload_wm", "Reload WM", show=True),
         Binding("m", "toggle_backend", "Toggle Backend", show=True),
         Binding("e", "toggle_collapse_all", "Toggle Sections", show=True),
-        Binding("grave", "toggle_console", "Console Log", show=True),
+        Binding("grave", "toggle_console", "Console Log", show=False),
         Binding("ctrl+b", "toggle_sidebar", "Toggle Sidebar", show=False),
         Binding("[", "prev_subcat", "Prev Tab", show=False),
         Binding("]", "next_subcat", "Next Tab", show=False),
@@ -350,7 +350,10 @@ class SettuiApp(App):
                 if initial_view is not None:
                     yield initial_view
             yield ConsoleLogPane(collapsed=self._console_collapsed, id="console-log-pane")
-        yield Footer()
+        with Horizontal(id="app-footer"):
+            yield Footer(id="footer-keys")
+            console_chevron = "▲ Console" if self._console_collapsed else "▼ Console"
+            yield Button(console_chevron, id="btn-footer-console")
 
     def on_sidebar_category_selected(self, event: Sidebar.CategorySelected) -> None:
         self.action_nav(event.category_id)
@@ -646,6 +649,16 @@ class SettuiApp(App):
     ) -> None:
         self._console_collapsed = event.collapsed
         update_settings({"console_collapsed": event.collapsed})
+        try:
+            btn = self.query_one("#btn-footer-console", Button)
+            btn.label = "▲ Console" if event.collapsed else "▼ Console"
+        except Exception:
+            pass
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "btn-footer-console":
+            event.stop()
+            self.action_toggle_console()
 
     def action_toggle_console(self) -> None:
         """Toggle the console log pane between minimized and expanded."""

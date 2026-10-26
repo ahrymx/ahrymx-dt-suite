@@ -31,11 +31,6 @@ class ConsoleLogPane(Widget):
         padding: 0;
     }
     ConsoleLogPane.collapsed {
-        height: 1;
-        min-height: 1;
-        max-height: 1;
-    }
-    ConsoleLogPane.collapsed #console-rich-log {
         display: none;
     }
     ConsoleLogPane #console-log-header {

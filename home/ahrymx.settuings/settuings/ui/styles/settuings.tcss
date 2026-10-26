@@ -60,22 +60,56 @@ Screen.-drawer #header-menu {
     padding-left: 7;
 }
 
-Footer {
+#app-footer {
     dock: bottom;
     height: 1;
-    background: $surface-darken-2;
+    background: $surface-darken-1;
     color: $text-muted;
-    border-top: solid $primary 25%;
 }
 
-Footer > .footer--key {
+Footer,
+#footer-keys {
+    dock: none;
+    width: 1fr;
+    height: 1;
+    background: transparent;
+    border: none;
+    color: $text-muted;
+}
+
+Footer > .footer--key,
+#footer-keys > .footer--key,
+Footer FooterKey,
+#footer-keys FooterKey {
     background: $primary 25%;
     color: $primary-lighten-2;
     text-style: bold;
 }
 
-Footer > .footer--description {
+Footer > .footer--description,
+#footer-keys > .footer--description,
+Footer FooterLabel,
+#footer-keys FooterLabel {
+    color: $text-muted;
+}
+
+#btn-footer-console {
+    width: auto;
+    height: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    color: $primary-lighten-2;
+    padding: 0 1;
+    text-style: bold;
+}
+
+#btn-footer-console:hover,
+#btn-footer-console:focus {
+    background: $surface-lighten-1 20%;
     color: $text;
+    border: none;
+    height: 1;
 }
 
 /* Sidebar Navigation */
@@ -1111,12 +1145,6 @@ ConsoleLogPane {
 }
 
 ConsoleLogPane.collapsed {
-    height: 1;
-    min-height: 1;
-    max-height: 1;
-}
-
-ConsoleLogPane.collapsed #console-rich-log {
     display: none;
 }
 
