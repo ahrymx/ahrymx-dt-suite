@@ -12,7 +12,7 @@ from textual.binding import Binding
 from textual.containers import Vertical
 from textual.css.query import NoMatches
 from textual.widget import Widget
-from textual.widgets import ContentSwitcher, Footer, Header
+from textual.widgets import ContentSwitcher, Footer, Header, Label
 
 import settuings.ui.layouts as _layouts  # noqa: F401
 from settuings.core.exceptions import WMNotAvailableError
@@ -258,6 +258,7 @@ class SettuiApp(App):
         self.plugin_registry.discover_plugins()
 
         domain_id, subcat_id = resolve_domain_and_subcat(initial_category)
+        self._initial_domain = domain_id
         self._initial_category = subcat_id
         # Which page each menu was last on, so coming back to a menu returns to
         # where you were in it. Seeded from the domains themselves, which is
@@ -274,6 +275,16 @@ class SettuiApp(App):
     def _update_app_title(self) -> None:
         main_wm, _ = Sidebar._parse_wm_name(self.wm.display_name)
         self.sub_title = f"System Settings  •  {main_wm}"
+
+    @staticmethod
+    def _menu_line(domain_id: str) -> str:
+        """The header's second row: which menu you are in."""
+        domain = DOMAIN_MAP.get(domain_id)
+        if not domain:
+            return ""
+        if domain.label.startswith(domain.icon):
+            return domain.label
+        return f"{domain.icon}  {domain.label}"
 
     def _create_view(self, view_id: str) -> Widget | None:
         """Build one view, importing its module and its services on the way.
@@ -317,7 +328,9 @@ class SettuiApp(App):
         return None
 
     def compose(self) -> ComposeResult:
-        yield Header(show_clock=True)
+        with Vertical(id="app-header"):
+            yield Header(show_clock=False)
+            yield Label(self._menu_line(self._initial_domain), id="header-menu")
         yield Sidebar(
             current_category=self._initial_category,
             has_battery=_battery_is_present(),
@@ -396,6 +409,11 @@ class SettuiApp(App):
         try:
             ribbon = self.query_one("#subcat-ribbon", SubCategoryRibbon)
             ribbon.update_active(domain_id, subcat_id)
+        except Exception:
+            pass
+
+        try:
+            self.query_one("#header-menu", Label).update(self._menu_line(domain_id))
         except Exception:
             pass
 

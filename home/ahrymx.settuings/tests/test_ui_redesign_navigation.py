@@ -847,9 +847,15 @@ async def test_small_window_navigation_and_tab_visibility():
         assert sidebar.region.width == 7
         assert app.screen.has_class("-drawer")
 
-        # Sidebar brand box is streamlined to height 1, aligning with Header
+        # Sidebar brand box aligns with app header (height 3)
         brand_box = sidebar.query_one("#sidebar-brand-box")
-        assert brand_box.region.height == 1
+        app_header = app.query_one("#app-header")
+        assert brand_box.region.height == 3
+        assert app_header.region.height == 3
+
+        # DevPods-style header menu label reflects active domain
+        header_menu = app.query_one("#header-menu", Label)
+        assert "Window Manager" in str(header_menu.render())
 
         # All 11 domain options fit vertically without scrollbar overflow
         ol = sidebar.query_one("#sidebar-list", OptionList)
@@ -909,3 +915,33 @@ async def test_sidebar_and_console_state_persistence():
         app.action_toggle_console()
         await pilot.pause()
         assert settings_file.read_setting("console_collapsed") is True
+
+
+@pytest.mark.asyncio
+async def test_devpods_header_bar_style_and_menu_update():
+    """Verify that header matches DevPods 2-row layout and updates menu label on navigation."""
+    from textual.widgets import Header, Label
+
+    app = SettuiApp(wm_backend=MockWMBackend(), initial_category="displays")
+    async with app.run_test(size=(120, 40)) as pilot:
+        await wait_built(app, pilot)
+
+        header = app.query_one(Header)
+        assert len(header.query("HeaderClock")) == 0
+        assert header.styles.height.value == 1
+
+        app_header = app.query_one("#app-header")
+        assert app_header.styles.height.value == 3
+
+        menu = app.query_one("#header-menu", Label)
+        assert "Window Manager" in str(menu.render())
+
+        # Navigate to Apps & Defaults
+        app.action_nav("startup")
+        await pilot.pause()
+        assert "Apps & Defaults" in str(menu.render())
+
+        # Navigate to Appearance
+        app.action_nav("appearance")
+        await pilot.pause()
+        assert "Appearance & Theme" in str(menu.render())
