@@ -816,7 +816,8 @@ async def test_sidebar_collapse_toggle_via_button_and_shortcut():
         # Active domain highlight is preserved
         highlighted_opt = ol.get_option_at_index(ol.highlighted)
         assert highlighted_opt.id == "window_manager"
-        assert str(highlighted_opt.prompt) == "🪟"
+        assert str(highlighted_opt.prompt).strip() == "🪟"
+        assert sidebar.region.width == 7
 
         # Press ctrl+b to toggle back
         await pilot.press("ctrl+b")
@@ -843,12 +844,14 @@ async def test_small_window_navigation_and_tab_visibility():
 
         sidebar = app.query_one("#app-sidebar", Sidebar)
         assert sidebar.collapsed
+        assert sidebar.region.width == 7
         assert app.screen.has_class("-drawer")
 
         # In Window Manager, all 5 tabs should be visible within the ribbon
         box = app.query_one("#ribbon-pills-box", Horizontal)
         for subcat in ("displays", "inputs", "wm", "wm_keys", "wm_exec"):
             tab = app.query_one(f"#btn-subcat-{subcat}", Button)
+            assert tab.styles.border.top[0] == "solid"
             assert tab.region.right <= box.region.right, (
                 f"Tab {subcat} right edge {tab.region.right} exceeded box {box.region.right}"
             )

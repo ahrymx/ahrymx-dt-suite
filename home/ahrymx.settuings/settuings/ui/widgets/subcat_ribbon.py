@@ -125,39 +125,39 @@ class SubCategoryRibbon(Widget):
         display: block;
     }
     SubCategoryRibbon Button.subcat-pill {
-        min-width: 10;
+        min-width: 0;
         height: 3;
         padding: 0;
         margin-right: 1;
         background: $surface;
-        border: round $surface-lighten-2 30%;
+        border: solid $surface-lighten-2 30%;
         color: $text-muted;
         text-style: bold;
     }
     SubCategoryRibbon Button.subcat-pill:hover {
         background: $surface-lighten-1;
         color: $text;
-        border: round $primary 50%;
+        border: solid $primary 50%;
     }
     SubCategoryRibbon Button.subcat-pill.active-pill {
         background: $primary 25%;
         color: $primary-lighten-2;
-        border: round $primary;
+        border: solid $primary;
         text-style: bold;
     }
     SubCategoryRibbon Button#btn-toggle-collapse {
-        min-width: 16;
+        min-width: 0;
         height: 3;
         padding: 0;
         background: $surface;
-        border: round $surface-lighten-2 30%;
+        border: solid $surface-lighten-2 30%;
         color: $text-muted;
         margin-left: 1;
     }
     SubCategoryRibbon Button#btn-toggle-collapse:hover {
         background: $surface-lighten-1;
         color: $primary-lighten-1;
-        border: round $primary;
+        border: solid $primary;
     }
     """
 

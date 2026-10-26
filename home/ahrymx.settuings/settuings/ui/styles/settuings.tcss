@@ -30,7 +30,7 @@ Header {
 }
 
 Screen.-drawer Header {
-    padding-left: 11;
+    padding-left: 7;
 }
 
 HeaderIcon {
@@ -205,7 +205,7 @@ Sidebar #btn-sidebar-collapse:hover {
 /* -- The drawer ------------------------------------------------------------- */
 
 Sidebar.-collapsed {
-    width: 11;
+    width: 7;
 }
 
 Sidebar.-collapsed #sidebar-brand-box {
@@ -218,8 +218,9 @@ Sidebar.-collapsed #sidebar-app-title {
 }
 
 Sidebar.-collapsed #btn-sidebar-collapse {
-    min-width: 3;
-    width: 3;
+    dock: right;
+    min-width: 1;
+    width: 1;
     height: 1;
     padding: 0;
     border: none;
@@ -235,12 +236,12 @@ Sidebar.-collapsed #sidebar-app-subtitle {
 
 Sidebar.-collapsed #sidebar-list {
     padding: 0;
+    text-align: center;
 }
 
 Sidebar.-collapsed OptionList > .option-list--option {
-    padding: 0 1;
-    content-align: center middle;
-    height: 2;
+    padding: 0;
+    height: 3;
 }
 
 Sidebar.-collapsed OptionList > .option-list--option-highlighted {
@@ -377,12 +378,12 @@ SubCategoryRibbon .subcat-domain-group.active {
 }
 
 SubCategoryRibbon Button.subcat-pill {
-    min-width: 10;
+    min-width: 0;
     height: 3;
     padding: 0;
     margin-right: 1;
     background: $surface;
-    border: round $surface-lighten-2 30%;
+    border: solid $surface-lighten-2 30%;
     color: $text-muted;
     text-style: bold;
 }
@@ -390,13 +391,13 @@ SubCategoryRibbon Button.subcat-pill {
 SubCategoryRibbon Button.subcat-pill:hover {
     background: $surface-lighten-1;
     color: $text;
-    border: round $primary 50%;
+    border: solid $primary 50%;
 }
 
 SubCategoryRibbon Button.subcat-pill.active-pill {
     background: $primary 25%;
     color: $primary-lighten-2;
-    border: round $primary;
+    border: solid $primary;
     text-style: bold;
 }
 
@@ -405,16 +406,16 @@ SubCategoryRibbon Button.subcat-pill:last-of-type {
 }
 
 Screen.-drawer SubCategoryRibbon Button#btn-toggle-collapse {
-    min-width: 10;
+    min-width: 0;
     padding: 0;
 }
 
 SubCategoryRibbon Button#btn-toggle-collapse {
-    min-width: 14;
+    min-width: 0;
     height: 3;
-    padding: 0 1;
+    padding: 0;
     background: $surface;
-    border: round $surface-lighten-2 30%;
+    border: solid $surface-lighten-2 30%;
     color: $text-muted;
     margin-left: 1;
 }
@@ -422,7 +423,7 @@ SubCategoryRibbon Button#btn-toggle-collapse {
 SubCategoryRibbon Button#btn-toggle-collapse:hover {
     background: $surface-lighten-1;
     color: $primary-lighten-1;
-    border: round $primary;
+    border: solid $primary;
 }
 
 /* =============================================================================
