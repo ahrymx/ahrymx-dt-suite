@@ -849,15 +849,11 @@ async def test_small_window_navigation_and_tab_visibility():
         assert sidebar.region.width == 7
         assert app.screen.has_class("-drawer")
 
-        # Sidebar brand box aligns with app header (height 3)
+        # Header bar is removed to save space; ribbon provides tab context
+        assert len(app.query("#app-header")) == 0
+        assert len(app.query("#header-menu")) == 0
         brand_box = sidebar.query_one("#sidebar-brand-box")
-        app_header = app.query_one("#app-header")
         assert brand_box.region.height == 3
-        assert app_header.region.height == 3
-
-        # DevPods-style header menu label reflects active domain
-        header_menu = app.query_one("#header-menu", Label)
-        assert "Window Manager" in str(header_menu.render())
 
         # All 11 domain options fit vertically without scrollbar overflow
         ol = sidebar.query_one("#sidebar-list", OptionList)
@@ -920,33 +916,36 @@ async def test_sidebar_and_console_state_persistence():
 
 
 @pytest.mark.asyncio
-async def test_devpods_header_bar_style_and_menu_update():
-    """Verify that header matches DevPods 2-row layout and updates menu label on navigation."""
-    from textual.widgets import Header, Label
+async def test_header_bar_removed_and_ribbon_provides_context():
+    """Verify that header bar is removed to save space and SubCategoryRibbon provides context."""
+    from textual.widgets import Label
+
+    from settuings.ui.widgets.subcat_ribbon import SubCategoryRibbon
 
     app = SettuiApp(wm_backend=MockWMBackend(), initial_category="displays")
     async with app.run_test(size=(120, 40)) as pilot:
         await wait_built(app, pilot)
 
-        header = app.query_one(Header)
-        assert len(header.query("HeaderClock")) == 0
-        assert header.styles.height.value == 1
+        # Header bar is removed from the DOM
+        assert len(app.query("#app-header")) == 0
+        assert len(app.query("#header-menu")) == 0
 
-        app_header = app.query_one("#app-header")
-        assert app_header.styles.height.value == 3
+        # SubCategoryRibbon is mounted and provides tab/page context
+        ribbon = app.query_one("#subcat-ribbon", SubCategoryRibbon)
+        assert ribbon.is_mounted
+        pill_displays = app.query_one("#btn-subcat-displays")
+        assert "-active" in pill_displays.classes
 
-        menu = app.query_one("#header-menu", Label)
-        assert "Window Manager" in str(menu.render())
+        # Navigate to Apps & Defaults (multi-page domain: tab bar updates active pill)
+        await enter_view(app, pilot, "startup")
+        pill_startup = app.query_one("#btn-subcat-startup")
+        assert "-active" in pill_startup.classes
 
-        # Navigate to Apps & Defaults
-        app.action_nav("startup")
-        await pilot.pause()
-        assert "Apps & Defaults" in str(menu.render())
-
-        # Navigate to Appearance
-        app.action_nav("appearance")
-        await pilot.pause()
-        assert "Appearance & Theme" in str(menu.render())
+        # Navigate to Audio (single-page domain: breadcrumb shows domain label)
+        await enter_view(app, pilot, "audio")
+        crumb = ribbon.query_one("#ribbon-breadcrumb", Label)
+        assert not crumb.has_class("no-crumb")
+        assert "Audio & Sound" in str(crumb.content)
 
 
 @pytest.mark.asyncio

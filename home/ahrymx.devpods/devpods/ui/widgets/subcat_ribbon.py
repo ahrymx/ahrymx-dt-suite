@@ -54,9 +54,23 @@ class SubCategoryRibbon(Widget):
         super().__init__(id=id)
         self._domain_id, self._subcat_id = resolve_domain_and_subcat(initial_category)
 
+    @staticmethod
+    def _breadcrumb_for(domain_id: str) -> str:
+        """The domain's name for single-page menus without tabs."""
+        domain = DOMAIN_MAP.get(domain_id)
+        if domain is None or len(domain.subcategories) > 1:
+            return ""
+        return f"{domain.icon}  {domain.label}"
+
     def compose(self) -> ComposeResult:
         with Horizontal(id="ribbon-row"):
             with HorizontalScroll(id="ribbon-tabs"):
+                crumb = self._breadcrumb_for(self._domain_id)
+                yield Label(
+                    crumb,
+                    id="ribbon-breadcrumb",
+                    classes="" if crumb else "no-crumb",
+                )
                 for domain in DOMAINS:
                     # A one-page menu contributes no group at all: there is
                     # nothing to choose between, and an empty group is still a
@@ -88,6 +102,15 @@ class SubCategoryRibbon(Widget):
         pages = domain.subcategories if domain else []
         description = self._description_for(subcat_id)
         self.display = len(pages) > 1 or bool(description)
+
+        if domain_id in DOMAIN_MAP:
+            try:
+                crumb = self._breadcrumb_for(domain_id)
+                label = self.query_one("#ribbon-breadcrumb", Label)
+                label.update(crumb)
+                label.set_class(not crumb, "no-crumb")
+            except Exception:
+                pass
 
         for other in DOMAINS:
             try:

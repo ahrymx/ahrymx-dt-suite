@@ -25,30 +25,7 @@ VerticalScroll {
     scrollbar-color-active: $primary-lighten-1;
 }
 
-/* -- Header & Footer -------------------------------------------------------- */
-
-/* One row, and the block it sits in owns the border. The height and the
-   border used to be here, which left the header three rows tall with two of
-   them blank -- the row under the title is the menu now, and `#app-header`
-   below is what holds the pair together. `padding-left` keeps the centred
-   title centred over the PAGE rather than over the sidebar, which is also why
-   the column never overlaps it. */
-Header {
-    dock: top;
-    height: 1;
-    padding-left: 30;
-    background: $surface-darken-1;
-    color: $text-muted;
-}
-
-HeaderIcon {
-    display: none;
-}
-
-HeaderTitle {
-    text-style: none;
-    color: $text-muted;
-}
+/* -- Footer ----------------------------------------------------------------- */
 
 Footer {
     background: $surface-darken-1;
@@ -193,40 +170,6 @@ Sidebar #sidebar-engine-label {
     color: $primary-lighten-1;
 }
 
-/* The header's second row. `Header` draws its title and its sub_title on ONE
-   line and has no second one at any height, so the menu is a widget of its
-   own -- and it is INSIDE the docked container with the header rather than
-   docked itself, because two widgets docked to the same edge overlap instead
-   of stacking. It wears the header's background so the two read as one block.
-   What it says is the menu; the root above it is `app.sub_title` and the pages
-   below it are the tab strip. */
-#app-header {
-    dock: top;
-    width: 100%;
-    height: 3;
-    background: $surface-darken-1;
-    border-bottom: solid $primary 35%;
-}
-
-#header-menu {
-    width: 100%;
-    height: 1;
-    padding-left: 30;
-    background: $surface-darken-1;
-    color: $primary-lighten-2;
-    text-align: center;
-    text-style: bold;
-}
-
-/* The column got narrower, so the padding that keeps both header rows clear of
-   it does too -- otherwise a centred title is centred over the page plus the
-   nineteen columns the drawer gave back. `app._mark_drawer` is what puts the
-   class on the screen, because nothing in a stylesheet can see sideways from
-   here to `Sidebar.-collapsed`. */
-Screen.-drawer Header,
-Screen.-drawer #header-menu {
-    padding-left: 11;
-}
 
 /* -- The drawer ------------------------------------------------------------- */
 
@@ -310,6 +253,20 @@ SubCategoryRibbon #ribbon-tabs {
     height: auto;
     width: 1fr;
     scrollbar-size-horizontal: 0;
+}
+
+SubCategoryRibbon #ribbon-breadcrumb {
+    width: auto;
+    height: 1;
+    content-align: left middle;
+    color: $primary-lighten-1;
+    text-style: bold;
+    margin-right: 2;
+    padding-left: 1;
+}
+
+SubCategoryRibbon #ribbon-breadcrumb.no-crumb {
+    display: none;
 }
 
 /* One group per domain, all of them composed once and all but the active one

@@ -40,12 +40,13 @@ class DisplayLayoutCanvas(Widget):
     DisplayLayoutCanvas #monitor-buttons-row {
         layout: wrap;
         height: auto;
-        min-height: 3;
+        min-height: 1;
         align: center top;
     }
     DisplayLayoutCanvas Button.monitor-select-btn {
         margin: 0 1;
-        min-width: 14;
+        min-width: 0;
+        padding: 0 1;
     }
     """
 

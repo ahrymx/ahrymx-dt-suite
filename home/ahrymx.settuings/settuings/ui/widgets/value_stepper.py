@@ -36,61 +36,62 @@ class ValueStepper(Widget):
     ValueStepper > .stepper-controls-row {
         layout: wrap;
         height: auto;
-        min-height: 3;
+        min-height: 1;
         align: left top;
     }
     ValueStepper Button.step-btn {
-        min-width: 5;
-        width: 5;
-        height: 3;
+        min-width: 3;
+        width: 3;
+        height: 1;
+        padding: 0;
         margin-right: 1;
-        background: $surface;
+        background: $surface-lighten-1 20%;
         color: $primary-lighten-1;
-        border: solid $primary 50%;
+        border: none;
         text-style: bold;
     }
     ValueStepper Button.step-btn:hover {
-        background: $surface-lighten-1;
+        background: $primary 40%;
         color: $primary-lighten-2;
-        border: solid $primary;
     }
     ValueStepper Button#btn-inc {
         margin-right: 2;
     }
     ValueStepper .stepper-value-badge {
-        width: 14;
-        height: 3;
+        width: auto;
+        min-width: 8;
+        height: 1;
+        padding: 0 1;
         content-align: center middle;
-        background: $surface;
-        border: solid $primary;
+        background: $surface-darken-1;
+        border: none;
         text-style: bold;
         color: $primary-lighten-2;
         margin-right: 1;
     }
     ValueStepper .stepper-preset-btn {
-        min-width: 7;
-        height: 3;
+        min-width: 0;
+        height: 1;
+        padding: 0 1;
         margin-right: 1;
-        background: $surface;
+        background: $surface-lighten-1 10%;
         color: $text-muted;
-        border: solid $surface-lighten-2 30%;
+        border: none;
         text-style: bold;
     }
     ValueStepper .stepper-preset-btn:hover {
-        background: $surface-lighten-1;
+        background: $surface-lighten-1 25%;
         color: $text;
-        border: solid $primary 60%;
     }
     ValueStepper .stepper-preset-btn.active-preset {
-        background: $surface;
+        background: $primary 35%;
         color: $primary-lighten-2;
-        border: solid $primary;
+        border: none;
         text-style: bold;
     }
     ValueStepper .stepper-preset-btn.active-preset:hover {
-        background: $surface-lighten-1;
+        background: $primary 50%;
         color: $primary-lighten-2;
-        border: solid $primary-lighten-1;
     }
     """
 

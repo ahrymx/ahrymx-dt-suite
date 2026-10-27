@@ -19,7 +19,7 @@ catch:
   build, and in a terminal a toast on every launch trains you to ignore them.
 * **The chrome says each thing once, and gets out of the way.** The root is the
   window's subtitle and nothing else; the page's name is the active tab and
-  nothing else; the menu you are in is the header's second row and the menu
+  nothing else; the page and tab context is in the ribbon and the menu
   column's highlight; and that column collapses to a drawer of icons that is
   remembered across runs. Each of those is a row or a column given back to the
   page, and each has a way of coming back that nothing else would notice -- a
@@ -1292,87 +1292,75 @@ async def test_the_tiles_are_three_rows_where_they_are_drawn(root):
         assert option_list.virtual_size.height == rows * 3
 
 
-# -- the header's second row -------------------------------------------------
+# -- header bar removal and ribbon context -----------------------------------
 
 
-def header_menu_text(app) -> str:
-    return str(app.query_one("#header-menu", Label).render())
-
-
-async def test_the_header_says_which_menu_you_are_in(root):
-    """The one name the drawer can take off the screen entirely.
-
-    Collapsed, the menu you are in is an icon and a highlight: the column that
-    used to spell it out is the one with no room left. So it is said once more,
-    under the root, where it is true in both states.
-    """
+async def test_header_bar_removed_and_ribbon_docks_at_top(root):
+    """Verify that header bar is removed to save space and views dock at row 0."""
     app = an_app(root)
     async with app.run_test(size=SIZE) as pilot:
         await wait_built(app, pilot)
-        assert header_menu_text(app) == "\U0001f4e6  Environments"
+        # Header bar is removed from the DOM
+        assert len(app.query("#app-header")) == 0
+        assert len(app.query("#header-menu")) == 0
+
+        # Sidebar and right-window are flush at top (row 0)
+        assert app.query_one("#app-sidebar").region.y == 0
+        assert app.query_one("#right-window").region.y == 0
+        assert app.query_one(SubCategoryRibbon).region.y == 0
+
+
+async def test_the_ribbon_provides_page_and_tab_context(root):
+    """The ribbon provides tab pills for multi-page domains and breadcrumb for single-page."""
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        # Initially in environments (launch)
+        assert app.query_one("#pill-launch").has_class("-active")
+        assert app.query_one("#ribbon-breadcrumb", Label).has_class("no-crumb")
+
+        # Navigate to images domain
         app.action_nav("images")
         await pilot.pause()
-        assert header_menu_text(app) == "\U0001f4bd  Images"
-        # A page of a menu is still that menu: the pages are the tab strip's
-        # job and are not repeated here.
+        assert app.query_one("#pill-local").has_class("-active")
+
+        # Navigate to reclaim tab in images domain
         app.action_nav("reclaim", exact=True)
         await pilot.pause()
-        assert header_menu_text(app) == "\U0001f4bd  Images"
+        assert app.query_one("#pill-reclaim").has_class("-active")
+
+        # Navigate to single-page domain (statistics)
+        app.action_nav("stats")
+        await pilot.pause()
+        crumb = app.query_one("#ribbon-breadcrumb", Label)
+        assert not crumb.has_class("no-crumb")
+        assert "Statistics" in str(crumb.content)
+
+        # Navigate to single-page domain (agent)
+        app.action_nav("agent")
+        await pilot.pause()
+        crumb = app.query_one("#ribbon-breadcrumb", Label)
+        assert not crumb.has_class("no-crumb")
+        assert "Agent" in str(crumb.content)
 
 
-async def test_the_header_menu_is_a_second_row_and_not_an_overlay(root):
-    """Why the two rows are inside one docked container.
-
-    Two widgets docked to the same edge do not stack, they overlap -- measured:
-    a `Label` docked top after `Header` took row zero and the header vanished
-    under it, with every assertion about the label's text still passing. The
-    only thing that catches it is where the two end up.
-    """
-    from textual.widgets import Header
-
-    app = an_app(root)
-    async with app.run_test(size=SIZE) as pilot:
-        await wait_built(app, pilot)
-        header = app.query_one(Header)
-        menu = app.query_one("#header-menu", Label)
-        assert header.region.y == 0
-        assert menu.region.y == header.region.y + header.region.height
-        assert menu.region.height == 1
-        assert menu.region.width == app.size.width
-        # And the page starts below both of them.
-        assert app.query_one("#right-window").region.y >= menu.region.y + 1
-
-
-def header_pad(app) -> int:
-    return int(app.query_one("#header-menu", Label).styles.padding.left)
-
-
-async def test_the_header_gives_back_the_drawers_columns(root):
-    """Both header rows are padded by the width of the column beside them.
-
-    The padding is what keeps a centred title clear of the menu, so it has to
-    come off with the menu: a title padded for a thirty-column column sits
-    visibly right of centre in exactly the state the drawer exists for. The
-    class that carries it goes on the screen, because nothing in the stylesheet
-    can see sideways from the header to `Sidebar.-collapsed`.
-    """
+async def test_the_drawer_collapses_sidebar_and_marks_screen(root):
+    """Collapsing the sidebar narrows it from 30 columns to 11 and sets -drawer."""
     app = an_app(root)
     async with app.run_test(size=SIZE) as pilot:
         await wait_built(app, pilot)
         sidebar = app.query_one("#app-sidebar", Sidebar)
-        wide = header_pad(app)
-        assert wide == sidebar.outer_size.width
+        assert sidebar.outer_size.width == 30
+        assert not app.screen.has_class("-drawer")
 
         sidebar.toggle_collapsed()
         await pilot.pause()
-        narrow = header_pad(app)
-        assert narrow == sidebar.outer_size.width
-        assert narrow < wide
+        assert sidebar.outer_size.width == 11
+        assert app.screen.has_class("-drawer")
 
 
-async def test_a_remembered_drawer_opens_with_the_header_already_narrow(root):
-    # The same rule as the drawer itself: the state is handed over and drawn,
-    # not noticed on the first gesture.
+async def test_a_remembered_drawer_opens_collapsed(root):
+    """A remembered collapsed state opens with sidebar narrow and -drawer marked."""
     app = an_app(root)
     async with app.run_test(size=SIZE) as pilot:
         await wait_built(app, pilot)
@@ -1383,5 +1371,5 @@ async def test_a_remembered_drawer_opens_with_the_header_already_narrow(root):
     again = an_app(root)
     async with again.run_test(size=SIZE) as pilot:
         await wait_built(again, pilot)
-        assert header_pad(again) == again.query_one("#app-sidebar", Sidebar).outer_size.width
-        assert header_pad(again) < 30
+        assert again.query_one("#app-sidebar", Sidebar).outer_size.width == 11
+        assert again.screen.has_class("-drawer")

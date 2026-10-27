@@ -32,7 +32,7 @@ from textual.binding import Binding
 from textual.containers import Vertical
 from textual.css.query import NoMatches
 from textual.widget import Widget
-from textual.widgets import Button, ContentSwitcher, Footer, Header, Label
+from textual.widgets import Button, ContentSwitcher, Footer
 
 import devpods.ui.layouts as _layouts  # noqa: F401  (registers `layout: wrap`)
 from devpods.core.models import Environment
@@ -245,13 +245,6 @@ class DevpodsApp(App):
     # -- chrome ---------------------------------------------------------------
 
     def compose(self) -> ComposeResult:
-        # Two rows, inside one docked container, because two widgets docked to
-        # the same edge do not stack -- they overlap, and the later one paints
-        # over the earlier. Measured: a `Label` docked top after `Header` took
-        # row zero and the header vanished under it.
-        with Vertical(id="app-header"):
-            yield Header(show_clock=False)
-            yield Label(self._menu_line(self._initial_domain), id="header-menu")
         yield Sidebar(
             current_category=self._initial_category,
             collapsed=self._sidebar_collapsed,
@@ -268,22 +261,8 @@ class DevpodsApp(App):
                     yield initial_view
         yield Footer()
 
-    @staticmethod
-    def _menu_line(domain_id: str) -> str:
-        """The header's second row: which menu you are in.
-
-        It is in the header because the drawer can take that word off the
-        screen altogether -- collapsed, the menu you are in is an icon and a
-        highlight, and the column that used to spell it out is the one with no
-        room left. Under `sub_title`, which is the environment root, the two
-        rows read as where you are: which root, then which menu. The pages of
-        the menu are the tab strip's job and are not repeated here.
-        """
-        domain = DOMAIN_MAP.get(domain_id)
-        return f"{domain.icon}  {domain.label}" if domain else ""
-
     def _mark_drawer(self, collapsed: bool) -> None:
-        """Tell the header how wide the column beside it is.
+        """Tell the screen and views how wide the column beside them is.
 
         `Header`'s left padding is there to keep its centred title clear of the
         menu column, so it has to come off with the column: a drawer is
@@ -375,10 +354,6 @@ class DevpodsApp(App):
         except Exception:
             pass
 
-        try:
-            self.query_one("#header-menu", Label).update(self._menu_line(domain_id))
-        except Exception:
-            pass
 
     def _show_view(self, view_id: str) -> bool:
         """Put `view_id` on screen, building it if this is its first visit.

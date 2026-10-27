@@ -19,46 +19,7 @@ VerticalScroll {
     scrollbar-color-active: $primary-lighten-1;
 }
 
-/* Header & Footer */
-Header {
-    dock: top;
-    height: 1;
-    padding-left: 32;
-    background: $surface-darken-1;
-    color: $text-muted;
-}
-
-HeaderIcon {
-    display: none;
-}
-
-HeaderTitle {
-    text-style: none;
-    color: $text-muted;
-}
-
-#app-header {
-    dock: top;
-    width: 100%;
-    height: 3;
-    background: $surface-darken-1;
-    border-bottom: solid $primary 35%;
-}
-
-#header-menu {
-    width: 100%;
-    height: 1;
-    padding-left: 32;
-    background: $surface-darken-1;
-    color: $primary-lighten-2;
-    text-align: center;
-    text-style: bold;
-}
-
-Screen.-drawer Header,
-Screen.-drawer #header-menu {
-    padding-left: 7;
-}
+/* Footer */
 
 #app-footer {
     dock: bottom;
@@ -593,7 +554,7 @@ DisplayLayoutCanvas #canvas-art {
 DisplayLayoutCanvas #monitor-buttons-row {
     layout: wrap;
     height: auto;
-    min-height: 3;
+    min-height: 1;
     align: center top;
 }
 
@@ -696,25 +657,25 @@ ValueStepper .stepper-title {
 ValueStepper > .stepper-controls-row {
     layout: wrap;
     height: auto;
-    min-height: 3;
+    min-height: 1;
     align: left top;
 }
 
 ValueStepper Button.step-btn {
-    min-width: 5;
-    width: 5;
-    height: 3;
+    min-width: 3;
+    width: 3;
+    height: 1;
+    padding: 0;
     margin-right: 1;
-    background: $surface;
+    background: $surface-lighten-1 20%;
     color: $primary-lighten-1;
-    border: solid $primary 50%;
+    border: none;
     text-style: bold;
 }
 
 ValueStepper Button.step-btn:hover {
-    background: $surface-lighten-1;
+    background: $primary 40%;
     color: $primary-lighten-2;
-    border: solid $primary;
 }
 
 ValueStepper Button#btn-inc {
@@ -722,143 +683,142 @@ ValueStepper Button#btn-inc {
 }
 
 ValueStepper .stepper-value-badge {
-    width: 14;
-    height: 3;
+    width: auto;
+    min-width: 8;
+    height: 1;
+    padding: 0 1;
     content-align: center middle;
-    background: $surface;
-    border: solid $primary;
+    background: $surface-darken-1;
+    border: none;
     text-style: bold;
     color: $primary-lighten-2;
     margin-right: 1;
 }
 
 ValueStepper .stepper-preset-btn {
-    min-width: 7;
-    height: 3;
+    min-width: 0;
+    height: 1;
+    padding: 0 1;
     margin-right: 1;
-    background: $surface;
+    background: $surface-lighten-1 10%;
     color: $text-muted;
-    border: solid $surface-lighten-2 30%;
+    border: none;
     text-style: bold;
 }
 
 ValueStepper .stepper-preset-btn:hover {
-    background: $surface-lighten-1;
+    background: $surface-lighten-1 25%;
     color: $text;
-    border: solid $primary 60%;
 }
 
 ValueStepper .stepper-preset-btn.active-preset {
-    background: $surface;
+    background: $primary 35%;
     color: $primary-lighten-2;
-    border: solid $primary;
+    border: none;
     text-style: bold;
 }
 
 ValueStepper .stepper-preset-btn.active-preset:hover {
-    background: $surface-lighten-1;
+    background: $primary 50%;
     color: $primary-lighten-2;
-    border: solid $primary-lighten-1;
 }
 
 /* Buttons */
 Button {
-    min-width: 12;
-    height: 3;
-    background: $surface;
+    min-width: 0;
+    height: 1;
+    background: $surface-lighten-1 15%;
     color: $text;
-    border: solid $surface-lighten-2 50%;
+    border: none;
+    padding: 0 1;
     content-align: center middle;
     text-style: bold;
 }
 
 Button:hover {
-    background: $surface-lighten-1;
+    background: $surface-lighten-2 30%;
     color: $text;
-    border: solid $primary;
 }
 
 Button:focus {
-    border: solid $primary;
+    background: $primary 40%;
     color: $primary-lighten-2;
-    background: $surface-lighten-1;
     text-style: bold;
 }
 
-Button.-primary {
+Button:disabled {
     background: $surface;
+    color: $text-muted;
+    opacity: 50%;
+    border: none;
+}
+
+Button.-primary {
+    background: $primary 30%;
     color: $primary-lighten-2;
-    border: solid $primary;
+    border: none;
     text-style: bold;
 }
 
 Button.-primary:hover {
-    background: $surface-lighten-1;
+    background: $primary 50%;
     color: $primary-lighten-2;
-    border: solid $primary-lighten-1;
 }
 
 Button.-primary:focus {
-    background: $surface-lighten-1;
-    color: $primary-lighten-2;
-    border: solid $primary-lighten-1;
+    background: $primary 60%;
+    color: $text;
 }
 
 Button.-success {
-    background: $surface;
+    background: $success 25%;
     color: $success-lighten-2;
-    border: solid $success;
+    border: none;
     text-style: bold;
 }
 
 Button.-success:hover {
-    background: $surface-lighten-1;
+    background: $success 40%;
     color: $success-lighten-2;
-    border: solid $success-lighten-1;
 }
 
 Button.-success:focus {
-    background: $surface-lighten-1;
-    color: $success-lighten-2;
-    border: solid $success-lighten-1;
+    background: $success 60%;
+    color: $text;
 }
 
 Button.-warning {
-    background: $surface;
+    background: $warning 25%;
     color: $warning-lighten-2;
-    border: solid $warning;
+    border: none;
     text-style: bold;
 }
 
 Button.-warning:hover {
-    background: $surface-lighten-1;
+    background: $warning 40%;
     color: $warning-lighten-2;
-    border: solid $warning-lighten-1;
 }
 
 Button.-warning:focus {
-    background: $surface-lighten-1;
-    color: $warning-lighten-2;
-    border: solid $warning-lighten-1;
+    background: $warning 60%;
+    color: $text;
 }
 
 Button.-error {
-    background: $surface;
+    background: $error 25%;
     color: $error-lighten-2;
-    border: solid $error;
+    border: none;
     text-style: bold;
 }
 
 Button.-error:hover {
-    background: $surface-lighten-1;
+    background: $error 40%;
     color: $error-lighten-2;
-    border: solid $error-lighten-1;
 }
 
 Button.-error:focus {
-    background: $surface-lighten-1;
-    color: $error-lighten-2;
-    border: solid $error-lighten-1;
+    background: $error 60%;
+    color: $text;
 }
 
 /* Rows of buttons, and rows that filter a table
@@ -869,20 +829,21 @@ Button.-error:focus {
 .actions-row {
     layout: wrap;
     height: auto;
-    min-height: 3;
+    min-height: 1;
     align: left top;
+    margin-bottom: 1;
 }
 
 .actions-row Button {
     margin-right: 1;
-    min-width: 8;
-    padding: 0;
+    min-width: 0;
+    padding: 0 1;
 }
 
 .filter-row {
     layout: wrap;
     height: auto;
-    min-height: 3;
+    min-height: 1;
     margin-bottom: 1;
     align: left top;
 }
@@ -901,8 +862,9 @@ Button.-error:focus {
 }
 
 .filter-row Button {
-    min-width: 8;
-    height: 3;
+    min-width: 0;
+    height: 1;
+    padding: 0 1;
 }
 
 #services-count-label {

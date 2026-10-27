@@ -68,7 +68,7 @@ class StartupCommandDialog(ModalScreen[dict[str, Any] | None]):
     #dialog-actions-row {
         layout: wrap;
         height: auto;
-        min-height: 3;
+        min-height: 1;
         align: right top;
         margin-top: 1;
     }
@@ -198,7 +198,7 @@ class XdgAutostartDialog(ModalScreen[dict[str, Any] | None]):
     #dialog-actions-row {
         layout: wrap;
         height: auto;
-        min-height: 3;
+        min-height: 1;
         align: right top;
         margin-top: 1;
     }

@@ -35,25 +35,28 @@ def test_plugin_registration():
     registry = PluginRegistry()
     plugin = DummyPlugin()
 
-    # Register
-    assert registry.register(plugin) is True
-    # Duplicate registration should return False
-    assert registry.register(plugin) is False
+    try:
+        # Register
+        assert registry.register(plugin) is True
+        # Duplicate registration should return False
+        assert registry.register(plugin) is False
 
-    assert registry.get("dummy_test_plugin") is plugin
-    assert plugin in registry.list_plugins()
+        assert registry.get("dummy_test_plugin") is plugin
+        assert plugin in registry.list_plugins()
 
-    # Verify navigation integration
-    assert "dummy_subcat" in SUBCAT_MAP
-    assert SUBCAT_TO_DOMAIN["dummy_subcat"] == "appearance"
+        # Verify navigation integration
+        assert "dummy_subcat" in SUBCAT_MAP
+        assert SUBCAT_TO_DOMAIN["dummy_subcat"] == "appearance"
 
-    domain_id, subcat_id = resolve_domain_and_subcat("dummy_subcat")
-    assert domain_id == "appearance"
-    assert subcat_id == "dummy_subcat"
+        domain_id, subcat_id = resolve_domain_and_subcat("dummy_subcat")
+        assert domain_id == "appearance"
+        assert subcat_id == "dummy_subcat"
 
-    # View instantiation
-    view = registry.create_view_for("dummy_subcat", app=None)
-    assert isinstance(view, Label)
+        # View instantiation
+        view = registry.create_view_for("dummy_subcat", app=None)
+        assert isinstance(view, Label)
+    finally:
+        registry.unregister("dummy_test_plugin")
 
 
 def test_plugin_unregistration():

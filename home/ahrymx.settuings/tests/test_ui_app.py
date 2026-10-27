@@ -144,9 +144,9 @@ async def test_keybindings_view_layout():
         btn_refresh = app.query_one("#btn-kb-refresh")
         table = app.query_one("#table-keybindings")
 
-        assert kb_row.region.height == 6
-        assert btn_toggle.region.height == 3
-        assert btn_refresh.region.height == 3
+        assert kb_row.region.height == 2
+        assert btn_toggle.region.height == 1
+        assert btn_refresh.region.height == 1
         assert btn_refresh.region.right <= kb_row.region.right
         assert table.region.y >= kb_row.region.y + kb_row.region.height
 
@@ -173,7 +173,7 @@ async def test_appearance_theme_switching():
 
 @pytest.mark.asyncio
 async def test_button_and_preset_borders():
-    """Verify all button variants and active preset chips render complete bottom borders."""
+    """Verify all button variants and active preset chips render compact 1-line buttons without clipping."""
     from textual.widgets import Button
 
     backend = MockWMBackend()
@@ -185,53 +185,51 @@ async def test_button_and_preset_borders():
         # 1. Selected monitor button on display canvas (primary)
         btn_mon = app.query_one("#mon-btn-eDP-1", Button)
         lines_mon = btn_mon.render_lines(btn_mon.region.at_offset((0, 0)))
-        assert len(lines_mon) == 3
-        assert "┌" in lines_mon[0].text and "┐" in lines_mon[0].text
-        assert "└" in lines_mon[2].text and "┘" in lines_mon[2].text
-        # Ensure high contrast between border fg and bg
-        mon_seg = lines_mon[2]._segments[0]
+        assert len(lines_mon) == 1
+        assert "eDP-1" in lines_mon[0].text
+        # Ensure high contrast between text fg and bg
+        mon_seg = lines_mon[0]._segments[0]
         assert mon_seg.style.color != mon_seg.style.bgcolor
 
         # 2. Apply Changes button (success)
         btn_apply = app.query_one("#btn-apply-display", Button)
         lines_apply = btn_apply.render_lines(btn_apply.region.at_offset((0, 0)))
-        assert len(lines_apply) == 3
-        assert "└" in lines_apply[2].text and "┘" in lines_apply[2].text
+        assert len(lines_apply) == 1
+        assert "Apply" in lines_apply[0].text
 
         # 3. Reset button (default)
         btn_reset = app.query_one("#btn-reset-display", Button)
         lines_reset = btn_reset.render_lines(btn_reset.region.at_offset((0, 0)))
-        assert len(lines_reset) == 3
-        assert "└" in lines_reset[2].text and "┘" in lines_reset[2].text
+        assert len(lines_reset) == 1
+        assert "Reset" in lines_reset[0].text
 
         # 4. Active preset chip in display scale stepper
         stepper = app.query_one("#stepper-display-scale", ValueStepper)
         preset_btn = stepper.query(".stepper-preset-btn.active-preset").first()
         lines_preset = preset_btn.render_lines(preset_btn.region.at_offset((0, 0)))
-        assert len(lines_preset) == 3
-        assert "└" in lines_preset[2].text and "┘" in lines_preset[2].text
-        preset_seg = lines_preset[2]._segments[0]
+        assert len(lines_preset) == 1
+        preset_seg = lines_preset[0]._segments[0]
         assert preset_seg.style.color != preset_seg.style.bgcolor
 
         # 5. Keybindings view: Primary toggle. Layout view: Warning reload.
         await enter_view(app, pilot, "wm_keys")
         btn_toggle = app.query_one("#btn-kb-toggle", Button)
         lines_toggle = btn_toggle.render_lines(btn_toggle.region.at_offset((0, 0)))
-        assert len(lines_toggle) == 3
-        assert "└" in lines_toggle[2].text and "┘" in lines_toggle[2].text
+        assert len(lines_toggle) == 1
+        assert "Toggle" in lines_toggle[0].text
 
         await enter_view(app, pilot, "wm")
         btn_reload = app.query_one("#btn-wm-reload", Button)
         lines_reload = btn_reload.render_lines(btn_reload.region.at_offset((0, 0)))
-        assert len(lines_reload) == 3
-        assert "└" in lines_reload[2].text and "┘" in lines_reload[2].text
+        assert len(lines_reload) == 1
+        assert "Reload" in lines_reload[0].text
 
         # 6. Navigate to Services view: Error stop button
         await enter_view(app, pilot, "services")
         btn_stop = app.query_one("#btn-srv-stop", Button)
         lines_stop = btn_stop.render_lines(btn_stop.region.at_offset((0, 0)))
-        assert len(lines_stop) == 3
-        assert "└" in lines_stop[2].text and "┘" in lines_stop[2].text
+        assert len(lines_stop) == 1
+        assert "Stop" in lines_stop[0].text
 
 
 @pytest.mark.asyncio
@@ -1098,14 +1096,14 @@ async def test_responsive_wrapping_and_no_clipping_at_window_sizes():
         # All 5 Keybindings action buttons must wrap within .actions-row rather than clip off-screen.
         btn_refresh = app.query_one("#btn-kb-refresh", Button)
         kb_row = btn_refresh.parent
-        assert kb_row.region.height == 6
+        assert kb_row.region.height == 2
         for btn in kb_row.query(Button):
             assert btn.region.right <= kb_row.region.right
 
         # At 157x45 (matching 2026-10-19_12-08-08.png), Keybindings buttons fit on a single row.
         await pilot.resize_terminal(157, 45)
         await pilot.pause()
-        assert kb_row.region.height == 3
+        assert kb_row.region.height == 1
         for btn in kb_row.query(Button):
             assert btn.region.right <= kb_row.region.right
 
