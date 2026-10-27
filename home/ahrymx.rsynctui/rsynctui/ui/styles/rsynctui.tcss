@@ -1,0 +1,601 @@
+/* =============================================================================
+   RSYNCTUI - Space-Conservative TUI Stylesheet
+   Designed for Tokyo Night, Catppuccin, and modern terminal themes.
+   No navigation sidebar — 100% width dedicated to the active tab view.
+   ============================================================================= */
+
+Screen {
+    background: $background;
+    color: $text;
+    scrollbar-background: transparent;
+    scrollbar-color: $surface-lighten-2;
+    scrollbar-color-hover: $primary;
+    scrollbar-color-active: $primary-lighten-1;
+}
+
+/* -- Header & Tab Ribbon (Docked Top, 2 rows total) ------------------------- */
+
+#app-top {
+    dock: top;
+    width: 100%;
+    height: auto;
+    background: $surface-darken-1;
+    border-bottom: solid $primary 35%;
+}
+
+Header {
+    height: 1;
+    background: $surface-darken-1;
+    color: $text-muted;
+}
+
+HeaderIcon {
+    display: none;
+}
+
+HeaderTitle {
+    text-style: bold;
+    color: $primary-lighten-2;
+}
+
+TabRibbon {
+    height: 1;
+    width: 100%;
+    background: $surface-darken-1;
+    padding: 0 1;
+}
+
+TabRibbon #ribbon-row {
+    height: 1;
+    width: 100%;
+    align: left middle;
+}
+
+TabRibbon #ribbon-tabs {
+    height: 1;
+    width: auto;
+    scrollbar-size-horizontal: 0;
+}
+
+TabRibbon Button.ribbon-pill {
+    height: 1;
+    min-width: 10;
+    padding: 0 1;
+    margin-right: 1;
+    border: none;
+    background: transparent;
+    color: $text-muted;
+    text-style: none;
+}
+
+TabRibbon Button.ribbon-pill:hover {
+    color: $text;
+    background: $surface-lighten-1 15%;
+}
+
+TabRibbon Button.ribbon-pill.-active {
+    color: $primary-lighten-2;
+    background: $primary 30%;
+    text-style: bold;
+}
+
+TabRibbon #ribbon-subtitle {
+    width: 1fr;
+    height: 1;
+    color: $text-muted;
+    text-align: right;
+    text-style: italic;
+    padding: 0 1;
+}
+
+/* -- Footer ----------------------------------------------------------------- */
+
+Footer {
+    background: $surface-darken-1;
+    color: $text-muted;
+    border-top: solid $primary 30%;
+    height: 1;
+}
+
+Footer > .footer--key {
+    background: $surface-lighten-1;
+    color: $primary-lighten-2;
+    text-style: bold;
+}
+
+Footer > .footer--description {
+    color: $text-muted;
+}
+
+/* -- Main Content Switcher -------------------------------------------------- */
+
+#main-content {
+    width: 100%;
+    height: 1fr;
+    padding: 0 1;
+}
+
+ProfilesView,
+PlanDiffView,
+MonitorView,
+HistoryView,
+ConnectionsView {
+    width: 100%;
+    height: 1fr;
+}
+
+.pane-heading {
+    height: 1;
+    width: 100%;
+    color: $primary-lighten-2;
+    text-style: bold;
+    padding: 0 1;
+    background: $surface-darken-1;
+}
+
+.muted-label {
+    color: $text-muted;
+    height: 1;
+    padding: 0 1;
+}
+
+.hidden {
+    display: none;
+}
+
+/* Compact Space-Conservative Buttons */
+Button {
+    height: 1;
+    min-width: 10;
+    padding: 0 2;
+    margin-right: 1;
+    border: none;
+}
+
+/* -- Tab 1: Profiles (The Launchpad) ---------------------------------------- */
+
+#profiles-split {
+    width: 100%;
+    height: 1fr;
+}
+
+#profiles-left-pane {
+    width: 34;
+    min-width: 26;
+    height: 1fr;
+    border-right: solid $primary 25%;
+    padding-right: 1;
+}
+
+#profiles-tree {
+    width: 100%;
+    height: 1fr;
+    background: $surface-darken-1;
+    border: none;
+    padding: 0;
+}
+
+#profiles-tree > .tree--cursor {
+    background: $primary 30%;
+    color: $text;
+    text-style: bold;
+}
+
+#profiles-crud-row {
+    height: 1;
+    width: 100%;
+    margin-top: 1;
+}
+
+.compact-btn {
+    min-width: 6;
+    padding: 0 1;
+    margin-right: 1;
+}
+
+#profiles-right-pane {
+    width: 1fr;
+    height: 1fr;
+    padding-left: 1;
+}
+
+#profile-summary-scroll {
+    width: 100%;
+    height: 1fr;
+    padding: 0 1;
+}
+
+.sum-profile-title {
+    text-style: bold;
+    color: $primary-lighten-2;
+    height: 1;
+    margin-top: 1;
+}
+
+.sum-profile-desc {
+    color: $text-muted;
+    text-style: italic;
+    height: 1;
+    margin-bottom: 1;
+}
+
+.sum-grid {
+    width: 100%;
+    height: auto;
+}
+
+.sum-row {
+    width: 100%;
+    height: auto;
+    min-height: 1;
+    margin-bottom: 1;
+}
+
+.sum-key {
+    width: 18;
+    color: $text-muted;
+    text-style: bold;
+}
+
+.sum-val {
+    width: 1fr;
+    color: $text;
+}
+
+.sum-code {
+    color: $accent;
+    text-style: bold;
+}
+
+#profiles-action-bar {
+    height: 1;
+    width: 100%;
+    dock: bottom;
+    padding: 0 1;
+    background: $surface-darken-1;
+}
+
+/* -- Tab 2: Plan & Diff (The Safety Net) ------------------------------------ */
+
+#plan-root {
+    width: 100%;
+    height: 1fr;
+}
+
+#plan-header-row {
+    height: 1;
+    width: 100%;
+    background: $surface-darken-1;
+    padding: 0 1;
+}
+
+#plan-status-label {
+    width: 1fr;
+    color: $text;
+    text-style: bold;
+}
+
+.diff-pill {
+    width: auto;
+    height: 1;
+    padding: 0 1;
+    margin-left: 1;
+    text-style: bold;
+}
+
+.pill-add {
+    color: $success;
+    background: $success 15%;
+}
+
+.pill-mod {
+    color: $warning;
+    background: $warning 15%;
+}
+
+.pill-del {
+    color: $error;
+    background: $error 15%;
+}
+
+.pill-neutral {
+    color: $primary-lighten-2;
+    background: $primary 15%;
+}
+
+#plan-warning-banner {
+    width: 100%;
+    height: 1;
+    padding: 0 1;
+    background: $error 20%;
+    color: $error;
+    text-style: bold;
+}
+
+#plan-filter-bar {
+    height: 1;
+    width: 100%;
+    padding: 0 1;
+    margin-top: 1;
+}
+
+.filter-label {
+    width: auto;
+    padding-right: 1;
+    color: $text-muted;
+}
+
+Button.filter-btn {
+    height: 1;
+    min-width: 8;
+    padding: 0 1;
+    margin-right: 1;
+    background: $surface;
+    color: $text-muted;
+}
+
+Button.filter-btn.-active {
+    background: $primary;
+    color: $text;
+    text-style: bold;
+}
+
+#plan-diff-table {
+    width: 100%;
+    height: 1fr;
+    margin-top: 1;
+}
+
+#plan-action-bar {
+    height: 1;
+    width: 100%;
+    dock: bottom;
+    padding: 0 1;
+    background: $surface-darken-1;
+}
+
+/* -- Tab 3: Monitor (The Live Dashboard) ------------------------------------ */
+
+#monitor-root {
+    width: 100%;
+    height: 1fr;
+}
+
+MonitorStatsBanner {
+    height: 1;
+    width: 100%;
+    background: $surface-darken-1;
+    padding: 0 1;
+}
+
+#monitor-kpi-row {
+    height: 1;
+    width: 100%;
+}
+
+#kpi-state-badge {
+    width: auto;
+    padding: 0 1;
+    margin-right: 2;
+    text-style: bold;
+}
+
+.badge-idle {
+    background: $surface-lighten-1;
+    color: $text-muted;
+}
+
+.badge-running {
+    background: $primary;
+    color: $text;
+}
+
+.badge-success {
+    background: $success 25%;
+    color: $success;
+}
+
+.badge-warning {
+    background: $warning 25%;
+    color: $warning;
+}
+
+.badge-error {
+    background: $error 25%;
+    color: $error;
+}
+
+#kpi-profile {
+    width: 1fr;
+    text-style: bold;
+}
+
+#kpi-speed,
+#kpi-eta,
+#kpi-transferred {
+    width: auto;
+    margin-left: 2;
+    color: $primary-lighten-2;
+}
+
+#monitor-progress-row {
+    height: 1;
+    width: 100%;
+    padding: 0 1;
+    margin-top: 1;
+}
+
+.progress-label {
+    width: 18;
+    color: $text-muted;
+}
+
+#monitor-progress-bar {
+    width: 1fr;
+}
+
+#monitor-log {
+    width: 100%;
+    height: 1fr;
+    margin-top: 1;
+    background: $surface-darken-1;
+    border: solid $primary 20%;
+    padding: 0 1;
+}
+
+#monitor-action-bar {
+    height: 1;
+    width: 100%;
+    dock: bottom;
+    padding: 0 1;
+    background: $surface-darken-1;
+}
+
+/* -- Tab 4: History (The Audit Trail) --------------------------------------- */
+
+#history-root {
+    width: 100%;
+    height: 1fr;
+}
+
+#history-header-row {
+    height: 1;
+    width: 100%;
+    background: $surface-darken-1;
+}
+
+#history-table {
+    width: 100%;
+    height: 1fr;
+}
+
+#history-detail-box {
+    height: 2;
+    width: 100%;
+    padding: 0 1;
+    background: $surface-darken-1;
+    border-top: solid $primary 20%;
+}
+
+#history-action-bar {
+    height: 1;
+    width: 100%;
+    dock: bottom;
+    padding: 0 1;
+    background: $surface-darken-1;
+}
+
+/* -- Tab 5: Connections (The Sanity Checker) -------------------------------- */
+
+#connections-root {
+    width: 100%;
+    height: 1fr;
+}
+
+#connections-header-row {
+    height: 1;
+    width: 100%;
+    background: $surface-darken-1;
+}
+
+#connections-table {
+    width: 100%;
+    height: 1fr;
+}
+
+#connections-action-bar {
+    height: 1;
+    width: 100%;
+    dock: bottom;
+    padding: 0 1;
+    background: $surface-darken-1;
+}
+
+/* -- Modal Dialogs ---------------------------------------------------------- */
+
+ConfirmModal,
+ProfileEditModal,
+ConnectionEditModal {
+    align: center middle;
+    background: $background 60%;
+}
+
+.modal-box {
+    width: 64;
+    height: auto;
+    max-height: 90%;
+    background: $surface;
+    border: solid $primary;
+    padding: 1 2;
+}
+
+.modal-large {
+    width: 74;
+    height: 24;
+}
+
+.modal-title {
+    width: 100%;
+    height: 1;
+    text-style: bold;
+    color: $primary-lighten-2;
+    margin-bottom: 1;
+}
+
+.modal-body {
+    width: 100%;
+    height: auto;
+    margin-bottom: 1;
+}
+
+.modal-form {
+    width: 100%;
+    height: 1fr;
+}
+
+.field-label {
+    width: 100%;
+    height: 1;
+    color: $text-muted;
+    margin-top: 1;
+}
+
+.folder-pills-row {
+    height: 1;
+    width: 100%;
+    margin-top: 1;
+    align: left middle;
+}
+
+.folder-quick-label {
+    width: auto;
+    color: $text-muted;
+    margin-right: 1;
+}
+
+.folder-pill-btn {
+    height: 1;
+    min-width: 6;
+    padding: 0 1;
+    margin-right: 1;
+    background: $surface-lighten-1;
+    color: $primary-lighten-2;
+}
+
+.checkbox-row {
+    width: 100%;
+    height: auto;
+    margin-top: 1;
+}
+
+.split-inputs {
+    width: 100%;
+    height: auto;
+}
+
+.modal-actions {
+    width: 100%;
+    height: 1;
+    margin-top: 1;
+    align: right middle;
+}

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Rsync TUI (rsynctui)
+GenericName=Rsync Synchronization Manager
+Comment=Space-conservative Textual TUI frontend for rsync profiles, diffs, monitoring and connection diagnostics
+Exec=rsynctui
+Icon=folder-sync
+Terminal=true
+Type=Application
+Categories=System;Utility;FileTools;
+StartupNotify=true

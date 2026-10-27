@@ -1,0 +1,11 @@
+name: ahrymx.rsynctui
+area: control
+summary: Space-conservative Textual TUI frontend for rsync profiles, diffs, monitoring and connection diagnostics
+surface: any
+deps: rsync python3 python3-venv
+deps-optional: openssh-client
+install: install.sh
+install-args: -y
+uninstall-args: --uninstall -y
+check: check.sh
+test: python3 -m pytest -q tests

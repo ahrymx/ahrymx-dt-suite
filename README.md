@@ -68,6 +68,7 @@ it is shaped for.
 | `ahrymx.kitty-plugins` | terminal | Kitty keybindings browser, as a kitten bound to a hotkey | — | `kitty`, `python3` | any |
 | `ahrymx.yazi` | terminal | Yazi file manager config, keymap, theme and eleven plugins | — | `yazi`; optional `wl-clipboard` | any |
 | `ahrymx.devpods` | devel | Textual TUI for rootless-podman development containers | — | `podman`, `python3`, `python3-venv`; optional `skopeo` | any |
+| `ahrymx.rsynctui` | control | Space-conservative Textual TUI frontend for rsync profiles, diffs, monitoring and connection diagnostics | — | `rsync`, `python3`, `python3-venv`; optional `openssh-client` | any |
 
 ### `tools/` — copied to `~/Programs`, invoked by hand
 

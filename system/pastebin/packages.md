@@ -73,12 +73,11 @@ sudo apt install -y \
   swayidle \
   swaylock \
   waybar \
-  wofi \
+  fuzzel \
   xwayland \
   pipewire \
   pipewire-pulse \
   wireplumber \
-  pavucontrol \
   playerctl \
   brightnessctl \
   wl-clipboard \
@@ -86,20 +85,17 @@ sudo apt install -y \
   slurp \
   wf-recorder \
   yad \
-  polkit-kde-agent-1 \
-  libgl1-mesa-dri \
   mesa-vulkan-drivers
 ```
 
 ### Purpose of Key Packages
 - `sway`, `swaybg`, `swayidle`, `swaylock`: Core compositor, wallpaper renderer, idle daemon, and screen locker.
 - `waybar`: Customizable Wayland status bar (configured by `ahrymx.waybar`).
-- `wofi`: Application launcher and menu for Wayland.
+- `fuzzel`: Application launcher and menu for Wayland.
 - `xwayland`: X11 compatibility layer for applications that do not yet support Wayland natively.
 - `pipewire`, `pipewire-pulse`, `wireplumber`: Modern low-latency audio/video server and session manager.
-- `brightnessctl`, `playerctl`, `pavucontrol`: Display brightness control, media playback control, and audio mixer GUI.
+- `brightnessctl`, `playerctl`: Display brightness control, media playback control, and audio mixer GUI.
 - `grim`, `slurp`, `wf-recorder`, `yad`: Screenshot capture, screen region selector, and recording GUI (used by `ahrymx.wf-record-yad`).
-- `polkit-kde-agent-1`: Graphical authentication agent required for GUI privilege escalation (e.g., partition management, network prompts).
 - `mesa-vulkan-drivers`, `libgl1-mesa-dri`: Hardware OpenGL and Vulkan acceleration drivers.
 
 ### User Group Configuration

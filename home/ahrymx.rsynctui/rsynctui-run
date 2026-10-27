@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# rsynctui-run: run rsynctui from this checkout, in a virtualenv of its own.
+
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VENV_DIR="${REPO_DIR}/.venv"
+
+if [ ! -x "${VENV_DIR}/bin/rsynctui" ]; then
+    if [ -d "${VENV_DIR}" ]; then
+        echo "rsynctui-run: ${VENV_DIR} is incomplete; rebuilding it" >&2
+        rm -rf "${VENV_DIR}"
+    fi
+
+    if command -v uv >/dev/null 2>&1; then
+        uv venv "${VENV_DIR}"
+        uv pip install --python "${VENV_DIR}/bin/python" -e "${REPO_DIR}"
+    else
+        if ! python3 -m venv "${VENV_DIR}" 2>/dev/null; then
+            rm -rf "${VENV_DIR}"
+            if python3 -c 'import textual, rich, tomli_w' 2>/dev/null; then
+                echo "rsynctui-run: no python3-venv; running against system python" >&2
+                export PYTHONPATH="${REPO_DIR}:${PYTHONPATH:-}"
+                exec python3 -m rsynctui "$@"
+            fi
+            echo "rsynctui-run: could not create a virtualenv." >&2
+            echo "  sudo apt install python3-venv" >&2
+            exit 1
+        fi
+        "${VENV_DIR}/bin/pip" install --quiet --upgrade pip
+        "${VENV_DIR}/bin/pip" install --quiet -e "${REPO_DIR}"
+    fi
+fi
+
+exec "${VENV_DIR}/bin/rsynctui" "$@"

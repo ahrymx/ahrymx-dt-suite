@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rsynctui"
+version = "1.0.0"
+description = "Space-conservative Textual TUI frontend for rsync profiles, diffs, monitoring and connection diagnostics"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "textual>=8.0.0",
+    "rich>=13.0.0",
+    "tomli-w>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.20.0",
+    "pytest-xdist>=3.0.0",
+]
+
+[project.scripts]
+rsynctui = "rsynctui.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["rsynctui*"]
+
+[tool.setuptools.package-data]
+rsynctui = ["**/*.tcss"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = ["."]
