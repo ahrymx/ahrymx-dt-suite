@@ -885,6 +885,49 @@ async def test_displays_view_hdr_advisory_keeps_control_usable():
 
 
 @pytest.mark.asyncio
+async def test_displays_view_adaptive_sync_controls():
+    """Adaptive Sync switch and status follow selection and apply to backend."""
+    from textual.widgets import Button
+
+    backend = MockWMBackend()
+    app = SettuiApp(wm_backend=backend, initial_category="displays")
+    async with app.run_test() as pilot:
+        await wait_built(app, pilot)
+
+        status = app.query_one("#lbl-display-adaptive-sync-status")
+        sw_as = app.query_one("#sw-display-adaptive-sync", Switch)
+
+        # eDP-1 laptop panel has adaptive_sync_status="unsupported"
+        assert sw_as.value is False
+        assert sw_as.disabled is False
+        assert "Unsupported by display / GPU" in str(status.content)
+
+        # Selecting DP-1 (144Hz monitor) refreshes adaptive sync status to Enabled
+        view = app.query_one("#displays")
+        view.on_display_layout_canvas_selected(DisplayLayoutCanvas.Selected("DP-1"))
+        await pilot.pause()
+        assert sw_as.value is True
+        assert "Enabled" in str(status.content)
+
+        # Turning Adaptive Sync off and applying updates the backend
+        sw_as.value = False
+        await pilot.pause()
+        app.query_one("#btn-apply-display", Button).press()
+        await pilot.pause()
+
+        dp1 = next(o for o in backend.outputs.get_outputs() if o.name == "DP-1")
+        assert dp1.adaptive_sync_enabled is False
+        assert dp1.adaptive_sync_status == "disabled"
+        assert "Disabled (Available)" in str(status.content)
+
+        # Selecting HDMI-A-1 shows Disabled (Available)
+        view.on_display_layout_canvas_selected(DisplayLayoutCanvas.Selected("HDMI-A-1"))
+        await pilot.pause()
+        assert sw_as.value is False
+        assert "Disabled (Available)" in str(status.content)
+
+
+@pytest.mark.asyncio
 async def test_a_page_that_cannot_be_built_says_so():
     """A menu entry that leads nowhere must not be a click that does nothing.
 

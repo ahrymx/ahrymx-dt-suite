@@ -356,3 +356,83 @@ def test_sway_persist_managed_config_includes_hdr(tmp_path):
     line = managed.write.call_args[0][0][0]
     assert "render_bit_depth 10" in line
     assert "hdr on" in line
+
+
+def test_sway_outputs_adaptive_sync_parsing(tmp_path):
+    mock_ipc = _ipc_for_version()
+    mock_ipc.get_outputs.return_value = [
+        {"name": "DP-1", "active": True, "adaptive_sync_status": "enabled"},
+        {"name": "DP-2", "active": True, "adaptive_sync_status": "disabled"},
+        {"name": "eDP-1", "active": True, "adaptive_sync_status": "unsupported"},
+    ]
+    manager = SwayOutputsManager(mock_ipc, drm_root=tmp_path / "empty")
+    outputs = manager.get_outputs()
+
+    assert outputs[0].adaptive_sync_status == "enabled"
+    assert outputs[0].adaptive_sync_enabled is True
+    assert outputs[0].adaptive_sync_supported is True
+    assert outputs[0].adaptive_sync_label == "Enabled"
+
+    assert outputs[1].adaptive_sync_status == "disabled"
+    assert outputs[1].adaptive_sync_enabled is False
+    assert outputs[1].adaptive_sync_supported is True
+    assert outputs[1].adaptive_sync_label == "Disabled (Available)"
+
+    assert outputs[2].adaptive_sync_status == "unsupported"
+    assert outputs[2].adaptive_sync_enabled is False
+    assert outputs[2].adaptive_sync_supported is False
+    assert outputs[2].adaptive_sync_label == "Unsupported by display / GPU"
+
+
+def test_sway_outputs_adaptive_sync_commands(tmp_path):
+    mock_ipc = _ipc_for_version()
+    manager = SwayOutputsManager(mock_ipc, drm_root=tmp_path / "empty")
+    assert manager.supports_adaptive_sync is True
+
+    assert manager.set_output_adaptive_sync("DP-1", True).success is True
+    assert mock_ipc.run_command.call_args[0][0] == "output DP-1 adaptive_sync on"
+
+    assert manager.set_output_adaptive_sync("DP-1", False).success is True
+    assert mock_ipc.run_command.call_args[0][0] == "output DP-1 adaptive_sync off"
+
+
+def test_apply_config_sends_adaptive_sync_and_reports_refusal(tmp_path):
+    mock_ipc = _ipc_for_version()
+    mock_ipc.run_command.side_effect = [
+        [{"success": True}],
+        [{"success": False, "error": "Failed to set adaptive sync"}],
+    ]
+    manager = SwayOutputsManager(mock_ipc, drm_root=tmp_path / "empty")
+
+    res = manager.apply_output_config(
+        OutputApplyConfig(name="eDP-1", enabled=True, scale=1.0, adaptive_sync=True)
+    )
+    assert res.success is False
+    assert "display settings applied" in (res.error or "")
+    assert "Adaptive Sync was refused" in (res.error or "")
+    assert "Failed to set adaptive sync" in (res.error or "")
+
+    batch, as_cmd = (call[0][0] for call in mock_ipc.run_command.call_args_list)
+    assert "output eDP-1 scale 1.00" in batch
+    assert as_cmd == "output eDP-1 adaptive_sync on"
+
+
+def test_sway_persist_managed_config_includes_adaptive_sync(tmp_path):
+    mock_ipc = _ipc_for_version()
+    mock_ipc.get_outputs.return_value = [
+        {
+            "name": "DP-2",
+            "active": True,
+            "adaptive_sync_status": "enabled",
+            "current_mode": {"width": 3440, "height": 1440, "refresh": 100000},
+            "rect": {"x": 0, "y": 0, "width": 3440, "height": 1440},
+        }
+    ]
+    managed = MagicMock()
+    manager = SwayOutputsManager(
+        mock_ipc, managed_conf=managed, drm_root=tmp_path / "empty"
+    )
+    manager.persist_managed_config()
+
+    line = managed.write.call_args[0][0][0]
+    assert "adaptive_sync on" in line

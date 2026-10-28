@@ -40,6 +40,7 @@ class SwayOutputsManager(WMOutputsManager):
     #: word an advisory note — the command is always attempted and Sway decides.
     HDR_MIN_VERSION = (1, 11)
 
+    supports_adaptive_sync = True
     supports_hdr = True
     supports_render_bit_depth = True
 
@@ -112,6 +113,12 @@ class SwayOutputsManager(WMOutputsManager):
             depth_raw = raw.get("render_bit_depth", raw.get("bit_depth", 8))
             render_bit_depth: RenderBitDepth = "10" if str(depth_raw).strip() == "10" else "8"
 
+            raw_as = raw.get("adaptive_sync_status")
+            if isinstance(raw_as, bool):
+                adaptive_sync_status = "enabled" if raw_as else "disabled"
+            else:
+                adaptive_sync_status = str(raw_as or "disabled").strip().lower()
+
             rect = raw.get("rect", {})
             pos = OutputPosition(x=rect.get("x", 0), y=rect.get("y", 0))
 
@@ -156,6 +163,7 @@ class SwayOutputsManager(WMOutputsManager):
                     position=pos,
                     scale=scale,
                     transform=transform,
+                    adaptive_sync_status=adaptive_sync_status,
                     hdr_supported=hdr_supported,
                     hdr_enabled=hdr_enabled,
                     hdr_eotfs=cap.eotfs if cap else [],
@@ -202,6 +210,9 @@ class SwayOutputsManager(WMOutputsManager):
     def set_output_transform(self, name: str, transform: OutputTransform) -> WMCommandResult:
         return self._execute(f"output {name} transform {transform}")
 
+    def set_output_adaptive_sync(self, name: str, enabled: bool) -> WMCommandResult:
+        return self._execute(f"output {name} adaptive_sync {'on' if enabled else 'off'}")
+
     def set_output_hdr(self, name: str, enabled: bool) -> WMCommandResult:
         return self._execute(f"output {name} hdr {'on' if enabled else 'off'}")
 
@@ -241,6 +252,17 @@ class SwayOutputsManager(WMOutputsManager):
         # Chain commands with semicolon
         full_cmd = "; ".join(commands)
         res = self._execute(full_cmd)
+
+        # Adaptive Sync is sent separately so an unsupported panel or driver
+        # rejection does not make resolution/scale changes appear failed.
+        if config.adaptive_sync is not None:
+            as_res = self.set_output_adaptive_sync(config.name, config.adaptive_sync)
+            if res.success and not as_res.success:
+                res = WMCommandResult(
+                    success=False,
+                    command=as_res.command,
+                    error=f"display settings applied, but Adaptive Sync was refused: {as_res.error}",
+                )
 
         # HDR is sent separately, so a compositor that rejects it cannot make the
         # resolution, scale, and transform changes look like they failed too.
@@ -314,6 +336,8 @@ class SwayOutputsManager(WMOutputsManager):
             parts.append(f"pos {out.position.x} {out.position.y}")
             parts.append(f"scale {out.scale:.2f}")
             parts.append(f"transform {out.transform}")
+            if out.adaptive_sync_enabled:
+                parts.append("adaptive_sync on")
             if out.render_bit_depth != "8":
                 parts.append(f"render_bit_depth {out.render_bit_depth}")
             if out.hdr_enabled:

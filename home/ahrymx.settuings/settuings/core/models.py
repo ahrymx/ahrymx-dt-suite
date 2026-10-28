@@ -81,6 +81,25 @@ class Output(BaseModel):
         return "Unknown"
 
     @property
+    def adaptive_sync_enabled(self) -> bool:
+        return self.adaptive_sync_status.lower() in ("enabled", "on", "yes", "true", "1")
+
+    @property
+    def adaptive_sync_supported(self) -> bool:
+        return self.adaptive_sync_status.lower() != "unsupported"
+
+    @property
+    def adaptive_sync_label(self) -> str:
+        status = self.adaptive_sync_status.lower()
+        if status == "enabled":
+            return "Enabled"
+        if status == "disabled":
+            return "Disabled (Available)"
+        if status == "unsupported":
+            return "Unsupported by display / GPU"
+        return status.capitalize()
+
+    @property
     def hdr_capability_label(self) -> str:
         """What the panel advertises, independent of compositor state."""
         if self.hdr_supported is None:
@@ -119,6 +138,7 @@ class OutputApplyConfig(BaseModel):
     pos_x: int | None = None
     pos_y: int | None = None
     transform: OutputTransform | None = None
+    adaptive_sync: bool | None = None
     hdr: bool | None = None
     render_bit_depth: RenderBitDepth | None = None
 

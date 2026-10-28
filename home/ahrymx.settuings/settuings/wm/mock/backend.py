@@ -30,6 +30,7 @@ from settuings.wm.base import (
 class MockOutputsManager(WMOutputsManager):
     """Simulated display output manager."""
 
+    supports_adaptive_sync = True
     supports_hdr = True
     supports_render_bit_depth = True
 
@@ -52,6 +53,7 @@ class MockOutputsManager(WMOutputsManager):
                 position=OutputPosition(x=0, y=0),
                 scale=1.5,
                 transform="normal",
+                adaptive_sync_status="unsupported",
                 hdr_supported=False,
                 focused=True,
             ),
@@ -72,6 +74,7 @@ class MockOutputsManager(WMOutputsManager):
                 position=OutputPosition(x=1504, y=0),
                 scale=1.0,
                 transform="normal",
+                adaptive_sync_status="enabled",
                 hdr_supported=True,
                 hdr_enabled=True,
                 hdr_eotfs=["HDR10"],
@@ -96,6 +99,7 @@ class MockOutputsManager(WMOutputsManager):
                 position=OutputPosition(x=4064, y=0),
                 scale=1.5,
                 transform="normal",
+                adaptive_sync_status="disabled",
                 hdr_supported=True,
                 hdr_eotfs=["HDR10", "HLG"],
                 hdr_bt2020=True,
@@ -142,6 +146,10 @@ class MockOutputsManager(WMOutputsManager):
         if config.transform is not None:
             out.transform = config.transform
             cmd_parts.append(f"transform {config.transform}")
+
+        if config.adaptive_sync is not None:
+            out.adaptive_sync_status = "enabled" if config.adaptive_sync else "disabled"
+            cmd_parts.append(f"adaptive_sync {'on' if config.adaptive_sync else 'off'}")
 
         if config.render_bit_depth is not None:
             out.render_bit_depth = config.render_bit_depth
@@ -198,6 +206,14 @@ class MockOutputsManager(WMOutputsManager):
         if name in self._outputs:
             self._outputs[name].transform = transform
         cmd = f"output {name} transform {transform}"
+        res = WMCommandResult(success=True, command=cmd)
+        self._record_cmd(res)
+        return res
+
+    def set_output_adaptive_sync(self, name: str, enabled: bool) -> WMCommandResult:
+        if name in self._outputs:
+            self._outputs[name].adaptive_sync_status = "enabled" if enabled else "disabled"
+        cmd = f"output {name} adaptive_sync {'on' if enabled else 'off'}"
         res = WMCommandResult(success=True, command=cmd)
         self._record_cmd(res)
         return res

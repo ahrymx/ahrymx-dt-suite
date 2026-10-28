@@ -63,11 +63,22 @@ class WMOutputsManager(ABC):
     # Backends that cannot drive HDR inherit these and report it cleanly
     # instead of raising, so the UI stays usable on every window manager.
 
+    supports_adaptive_sync: bool = False
+    """Whether this backend implements Adaptive Sync / VRR control."""
+
     supports_hdr: bool = False
     """Whether this backend implements the HDR commands at all."""
 
     supports_render_bit_depth: bool = False
     """Whether this backend implements bits-per-colour-channel control."""
+
+    def set_output_adaptive_sync(self, name: str, enabled: bool) -> WMCommandResult:
+        """Enable or disable Adaptive Sync / VRR output."""
+        return WMCommandResult(
+            success=False,
+            command=f"output {name} adaptive_sync {'on' if enabled else 'off'}",
+            error="Adaptive sync control is not supported by this window manager backend",
+        )
 
     def hdr_advisory(self) -> str | None:
         """Advisory note about HDR on this compositor, or None when there is none.

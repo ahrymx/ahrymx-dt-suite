@@ -766,7 +766,7 @@ async def test_the_drawer_drops_the_words_around_the_rows_too(root):
         sidebar.toggle_collapsed()
         await pilot.pause()
 
-        assert str(sidebar.query_one("#sidebar-app-title", Label).render()) == "⚡"
+        assert str(sidebar.query_one("#sidebar-app-title", Label).render()) == ""
         assert str(sidebar.query_one("#btn-sidebar-collapse", Button).label) == "»"
         assert sidebar.query_one("#sidebar-app-subtitle", Label).display is False
 
@@ -1345,17 +1345,17 @@ async def test_the_ribbon_provides_page_and_tab_context(root):
 
 
 async def test_the_drawer_collapses_sidebar_and_marks_screen(root):
-    """Collapsing the sidebar narrows it from 30 columns to 11 and sets -drawer."""
+    """Collapsing the sidebar narrows it from 32 columns to 7 and sets -drawer."""
     app = an_app(root)
     async with app.run_test(size=SIZE) as pilot:
         await wait_built(app, pilot)
         sidebar = app.query_one("#app-sidebar", Sidebar)
-        assert sidebar.outer_size.width == 30
+        assert sidebar.outer_size.width == 32
         assert not app.screen.has_class("-drawer")
 
         sidebar.toggle_collapsed()
         await pilot.pause()
-        assert sidebar.outer_size.width == 11
+        assert sidebar.outer_size.width == 7
         assert app.screen.has_class("-drawer")
 
 
@@ -1371,5 +1371,23 @@ async def test_a_remembered_drawer_opens_collapsed(root):
     again = an_app(root)
     async with again.run_test(size=SIZE) as pilot:
         await wait_built(again, pilot)
-        assert again.query_one("#app-sidebar", Sidebar).outer_size.width == 11
+        assert again.query_one("#app-sidebar", Sidebar).outer_size.width == 7
         assert again.screen.has_class("-drawer")
+
+
+async def test_collapsed_brand_box_aligns_with_header_ribbon(root):
+    """Collapsed brand box and ribbon both render at height 3, forming a flush hairline."""
+    app = an_app(root)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        sidebar = app.query_one("#app-sidebar", Sidebar)
+        if not sidebar.collapsed:
+            sidebar.toggle_collapsed()
+            await pilot.pause()
+
+        brand_box = app.query_one("#sidebar-brand-box")
+        ribbon = app.query_one("#subcat-ribbon")
+        assert brand_box.region.height == 3
+        assert ribbon.region.height == 3
+        assert brand_box.region.y == 0
+        assert ribbon.region.y == 0

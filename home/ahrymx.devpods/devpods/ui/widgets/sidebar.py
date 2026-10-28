@@ -57,7 +57,7 @@ class Sidebar(Widget):
     # there, because a copy here would be a rule that never applies.
     DEFAULT_CSS = """
     Sidebar {
-        width: 30;
+        width: 32;
         dock: left;
         background: $surface-darken-1;
         border-right: solid $primary 30%;
@@ -225,7 +225,7 @@ class Sidebar(Widget):
             yield Label(self._footer_text(), id="sidebar-engine-label")
 
     def _brand_title(self) -> str:
-        return "⚡" if self._collapsed else "⚡ DEVPODS"
+        return "" if self._collapsed else "DEVPODS"
 
     def _chevron(self) -> str:
         return CHEVRON_EXPAND if self._collapsed else CHEVRON_COLLAPSE

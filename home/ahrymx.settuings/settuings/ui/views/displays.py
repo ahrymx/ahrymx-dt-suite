@@ -103,6 +103,25 @@ class DisplaysView(SettuingsView):
                 )
 
             with Horizontal(classes="value-row"):
+                yield Label("Adaptive Sync (VRR):", classes="field-label")
+                yield Static(
+                    self._selected_output.adaptive_sync_label
+                    if self._selected_output
+                    else "Unknown",
+                    id="lbl-display-adaptive-sync-status",
+                    classes="field-value",
+                )
+
+            with Horizontal(classes="field-row"):
+                yield Label("Adaptive Sync:", classes="field-label")
+                yield Switch(
+                    value=self._selected_output.adaptive_sync_enabled
+                    if self._selected_output
+                    else False,
+                    id="sw-display-adaptive-sync",
+                )
+
+            with Horizontal(classes="value-row"):
                 yield Label("HDR Status:", classes="field-label")
                 yield Static(
                     self._selected_output.hdr_label if self._selected_output else "Unknown",
@@ -138,7 +157,8 @@ class DisplaysView(SettuingsView):
 
     def after_build(self) -> None:
         # The card contents are mounted by the time this runs, so the HDR
-        # controls can be brought in line with the backend straight away.
+        # and Adaptive Sync controls can be brought in line with the backend straight away.
+        self._update_adaptive_sync_controls()
         self._update_hdr_controls()
         self._refresh_workspaces_table()
 
@@ -174,6 +194,11 @@ class DisplaysView(SettuingsView):
         if not options:
             options.append(("1920x1080 @ 60Hz", "1920x1080@60.0"))
         return options
+
+    @property
+    def _adaptive_sync_capable_backend(self) -> bool:
+        """Whether the running compositor supports Adaptive Sync / VRR control."""
+        return bool(getattr(self.wm.outputs, "supports_adaptive_sync", False))
 
     @property
     def _hdr_capable_backend(self) -> bool:
@@ -228,9 +253,22 @@ class DisplaysView(SettuingsView):
             sel_tf = self.query_one("#sel-display-transform", Select)
             sel_tf.value = self._selected_output.transform
 
+            self._update_adaptive_sync_controls()
             self._update_hdr_controls()
         except Exception:
             pass
+
+    def _update_adaptive_sync_controls(self) -> None:
+        """Sync Adaptive Sync status text and switch with the selection."""
+        if not self._selected_output or not self.query("#sw-display-adaptive-sync"):
+            return
+        status = self.query_one("#lbl-display-adaptive-sync-status", Static)
+        sw_as = self.query_one("#sw-display-adaptive-sync", Switch)
+
+        status.update(self._selected_output.adaptive_sync_label)
+        with sw_as.prevent(Switch.Changed):
+            sw_as.value = self._selected_output.adaptive_sync_enabled
+        sw_as.disabled = not self._adaptive_sync_capable_backend
 
     def _update_hdr_controls(self) -> None:
         """Sync HDR status text, switch, and bit depth with the selection."""
@@ -281,6 +319,7 @@ class DisplaysView(SettuingsView):
         scale_val = self.query_one("#stepper-display-scale", ValueStepper).value
         sel_res = self.query_one("#sel-display-res", Select).value
         sel_tf = self.query_one("#sel-display-transform", Select).value
+        adaptive_sync_on = self.query_one("#sw-display-adaptive-sync", Switch).value
         hdr_on = self.query_one("#sw-display-hdr", Switch).value
         sel_depth = self.query_one("#sel-display-bitdepth", Select).value
         depth: RenderBitDepth = "10" if sel_depth == "10" else "8"
@@ -303,9 +342,20 @@ class DisplaysView(SettuingsView):
             refresh_rate=refresh,
             scale=scale_val,
             transform=sel_tf if isinstance(sel_tf, str) else "normal",  # type: ignore
+            adaptive_sync=adaptive_sync_on if self._adaptive_sync_capable_backend else None,
             hdr=hdr_on if self._hdr_capable_backend else None,
             render_bit_depth=depth if self._bit_depth_capable_backend else None,
         )
+
+        if (
+            adaptive_sync_on
+            and self._adaptive_sync_capable_backend
+            and not self._selected_output.adaptive_sync_supported
+        ):
+            self.app.notify(
+                f"{self._selected_output.name} does not advertise Adaptive Sync — compositor may refuse it",
+                severity="warning",
+            )
 
         if hdr_on and self._hdr_capable_backend and self._selected_output.hdr_supported is False:
             self.app.notify(
