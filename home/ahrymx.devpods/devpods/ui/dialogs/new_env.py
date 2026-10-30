@@ -232,7 +232,7 @@ class NewEnvironmentDialog(ModalScreen[Environment | None]):
             )
             with Vertical(id="wizard-name-drop-selection"):
                 yield Label(
-                    "Existing drop entries in ~/.local/share/devpods/agent/out:",
+                    f"Existing drop entries in {self.agent.base}:",
                     classes="field-label",
                 )
                 yield DataTable(id="table-wizard-drops", cursor_type="row", zebra_stripes=True)

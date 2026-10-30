@@ -64,6 +64,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal
 from textual.widgets import Button, Label, TextArea
 
+from devpods.core.agent import agent_recipe
 from devpods.core.config import migrate_legacy, read_legacy, write_spec
 from devpods.core.containerfile import (
     Split,
@@ -75,7 +76,7 @@ from devpods.core.containerfile import (
     splice,
     split,
 )
-from devpods.core.models import Environment, EnvironmentSpec
+from devpods.core.models import DEFAULT_BASE_IMAGE, Environment, EnvironmentSpec
 from devpods.core.paths import CONFIG_NAME, LEGACY_CONFIG_NAME
 from devpods.services.discovery import DiscoveryService
 from devpods.services.editor import edit_file, editor_name
@@ -197,6 +198,10 @@ class ContainerfileView(DevpodsView):
         """
         yield KeybindButton("New environment", key="1", variant="primary", id="btn-new-env")
         yield KeybindButton("Edit answers…", key="2", id="btn-answers-open")
+        if env.reserved:
+            # devpods writes the whole of its own recipe, so the door that
+            # leads out to an editor leads to an edit the next build undoes.
+            return
         # Named after the editor it will actually start, because what this
         # button does is leave devpods: no ellipsis, since nothing opens
         # in here. A box with no editor still gets the button -- pressing it
@@ -225,7 +230,9 @@ class ContainerfileView(DevpodsView):
         # the card is the page's last one, and the stylesheet hands it the
         # room the list above it does not want.
         with StatusCard(f"{env.recipe_name} in {env.name}", classes="-fill"):
-            if not found.ok:
+            if env.reserved:
+                yield from self._agent_recipe_head(env, text)
+            elif not found.ok:
                 yield Label(
                     found.reason or "the markers are not a single pair",
                     classes="field-error",
@@ -251,7 +258,7 @@ class ContainerfileView(DevpodsView):
             # about the same line. Said on the page and not only in the window
             # that offers the base: a file devpods did not write is read here
             # first, and the answers window may never be opened at all.
-            if not is_supported_base(env.spec.base):
+            if not env.reserved and not is_supported_base(env.spec.base):
                 yield Label(
                     f"{env.spec.base} is not a base devpods renders for; "
                     "the block installs with apt.",
@@ -274,8 +281,9 @@ class ContainerfileView(DevpodsView):
             # of the terminal by construction -- which is the same mistake,
             # one step further on, that moved the editor into a window the
             # first time.
-            with Horizontal(classes="actions-row"):
-                yield from self._recipe_buttons(env, found, text)
+            if not env.reserved:
+                with Horizontal(classes="actions-row"):
+                    yield from self._recipe_buttons(env, found, text)
 
             editor = TextArea(
                 self._shown_text(text),
@@ -290,6 +298,29 @@ class ContainerfileView(DevpodsView):
             # on a page somebody was only looking at.
             editor.can_focus = self._editing
             yield editor
+
+    def _agent_recipe_head(self, env: Environment, text: str) -> ComposeResult:
+        """devpods' own recipe: one line, and Re-render when it is out of date.
+
+        No Edit and no Adopt: every line of this file is devpods', so the only
+        thing a person can change is the answers, and the only write is putting
+        devpods' recipe back. Building is on the Agent page, which writes the
+        recipe first anyway.
+        """
+        current = text == agent_recipe(env.spec)
+        yield Label(
+            "devpods writes all of this file from the answers; build it on the Agent page."
+            + ("" if current else " It is out of date."),
+            classes="field-hint" if current else "field-warning",
+        )
+        with Horizontal(classes="actions-row"):
+            yield KeybindButton(
+                "Re-render " + env.recipe_name,
+                key="1",
+                variant="primary",
+                id="btn-agent-rerender",
+                disabled=current,
+            )
 
     def _counts(self, env: Environment, found: Split, text: str) -> ComposeResult:
         """One line of arithmetic: what is in the file, and what would be.
@@ -432,6 +463,8 @@ class ContainerfileView(DevpodsView):
 
         if button_id == "btn-answers-open":
             self._edit_answers(env)
+        elif button_id == "btn-agent-rerender":
+            self._rerender_agent(env)
         elif button_id == "btn-block-write":
             self._write_block(env)
         elif button_id == "btn-block-adopt":
@@ -505,7 +538,9 @@ class ContainerfileView(DevpodsView):
 
     def _edit_answers(self, env: Environment) -> None:
         self.app.push_screen(
-            AnswersDialog(env.name, env.spec),
+            AnswersDialog(
+                env.name, env.spec, fixed_base=DEFAULT_BASE_IMAGE if env.reserved else None
+            ),
             lambda answer: self._answers_given(env, answer),
         )
 
@@ -521,6 +556,12 @@ class ContainerfileView(DevpodsView):
         if spec is None:
             return
         outcome = write_spec(env.path, spec)
+        self.notify(outcome.message, severity="information" if outcome.ok else "error")
+        self.rebuild()
+
+    def _rerender_agent(self, env: Environment) -> None:
+        """Put devpods' whole recipe back. No backup: there is nothing of yours in it."""
+        outcome = self.discovery.write_recipe(env, agent_recipe(env.spec))
         self.notify(outcome.message, severity="information" if outcome.ok else "error")
         self.rebuild()
 

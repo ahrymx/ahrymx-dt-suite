@@ -125,11 +125,9 @@ every other assertion is about where the cursor ended up, which both answers
 get right on an idle machine. That one assertion is the only thing standing
 between here and a regression that reproduces on a loaded box and nowhere else.
 
-**Round 6's two** are the mark on the one list three pages share. Measured
-against **770**.
-
-    env_list.py: the reserved environment is listed like any other  1 failure
-    env_list.py: the mark replaces the name instead of following it 1
+**Round 6's two rows**, the mark on the environment list, moved to
+`test_ui_containerfile.py` with the test that measures them: Launch no longer
+lists devpods' own environment, so it has no mark to show.
 
 **Round 7's five** are the `--pull=newer` build arriving from the page it used
 to be the whole point of. Measured against **800**.
@@ -139,6 +137,7 @@ to be the whole point of. Measured against **800**.
     launch.py: the plain build re-pulls the base too                  1
     launch.py: the newer-base build is offered with no recipe         0
     launch.py: the deleted recipe disables put back on both builds    0
+    launch.py: devpods' own is listed                            1 (308)
 
 The log row measures 2 because the second failure is the stylesheet's: a log
 pane this package mounts and does not style grows line by line until the card
@@ -162,11 +161,10 @@ one asserting they agreed pins what is actually true -- both builds are
 offered -- and the fact underneath it is pinned separately by
 `test_an_environment_with_no_recipe_cannot_be_built`.
 
-Round 6's second row is the one worth reading of that pair.
-`add_row(..., key=env.name)` keys on the real name, so a NAME column that
-*replaced* the name with the mark would still select correctly and still read
-as a list -- it would just stop saying which environment devpods' own one is.
-
+The rows marked `(308)` were measured in the devpods-agent restriction round
+against the six files that import what they mutate (`test_agent`,
+`test_agent_service`, `test_ui_agent`, `test_ui_containerfile`,
+`test_ui_launch`, `test_ui_mounts`: 308 passing, under xdist).
 """
 
 from __future__ import annotations
@@ -244,20 +242,21 @@ async def test_the_environments_are_listed_with_their_recipe_and_counts(root):
         assert rows[1][:3] == ["ENV-B", "Containerfile", "0"]
 
 
-async def test_the_reserved_environment_is_listed_as_devpods_own(root_with_agent):
-    """Decision 1's "marked in the lists", on the list every page shares.
+async def test_the_reserved_environment_is_not_offered_for_launch(root_with_agent):
+    """A session is devpods-agent's only way in; a workspace shell in it is not.
 
-    The mark is on the NAME column rather than a column of its own, so it costs
-    no width on the three pages that draw this table -- and the row is still
-    keyed on the real name, which is what `Chosen.name_chosen` reads.
+    Even when it is the environment the other pages were pointed at: the page
+    falls back to the first one it does list, as for a name that is gone.
     """
     app = an_app(root_with_agent)
+    app.selected_env = "devpods-agent"
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
         table = view.query_one("#table-environments", DataTable)
         names = [str(table.get_row_at(i)[0]) for i in range(table.row_count)]
-        assert "devpods-agent (devpods' own)" in names
+        assert not any("devpods-agent" in name for name in names)
         assert "env-a" in names
+        assert view._selected_env().name != "devpods-agent"
 
 
 async def test_the_config_column_says_which_file_was_read(root):

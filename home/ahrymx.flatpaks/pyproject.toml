@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "flatpaks"
+version = "1.0.0"
+description = "A Textual TUI for Flatpak: per-app and global permission overrides, upgrades and a permission overview"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "textual>=8.0.0",
+    "rich>=13.0.0",
+    "pydantic>=2.0.0",
+    # Writing the settings file. Reading is stdlib `tomllib`.
+    "tomli-w>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.20.0",
+    "pytest-xdist>=3.0.0",
+]
+
+[project.scripts]
+flatpaks = "flatpaks.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["flatpaks*"]
+
+[tool.setuptools.package-data]
+# The stylesheet is read at runtime from inside the installed package. MANIFEST.in
+# repeats this for the sdist; check.sh asserts the two agree.
+flatpaks = ["**/*.tcss"]
+
+[tool.pytest.ini_options]
+addopts = "-n auto --dist loadfile"
+asyncio_mode = "auto"
+testpaths = ["tests"]
+pythonpath = [".", "tests"]  # "tests" so a test can import ui_helpers
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]

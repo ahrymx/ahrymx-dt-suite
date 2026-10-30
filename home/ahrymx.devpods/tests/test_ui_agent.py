@@ -40,6 +40,19 @@ reach.
     agent.py (view): the copy button is wired to Cancel beside it   3 (777)
     agent.py (view): the copy button is taken away while it runs    1 (777)
     stream_log.py: copy takes the last line instead of the log      1 (777)
+    agent.py (view): a choice rebuilds the page                     26 (146)
+    agent.py (view): the list ignores the app's environment          3 (146)
+    agent.py (view): the choice is not remembered                    2 (146)
+    agent.py (view): Make suggests the brief                         2 (146)
+    agent.py (view): the cursor does not reach Apply                 2 (146)
+    agent.py (view): Apply is offered on any row                     2 (146)
+    agent.py (view): no Dropped files without podman                 1 (146)
+    agent.py (view): Edit opens the first file                       1 (146)
+    agent.py (view): a made file is not opened                       1 (146)
+    agent.py (view): the cursor stays put after Make            0 -> 1 (146)
+    agent.py (view): Trash ignores the answer                   0 -> 1 (146)
+    new_drop_file.py: a refused Make closes the window               1 (146)
+    agent.py (view): Choose environment lists devpods' own       2 (308)
 
 Nearly every row is a 1, and that is a fact about the page rather than about
 the suite: this page has one of everything -- one environment card, one
@@ -58,11 +71,30 @@ reason either. The fix is to resolve the preview from the environment in hand
 and leave the act reading the live box, and this row is what keeps the two
 apart.
 
+**Two rows measured zero and were repaired, and one test was deleted with its
+code.** *The cursor stays put after Make* was 0 because the drop was empty: the
+new file was the only row, so it sat at the top whether the cursor was moved or
+not. Two files are now made first, so the new one sorts third. *Trash ignores
+the answer* was 0 because no test said No; one does now. The third zero was the
+plan's own mistake: Choose environment was to redraw the command preview, and
+the mutant that deleted the redraw measured 0 because `session_argv` carries no
+target -- the target goes in the brief. So the redraw was deleted, not tested.
+
+The rows marked `(146)` were measured in the drop-beside-the-environment round
+against the four agent test files (`test_agent_service`, `test_trash`,
+`test_ui_agent`, `test_agent`: 146 passing), which are the only files that
+import what they mutate.
+
 **`a highlighted row rebuilds the page` is measured by widget identity**, not
 by state: the cursor restore reaches the same place either way, so the only
 thing that can tell a record from a rebuild is whether the table is the same
 object. The repo learnt that on the page the Statistics one replaced, where
 the same row measured zero first.
+
+The rows marked `(308)` were measured in the devpods-agent restriction round
+against the six files that import what they mutate (`test_agent`,
+`test_agent_service`, `test_ui_agent`, `test_ui_containerfile`,
+`test_ui_launch`, `test_ui_mounts`: 308 passing, under xdist).
 """
 
 from __future__ import annotations
@@ -81,12 +113,13 @@ from ui_helpers import (
     watch_highlights,
 )
 
-from devpods.core.agent import AGENT_ENV_NAME, DROP_RECIPE
+from devpods.core.agent import AGENT_ENV_NAME, DROP_RECIPE, ordinary
 from devpods.core.containerfile import MARKER_CLOSE, MARKER_OPEN
 from devpods.services.agent import AgentService
 from devpods.ui.app import DevpodsApp
 from devpods.ui.format import NO_PODMAN
 from devpods.ui.views.agent import AgentView
+from devpods.ui.widgets.status_card import StatusCard
 
 SIZE = (140, 45)
 AGENT_IMAGE = f"devpod-{AGENT_ENV_NAME}:latest"
@@ -109,6 +142,10 @@ def text_of(widget) -> str:
 
 def page_text(view) -> str:
     return "\n".join(text_of(label) for label in view.query(Label))
+
+
+def card_titles(view) -> list[str]:
+    return [card.title_text for card in view.query(StatusCard)]
 
 
 def rows_of(table: DataTable) -> list[list[str]]:
@@ -332,18 +369,21 @@ async def test_the_command_is_shown_before_it_is_run(root_with_agent, drop):
         assert lines[0].endswith("claude")
 
 
-async def test_with_nothing_in_hand_the_card_says_to_name_one(root_with_agent, drop):
-    """The refusal is drawn, and the box that answers it is right above it.
+async def test_with_nothing_in_hand_the_list_starts_on_the_first_environment(
+    root_with_agent, drop
+):
+    """A drop-down always holds a name, so there is no "name it first" any more.
 
-    Start stays enabled, deliberately: the target is a live Input and the page
-    does not rebuild per keystroke, so a button disabled on it would still be
-    disabled after the reader typed. Every refusal a reader cannot fix from
-    this card disables it instead.
+    The preview is drawn for whatever the list starts on, and Start is live.
     """
     app = an_app(root_with_agent, drop, selected_env=None)
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
-        assert "name it first" in page_text(view)
+        select = view.query_one("#select-agent-target", Select)
+        first = ordinary(view.discovery.environments())[0].name
+        assert select.value == first
+        assert "name it first" not in page_text(view)
+        assert "podman run" in text_of(view.query_one("#agent-session-preview", Label))
         assert not view.query_one("#btn-agent-session", Button).disabled
 
 
@@ -357,17 +397,58 @@ async def test_with_no_image_start_is_refused_with_the_reason_beside_it(root_wit
         assert not any("podman run" in text_of(label) for label in view.query(Label))
 
 
-async def test_the_target_is_prefilled_from_the_environment_in_hand(root_with_agent, drop):
-    """The page has no environment list of its own, so it starts from the app's.
-
-    Which is the one the reader has been working on everywhere else -- and it
-    is still an `Input`, because a session may be about a new environment that
-    is not in any list yet.
-    """
+async def test_the_list_starts_on_the_environment_in_hand(root_with_agent, drop):
+    """The app's environment is the one the reader has been working on elsewhere."""
     app = an_app(root_with_agent, drop, selected_env="ENV-B")
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
-        assert view.query_one("#input-agent-target", Input).value == "ENV-B"
+        assert view.query_one("#select-agent-target", Select).value == "ENV-B"
+
+
+async def test_the_list_offers_every_environment_but_devpods_own(root_with_agent, drop):
+    """Existing environments only; a new one goes through the wizard's AI route.
+
+    And not devpods-agent: devpods writes that recipe, so a session proposing
+    one would propose nothing.
+    """
+    app = an_app(root_with_agent, drop, selected_env="env-a")
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        select = view.query_one("#select-agent-target", Select)
+        offered = [str(value) for _, value in select._options if isinstance(value, str)]
+        assert offered == [env.name for env in ordinary(view.discovery.environments())]
+        assert offered and AGENT_ENV_NAME not in offered
+        assert len(view.query("#input-agent-target")) == 0
+        assert "Choose environment:" in page_text(view)
+
+
+async def test_choosing_another_environment_is_recorded_not_rebuilt(root_with_agent, drop):
+    """The choice reaches the brief, and the page stays the same widgets.
+
+    Measured by identity, as the drop table's highlight is. The preview line
+    does not change with the choice, and is not redrawn: `session_argv` carries
+    no target -- the brief does.
+    """
+    app = an_app(root_with_agent, drop, selected_env="env-a")
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        preview = view.query_one("#agent-session-preview", Label)
+        view.query_one("#select-agent-target", Select).value = "ENV-B"
+        await pilot.pause()
+        assert view.query_one("#agent-session-preview", Label) is preview
+        assert view._target == "ENV-B"
+        assert view._brief().target == "ENV-B"
+
+
+async def test_the_choice_survives_a_rebuild(root_with_agent, drop):
+    app = an_app(root_with_agent, drop, selected_env="env-a")
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        view.query_one("#select-agent-target", Select).value = "ENV-B"
+        await pilot.pause()
+        view.rebuild()
+        view = await wait_built(app, pilot)
+        assert view.query_one("#select-agent-target", Select).value == "ENV-B"
 
 
 async def test_starting_a_session_suspends_and_reads_the_drop(
@@ -380,18 +461,8 @@ async def test_starting_a_session_suspends_and_reads_the_drop(
         await press_button(app, pilot, "#btn-agent-session")
         view = await wait_built(app, pilot)
         assert len(calls) == 1
-        assert rows_of(view.query_one("#table-drops", DataTable))[0][0] == "env-a"
-
-
-async def test_a_session_with_nothing_named_is_not_started(root_with_agent, drop, no_session):
-    """A session is about one environment: that is what makes the drop a path."""
-    app = an_app(root_with_agent, drop, selected_env="")
-    async with app.run_test(size=SIZE) as pilot:
-        view = await wait_built(app, pilot)
-        view.query_one("#input-agent-target", Input).value = "  "
-        await press_button(app, pilot, "#btn-agent-session")
-        await pilot.pause()
-        assert no_session == []
+        paths = [row[0] for row in rows_of(view.query_one("#table-drop-files", DataTable))]
+        assert "env-a/Containerfile" in paths
 
 
 async def test_what_the_reader_types_reaches_the_brief(root_with_agent, drop):
@@ -409,23 +480,75 @@ async def test_what_the_reader_types_reaches_the_brief(root_with_agent, drop):
         assert "rust and ripgrep" in (drop / "CLAUDE.md").read_text(encoding="utf-8")
 
 
-# -- what came back ----------------------------------------------------------
+# -- dropped files -----------------------------------------------------------
 
 
-async def test_an_empty_drop_names_the_path_a_session_writes(root_with_agent, drop):
+async def test_an_empty_drop_is_still_a_section_naming_the_path(root_with_agent, drop):
+    """Static: the section is drawn with nothing in it, and Make is live."""
     app = an_app(root_with_agent, drop)
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
-        assert "/out/<environment>/Containerfile" in page_text(view)
-        assert len(view.query("#table-drops")) == 0
+        text = page_text(view)
+        assert "Dropped files" in card_titles(view)
+        assert str(drop) in text
+        assert "/out/<environment>/Containerfile" in text
+        assert len(view.query("#table-drop-files")) == 0
+        assert not view.query_one("#btn-drop-make", Button).disabled
+        assert view.query_one("#btn-drop-edit", Button).disabled
+        assert view.query_one("#btn-drop-trash", Button).disabled
 
 
-async def test_a_revision_is_a_row_with_its_length_and_state(root_with_agent, drop):
+async def test_the_section_is_there_without_podman(root, drop):
+    """The files are on disk whether or not podman is."""
+    write_drop(drop, "env-a", "FROM debian:trixie-slim\n")
+    app = an_app(root, drop, StreamingPodman(available=False))
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert "Dropped files" in card_titles(view)
+        assert rows_of(view.query_one("#table-drop-files", DataTable))[0][0] == (
+            "env-a/Containerfile"
+        )
+
+
+async def test_every_file_is_a_row_with_its_state(root_with_agent, drop):
+    """The revision, the brief, and anything else a session left -- nested too."""
     write_drop(drop, "env-a", "FROM debian:trixie-slim\nRUN echo one\n")
+    (drop / "CLAUDE.md").write_text("brief\n", encoding="utf-8")
+    (drop / "env-a" / "notes").mkdir()
+    (drop / "env-a" / "notes" / "why.md").write_text("x" * 2048, encoding="utf-8")
     app = an_app(root_with_agent, drop)
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
-        assert rows_of(view.query_one("#table-drops", DataTable)) == [["env-a", "2", "ready"]]
+        rows = rows_of(view.query_one("#table-drop-files", DataTable))
+        by_path = {row[0]: row for row in rows}
+        assert list(by_path) == ["CLAUDE.md", "env-a/Containerfile", "env-a/notes/why.md"]
+        assert by_path["env-a/Containerfile"][3] == "ready"
+        assert by_path["CLAUDE.md"][3] == "brief, rewritten each session"
+        assert by_path["env-a/notes/why.md"][3] == ""
+        assert by_path["env-a/notes/why.md"][1] == "2.0 KiB"
+
+
+async def test_a_revision_of_devpods_own_recipe_is_not_applicable(root_with_agent, drop):
+    write_drop(drop, AGENT_ENV_NAME, "FROM debian:trixie-slim\n")
+    app = an_app(root_with_agent, drop)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert "devpods writes this recipe itself" in page_text(view)
+        assert view.query_one("#btn-drop-apply", Button).disabled
+
+
+async def test_apply_is_offered_only_on_a_revision_row(root_with_agent, drop):
+    write_drop(drop, "env-a", "FROM debian:trixie-slim\n")
+    (drop / "CLAUDE.md").write_text("brief\n", encoding="utf-8")
+    app = an_app(root_with_agent, drop)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        table = view.query_one("#table-drop-files", DataTable)
+        assert view._highlighted().rel == "CLAUDE.md"
+        assert view.query_one("#btn-drop-apply", Button).disabled
+        assert not view.query_one("#btn-drop-edit", Button).disabled
+        table.cursor_coordinate = (1, 0)
+        await pilot.pause()
         assert not view.query_one("#btn-drop-apply", Button).disabled
 
 
@@ -442,14 +565,14 @@ async def test_a_revision_that_cannot_be_applied_says_why_in_the_row_and_below_i
     app = an_app(root_with_agent, drop)
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
-        rows = rows_of(view.query_one("#table-drops", DataTable))
-        assert rows[0][0] == "env-typo"
-        assert rows[0][2] != "ready"
+        rows = rows_of(view.query_one("#table-drop-files", DataTable))
+        assert rows[0][0] == "env-typo/Containerfile"
+        assert rows[0][3] != "ready"
         assert "no environment of that name" in page_text(view)
         assert view.query_one("#btn-drop-apply", Button).disabled
-        # Removable, though: a revision nobody can apply is exactly the one a
+        # Trashable, though: a revision nobody can apply is exactly the one a
         # reader wants out of the way.
-        assert not view.query_one("#btn-drop-remove", Button).disabled
+        assert not view.query_one("#btn-drop-trash", Button).disabled
 
 
 async def test_the_pages_own_fill_announces_nothing(root_with_agent, drop, monkeypatch):
@@ -478,11 +601,12 @@ async def test_a_highlight_records_the_row_without_rebuilding(root_with_agent, d
     app = an_app(root_with_agent, drop)
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
-        table = view.query_one("#table-drops", DataTable)
+        table = view.query_one("#table-drop-files", DataTable)
+        assert not view.query_one("#btn-drop-apply", Button).disabled
         table.cursor_coordinate = (1, 0)
         await pilot.pause()
         assert view._row == 1
-        assert view.query_one("#table-drops", DataTable) is table
+        assert view.query_one("#table-drop-files", DataTable) is table
         # And the one thing that does answer to the cursor has answered.
         assert view.query_one("#btn-drop-apply", Button).disabled
 
@@ -539,9 +663,9 @@ async def test_applying_acts_on_the_highlighted_row_not_the_first(root_with_agen
     app = an_app(root_with_agent, drop)
     async with app.run_test(size=SIZE) as pilot:
         view = await wait_built(app, pilot)
-        rows = rows_of(view.query_one("#table-drops", DataTable))
-        second = rows[1][0]
-        view.query_one("#table-drops", DataTable).cursor_coordinate = (1, 0)
+        rows = rows_of(view.query_one("#table-drop-files", DataTable))
+        second = rows[1][0].split("/")[0]
+        view.query_one("#table-drop-files", DataTable).cursor_coordinate = (1, 0)
         await pilot.pause()
         await open_dialog(app, pilot, "#btn-drop-apply")
         assert second in dialog_text(app.screen)
@@ -574,35 +698,107 @@ async def test_a_revision_with_a_from_of_its_own_is_warned_about_on_the_dialog(
         assert "final stage" in text
 
 
-# -- removing ----------------------------------------------------------------
+# -- edit, make, trash -------------------------------------------------------
 
 
-async def test_removing_asks_first_and_says_the_environment_is_untouched(
-    root_with_agent, drop
+async def test_edit_hands_the_highlighted_file_to_the_editor(
+    root_with_agent, drop, no_editor, monkeypatch
 ):
+    monkeypatch.setenv("VISUAL", "cat")
+    write_drop(drop, "ENV-B", "FROM debian:trixie-slim\n")
+    write_drop(drop, "env-a", "FROM debian:trixie-slim\n")
+    app = an_app(root_with_agent, drop)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        view.query_one("#table-drop-files", DataTable).cursor_coordinate = (1, 0)
+        await pilot.pause()
+        second = view._highlighted().path
+        await press_button(app, pilot, "#btn-drop-edit")
+        await wait_built(app, pilot)
+        assert len(no_editor) == 1
+        assert no_editor[0][-1] == str(second)
+
+
+async def test_make_suggests_the_chosen_environments_recipe(root_with_agent, drop):
+    app = an_app(root_with_agent, drop, selected_env="ENV-B")
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        screen = await open_dialog(app, pilot, "#btn-drop-make")
+        assert screen.query_one("#input-drop-file", Input).value == "ENV-B/Containerfile"
+
+
+async def test_make_writes_an_empty_file_and_opens_it(
+    root_with_agent, drop, no_editor, monkeypatch
+):
+    monkeypatch.setenv("VISUAL", "cat")
+    # Two files already there, so the new one sorts third: the cursor has to
+    # be moved onto it, not left at the top where it would land anyway.
+    write_drop(drop, "env-a", "FROM debian:trixie-slim\n")
+    (drop / "CLAUDE.md").write_text("brief\n", encoding="utf-8")
+    app = an_app(root_with_agent, drop, selected_env="env-a")
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        screen = await open_dialog(app, pilot, "#btn-drop-make")
+        screen.query_one("#input-drop-file", Input).value = "env-a/notes/plan.md"
+        await answer_dialog(app, pilot, "#btn-dialog-make")
+        view = await wait_built(app, pilot)
+        made = drop / "env-a" / "notes" / "plan.md"
+        assert made.is_file() and made.read_text(encoding="utf-8") == ""
+        assert no_editor[-1][-1] == str(made)
+        assert view._highlighted().rel == "env-a/notes/plan.md"
+
+
+async def test_a_refused_make_keeps_the_window_open_with_the_reason(root_with_agent, drop):
+    write_drop(drop, "env-a", "FROM debian:trixie-slim\n")
+    app = an_app(root_with_agent, drop, selected_env="env-a")
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        screen = await open_dialog(app, pilot, "#btn-drop-make")
+        await pilot.click("#btn-dialog-make")
+        await pilot.pause()
+        assert app.screen is screen
+        assert "already in the drop" in text_of(screen.query_one("#dialog-error", Label))
+
+
+async def test_trash_asks_first_and_says_it_can_be_restored(root_with_agent, drop):
     write_drop(drop, "env-a", "FROM debian:trixie-slim\n")
     app = an_app(root_with_agent, drop)
     async with app.run_test(size=SIZE) as pilot:
         await wait_built(app, pilot)
-        screen = await open_dialog(app, pilot, "#btn-drop-remove")
+        screen = await open_dialog(app, pilot, "#btn-drop-trash")
         text = dialog_text(screen)
-        assert "only copy" in text
-        assert "not touched" in text
+        assert "env-a/Containerfile" in text
+        assert "restored" in text
+        assert (drop / "env-a" / DROP_RECIPE).is_file()
 
 
-async def test_a_confirmed_remove_takes_the_revision_and_not_the_recipe(
-    root_with_agent, drop
-):
+async def test_a_refused_trash_leaves_the_file(root_with_agent, drop):
     write_drop(drop, "env-a", "FROM debian:trixie-slim\n")
     app = an_app(root_with_agent, drop)
     async with app.run_test(size=SIZE) as pilot:
         await wait_built(app, pilot)
-        await open_dialog(app, pilot, "#btn-drop-remove")
+        await open_dialog(app, pilot, "#btn-drop-trash")
+        await answer_dialog(app, pilot, "#btn-dialog-no")
+        await wait_built(app, pilot)
+        assert (drop / "env-a" / DROP_RECIPE).is_file()
+
+
+async def test_a_confirmed_trash_moves_the_file_and_not_the_recipe(
+    root_with_agent, drop, tmp_path, monkeypatch
+):
+    monkeypatch.setattr("devpods.services.trash.shutil.which", lambda name: None)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    write_drop(drop, "env-a", "FROM debian:trixie-slim\n")
+    app = an_app(root_with_agent, drop)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        await open_dialog(app, pilot, "#btn-drop-trash")
         await answer_dialog(app, pilot, "#btn-dialog-yes")
         view = await wait_built(app, pilot)
-        assert not (drop / "env-a").exists()
+        assert not (drop / "env-a" / DROP_RECIPE).exists()
+        assert (tmp_path / "data" / "Trash" / "files" / DROP_RECIPE).is_file()
         assert (root_with_agent / "env-a" / DROP_RECIPE).is_file()
-        assert len(view.query("#table-drops")) == 0
+        assert len(view.query("#table-drop-files")) == 0
 
 
 # -- claude alias selection --------------------------------------------------

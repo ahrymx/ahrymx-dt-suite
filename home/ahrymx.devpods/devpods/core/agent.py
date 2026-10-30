@@ -27,6 +27,7 @@ other argv devpods runs; the acts live in `services/agent.py`.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -40,7 +41,7 @@ from devpods.core.containerfile import (
     rerendered,
     splice,
 )
-from devpods.core.models import DEFAULT_BASE_IMAGE, EnvironmentSpec
+from devpods.core.models import DEFAULT_BASE_IMAGE, Environment, EnvironmentSpec
 
 #: The reserved directory, and the one copy of that string in the package --
 #: `check.sh` keeps it that way, because a second copy is a second answer to
@@ -106,9 +107,10 @@ AGENT_CLI_PACKAGE = "@anthropic-ai/claude-code"
 #: `curl` and `ca-certificates` are not asked for here because
 #: `containerfile.ALWAYS_INSTALL` already carries them -- `test_agent.py` pins
 #: that, since trimming that tuple would break this recipe and nothing else.
-AGENT_TAIL = rf"""# Everything below this line is devpods' own. The agent environment is a
-# devpods environment like any other -- Build, Reclaim and Statistics see it --
-# and this is the only recipe devpods writes the bottom half of.
+AGENT_TAIL = rf"""# devpods writes the whole of this file, this half included: change the
+# answers on the Containerfile page instead, and a build puts it back. The
+# agent environment is still a devpods environment -- Build, Reclaim and
+# Statistics see it -- with a fixed base and no other recipe of its own.
 USER root
 
 # Node from nodejs.org rather than from apt. Debian's node is older than the
@@ -197,16 +199,45 @@ def agent_spec() -> EnvironmentSpec:
     )
 
 
+def pinned(spec: EnvironmentSpec) -> EnvironmentSpec:
+    """`spec` with the base devpods builds the agent on, whatever the file says.
+
+    **The base is not an answer for this environment.** The tail installs node
+    with `dpkg --print-architecture`, `curl` and `tar`, and the block above it
+    with apt, so the one base it is written and tested against is the one it
+    gets. A copy, so the caller's record still says what `devpods.toml` says.
+    """
+    return spec.model_copy(update={"base": DEFAULT_BASE_IMAGE}, deep=True)
+
+
 def agent_recipe(
     spec: EnvironmentSpec, *, uid: int | None = None, gid: int | None = None
 ) -> str:
     """The whole Containerfile for the agent environment.
 
+    **devpods owns all of it**, not only the block: the base is pinned, the
+    tail is `AGENT_TAIL`, and the answers that remain -- the container user and
+    the extra packages -- go through the ordinary renderer. So a recipe on disk
+    that differs from this is out of date, not customised, and a build writes
+    this over it (`AgentService.build_argv`).
+
     `splice` for the reason `new_file` uses it: where the block goes is a rule
     with one home ("first, because `FROM` has to"), and a recipe assembled by
     concatenating here would be a second answer to it.
     """
-    return splice(AGENT_TAIL, render(spec, uid=uid, gid=gid))
+    return splice(AGENT_TAIL, render(pinned(spec), uid=uid, gid=gid))
+
+
+def ordinary(environments: Iterable[Environment]) -> list[Environment]:
+    """The environments a person works in: every one but devpods' own.
+
+    The pages whose controls do nothing for the agent environment list these --
+    Launch (its only way in is a session), Mounts (a session's mounts are
+    `plan.session_mounts`, which reads no `devpods.toml` mount and no
+    `persist_home`), and the Agent page's Choose environment (devpods writes
+    its recipe, so a session proposing one would propose nothing).
+    """
+    return [env for env in environments if not env.reserved]
 
 
 class SessionBrief(BaseModel):
@@ -244,6 +275,29 @@ class Drop(BaseModel):
     @property
     def applicable(self) -> bool:
         return self.known and self.reason is None
+
+
+class DropFile(BaseModel):
+    """Any one file in the drop, as the Dropped files table lists it.
+
+    A wider net than `Drop`: that is the contract (one recipe per environment
+    directory), this is everything on disk, so the brief and whatever else a
+    session left can be read, edited and trashed. A row that *is* a revision
+    carries its `Drop`, and Apply asks that rather than deciding twice.
+    """
+
+    #: Relative to the drop root, `/`-separated whatever the host says.
+    rel: str
+    path: Path
+    size: int = 0
+    modified: float = 0.0
+    #: `recipe` for `<env>/Containerfile`, `brief` for the root `CLAUDE.md`.
+    kind: str = "file"
+    drop: Drop | None = None
+
+    @property
+    def applicable(self) -> bool:
+        return self.drop is not None and self.drop.applicable
 
 
 class AgentReadiness(BaseModel):

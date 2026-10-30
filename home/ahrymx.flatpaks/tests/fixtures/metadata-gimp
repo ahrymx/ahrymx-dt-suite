@@ -1,0 +1,11 @@
+[Application]
+name=org.gimp.GIMP
+runtime=org.gnome.Platform/x86_64/46
+sdk=org.gnome.Sdk/x86_64/46
+command=gimp-2.10
+
+[Context]
+shared=network;ipc;
+sockets=x11;
+devices=dri;
+filesystems=host;xdg-config/GIMP;xdg-config/gtk-3.0;/tmp;

@@ -1,0 +1,178 @@
+"""Overview: every permission in effect, and the apps that hold it.
+
+In effect means after every layer -- metadata, the global overrides, the app's
+own -- because a permission an app asks for and your override revokes is not
+one it holds, and one you granted it is. Broad grants (see core/permissions.py)
+are tagged, and the filter shows only those.
+
+Highlighting a row redraws the card under the table in place, without reading
+flatpak again: the table is built from one pass over every app, and a cursor
+move should not repeat it. Each app in that card is a button that opens it on
+the Apps page.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from textual import on
+from textual.app import ComposeResult
+from textual.containers import Horizontal, Vertical
+from textual.widgets import Button, DataTable, Label, Select
+
+from flatpaks.core.context import parse_context
+from flatpaks.core.effective import Grant, effective, grants
+from flatpaks.core.models import InstalledApp
+from flatpaks.services.flatpak import FlatpakService
+from flatpaks.services.overrides import OverrideStore
+from flatpaks.ui.format import NO_FLATPAK
+from flatpaks.ui.views.base import FlatpaksView
+from flatpaks.ui.widgets.status_card import StatusCard
+
+ALL = "all"
+BROAD = "broad"
+BROAD_TAG = "broad"
+
+
+@dataclass
+class Holding:
+    """One permission, and who holds it."""
+
+    grant: Grant
+    apps: list[InstalledApp] = field(default_factory=list)
+    #: The apps for which it is broad. Usually all of them or none; `x11` is
+    #: the exception, broad only where the app has no Wayland socket.
+    broad_for: set[str] = field(default_factory=set)
+
+    @property
+    def broad(self) -> bool:
+        return bool(self.broad_for)
+
+
+def holdings(flatpak: FlatpakService, overrides: OverrideStore) -> list[Holding]:
+    """Every permission any app holds, broad first, then by how many hold it."""
+    apps, _ = flatpak.apps()
+    table: dict[str, Holding] = {}
+    for app in apps:
+        text, _ = flatpak.metadata(app)
+        for grant in grants(effective(overrides.layers(app, parse_context(text or "")))):
+            holding = table.setdefault(grant.id, Holding(grant))
+            holding.apps.append(app)
+            if grant.broad:
+                holding.broad_for.add(app.key)
+    return sorted(table.values(), key=lambda h: (not h.broad, -len(h.apps), h.grant.id))
+
+
+class OverviewView(FlatpaksView):
+    view_title = "Overview"
+
+    def __init__(self, flatpak: FlatpakService, overrides: OverrideStore, id: str | None = None) -> None:
+        super().__init__(id=id)
+        self.flatpak = flatpak
+        self.overrides = overrides
+        self._filter = ALL
+        self._holdings: list[Holding] = []
+        self._shown: list[Holding] = []
+        self._cursor: str | None = None
+        self._open: dict[str, str] = {}
+
+    def build(self) -> ComposeResult:
+        if not self.flatpak.get_state().available:
+            with StatusCard("Flatpak", id="card-no-flatpak"):
+                yield Label(NO_FLATPAK, classes="field-warning")
+            return
+        self._holdings = holdings(self.flatpak, self.overrides)
+        self._shown = [h for h in self._holdings if self._filter == ALL or h.broad]
+        apps, _ = self.flatpak.apps()
+        with StatusCard("Permissions in effect", id="card-overview"):
+            broad = sum(1 for h in self._holdings if h.broad)
+            yield Label(
+                f"{len(self._holdings)} permissions held across {len(apps)} apps; "
+                f"{broad} of them broad.",
+                id="overview-summary",
+                classes="field-hint",
+            )
+            with Horizontal(classes="actions-row"):
+                yield Select(
+                    [("All permissions", ALL), ("Broad only", BROAD)],
+                    value=self._filter,
+                    allow_blank=False,
+                    id="select-overview-filter",
+                )
+            yield DataTable(id="table-permissions", cursor_type="row", zebra_stripes=True)
+        with StatusCard("Held by", id="card-overview-apps"):
+            yield Vertical(id="overview-apps")
+
+    def after_build(self) -> None:
+        try:
+            table = self.query_one("#table-permissions", DataTable)
+        except Exception:
+            return
+        with self.prevent(DataTable.RowHighlighted):
+            table.add_columns("Permission", "Group", "Apps", "Tag")
+            for holding in self._shown:
+                table.add_row(
+                    holding.grant.label,
+                    holding.grant.group,
+                    str(len(holding.apps)),
+                    BROAD_TAG if holding.broad else "",
+                    key=holding.grant.id,
+                )
+            ids = [h.grant.id for h in self._shown]
+            if self._cursor in ids:
+                table.move_cursor(row=ids.index(self._cursor))
+        self._draw_apps()
+
+    def _current(self) -> Holding | None:
+        if not self._shown:
+            return None
+        ids = [h.grant.id for h in self._shown]
+        if self._cursor in ids:
+            return self._shown[ids.index(self._cursor)]
+        return self._shown[0]
+
+    def _draw_apps(self) -> None:
+        try:
+            box = self.query_one("#overview-apps", Vertical)
+        except Exception:
+            return
+        box.remove_children()
+        self._open = {}
+        holding = self._current()
+        if holding is None:
+            box.mount(Label("No app holds a permission that matches the filter.", classes="field-hint"))
+            return
+        widgets = [Label(f"{holding.grant.label} · {holding.grant.id}", classes="field-hint")]
+        if holding.broad and len(holding.broad_for) < len(holding.apps):
+            widgets.append(Label("⚠ marks the apps for which it is broad.", classes="field-hint"))
+        row = Horizontal(classes="actions-row")
+        buttons = []
+        for index, app in enumerate(holding.apps):
+            button_id = f"btn-open-app-{index}"
+            self._open[button_id] = app.key
+            mark = " ⚠" if app.key in holding.broad_for else ""
+            buttons.append(Button(f"{app.label}{mark}", id=button_id, classes="chip"))
+        widgets.append(row)
+        box.mount_all(widgets)
+        row.mount_all(buttons)
+
+    def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
+        if event.data_table.id != "table-permissions" or event.row_key is None:
+            return
+        self._cursor = event.row_key.value
+        self._draw_apps()
+
+    @on(Select.Changed, "#select-overview-filter")
+    def _filter_changed(self, event: Select.Changed) -> None:
+        if event.value == self._filter:
+            return
+        self._filter = str(event.value)
+        self.rebuild()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        key = self._open.get(event.button.id or "")
+        if key is None:
+            return
+        event.stop()
+        self.app.select_app(key)
+        self.app.action_nav("apps")

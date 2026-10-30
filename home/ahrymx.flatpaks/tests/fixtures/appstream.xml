@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<components version="0.8" origin="flathub">
+  <component type="desktop-application">
+    <id>org.mozilla.firefox</id>
+    <name>Firefox</name>
+    <releases>
+      <release version="121.0" timestamp="1702994531">
+        <description>
+          <p>Firefox 121 brings
+             new features.</p>
+          <ul>
+            <li>Wayland by default</li>
+            <li>Faster startup</li>
+          </ul>
+        </description>
+      </release>
+      <release version="120.0.1" timestamp="1701820800"/>
+      <release version="120.0" timestamp="1700524800">
+        <description><p>Firefox 120.</p></description>
+      </release>
+      <release version="119.0" timestamp="1698105600"/>
+    </releases>
+  </component>
+  <component type="desktop">
+    <id>org.gimp.GIMP.desktop</id>
+    <name>GIMP</name>
+    <releases>
+      <release version="2.10.38" date="2024-05-02T00:00:00Z"/>
+    </releases>
+  </component>
+</components>

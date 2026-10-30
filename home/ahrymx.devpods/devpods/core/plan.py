@@ -267,6 +267,12 @@ def session_mounts(
     enforcing box the session may be denied reads instead. That is the trade,
     and it is the right way round -- one session that cannot read is recoverable
     and one broken workspace is somebody's work.
+
+    **The drop is inside the root, and its `:z` is still safe.** `out_dir` is
+    `<root>/<AGENT_ENV_NAME>/out`, so the session sees it twice: read-only under
+    `/envs` and writable at `/out`, a second mount of the one directory. The
+    relabel reaches only `out/`, which holds no workspace, so the reason the
+    roots carry none does not apply to it.
     """
     base = home or Path.home()
     mounts = [

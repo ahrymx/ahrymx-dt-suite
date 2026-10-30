@@ -34,14 +34,24 @@ reach.
     agent.py (service): a revision is applied without re-rendering  4
     agent.py (service): the image is asked about before the env     2
     agent.py (service): a drop for an unknown env is applicable     2
-    agent.py (service): remove_drop takes the drop root             2
     agent.py (service): applying takes the revision out of the drop 2
     agent.py (service): ensure_environment rewrites what is there   1
     agent.py (service): a bad exit means the drop is not read       1
     agent.py (service): the drop takes every file, not one filename 1
     agent.py (service): the interface is not suspended              1
-    agent.py (service): the drop-root guard is gone                 1
     agent.py (service): the recipe is written before it is backed up 0 -> 1
+    agent.py (service): the drop root is the root's own out/         2 (146)
+    agent.py (service): files reads one level, not every depth      17 (146)
+    agent.py (service): the brief is not told apart                 2 (146)
+    agent.py (service): make_file does not ask if it is there       2 (146)
+    agent.py (service): a link out of the drop is listed            1 (146)
+    agent.py (service): make_file lets .. through                   1 (146)
+    agent.py (service): make_file takes an absolute path            1 (146)
+    agent.py (service): make_file follows a link out                1 (146)
+    agent.py (service): trash_file trashes outside the drop         1 (146)
+    agent.py (service): a drop for devpods' own is applicable    2 (308)
+    agent.py (service): a build never rewrites the recipe        1 (308)
+    agent.py (service): a build always rewrites the recipe       1 (308)
 
 **The five for the brief is the Agent page and the wizard both.** Without it a
 session starts in a directory with no `CLAUDE.md` in it, which is not an error
@@ -57,12 +67,27 @@ that was there before, so that is what the test reads now. It is the same
 mistake as the retired updates page's two zeros: the assertion was about the shape
 of the outcome rather than about the thing the code is for.
 
-**The drop-root guard bites at 1 although it is unreachable through the page.**
-`drops()` only ever yields a child of the base, so no gesture can reach it --
-but the guard is tested as the function's own contract, by handing `remove_drop`
-a `Drop` that points at the base. That is deliberate: what it is standing in
-front of is every revision at once, and "cannot happen" is a claim about
-today's callers.
+**The trash guard bites at 1 although it is unreachable through the page.**
+`files()` only ever yields a file inside the drop, so no gesture can reach it --
+but the guard is tested as the function's own contract, by handing `trash_file`
+a row that points outside the drop and one that points at the drop itself. That
+is deliberate: "cannot happen" is a claim about today's callers. It replaced
+`remove_drop`'s drop-root guard, which left with the Remove button; its two
+rows went with it.
+
+**Seventeen for one level instead of every depth** is the Dropped files table
+being made of `files()`: every page test that reads a row of it reads a nested
+path.
+
+The rows marked `(146)` were measured in the drop-beside-the-environment round
+against the four agent test files (`test_agent_service`, `test_trash`,
+`test_ui_agent`, `test_agent`: 146 passing), which are the only files that
+import what they mutate.
+
+The rows marked `(308)` were measured in the devpods-agent restriction round
+against the six files that import what they mutate (`test_agent`,
+`test_agent_service`, `test_ui_agent`, `test_ui_containerfile`,
+`test_ui_launch`, `test_ui_mounts`: 308 passing, under xdist).
 """
 
 from __future__ import annotations
@@ -79,9 +104,11 @@ from devpods.core.agent import (
     BRIEF_NAME,
     DROP_RECIPE,
     SessionBrief,
+    agent_recipe,
     agent_spec,
 )
 from devpods.core.containerfile import MARKER_CLOSE, MARKER_OPEN, render
+from devpods.core.models import DEFAULT_BASE_IMAGE
 from devpods.services.agent import AgentService
 from devpods.services.discovery import DiscoveryService
 
@@ -144,14 +171,24 @@ def home(tmp_path, monkeypatch) -> Path:
 # -- where things are --------------------------------------------------------
 
 
-def test_the_drop_root_defaults_to_devpods_own_data_directory(root):
-    """An argument only so the suite can put it in a tmp dir.
+def test_the_drop_root_is_beside_the_agent_environments_workspaces(root):
+    """`<root>/devpods-agent/out`: an argument only so the suite can move it."""
+    agent = AgentService(discovery=DiscoveryService(root))
+    assert agent.base == root / AGENT_ENV_NAME / "out"
+    assert agent.base.parent == (root / AGENT_ENV_NAME / "workspaces").parent
 
-    Outside the containers root, which is the point: the root is mounted
-    read-only and the agent has to be able to write somewhere.
-    """
-    assert "devpods" in str(AgentService(discovery=DiscoveryService(root)).base.parts[-3:])
-    assert root not in AgentService(discovery=DiscoveryService(root)).base.parents
+
+def test_a_session_mounts_the_drop_from_inside_the_root(root_with_agent, monkeypatch):
+    """The argv names the new path at `/out`, writable, beside `/envs` read-only."""
+    agent = AgentService(
+        engine=CannedPodman(images_built=(AGENT_IMAGE,)),
+        discovery=DiscoveryService(root_with_agent),
+    )
+    argv, reason = agent.session_command(brief())
+    assert reason is None
+    volumes = [argv[index + 1] for index, word in enumerate(argv) if word == "-v"]
+    assert f"{root_with_agent / AGENT_ENV_NAME / 'out'}:/out:z" in volumes
+    assert f"{root_with_agent}:/envs:ro" in volumes
 
 
 def test_the_image_is_the_one_an_ordinary_environment_of_that_name_would_have(root, agent_base):
@@ -587,51 +624,154 @@ def test_applying_keeps_the_revision_in_the_drop(root_with_agent, agent_base):
     assert path.is_file()
 
 
-# -- removing ----------------------------------------------------------------
+# -- devpods owns the whole recipe -------------------------------------------
 
 
-def test_removing_a_revision_takes_its_directory_and_nothing_else(root_with_agent, agent_base):
+def test_a_build_of_a_current_recipe_writes_nothing(root_with_agent, agent_base):
+    recipe = root_with_agent / AGENT_ENV_NAME / DROP_RECIPE
+    before = recipe.stat().st_mtime_ns
+    argv, reason = service(root_with_agent, agent_base).build_argv()
+    assert reason is None
+    assert argv is not None and str(recipe) in argv
+    assert recipe.stat().st_mtime_ns == before
+
+
+def test_a_build_puts_devpods_recipe_back_over_an_old_or_edited_one(root_with_agent, agent_base):
+    """What lets an existing environment pick up a newer tail without recreating it."""
+    recipe = root_with_agent / AGENT_ENV_NAME / DROP_RECIPE
+    recipe.write_text("FROM debian:trixie-slim\nRUN echo old tail\n", encoding="utf-8")
+    argv, reason = service(root_with_agent, agent_base).build_argv()
+    assert reason is None and argv is not None
+    assert recipe.read_text(encoding="utf-8") == agent_recipe(agent_spec())
+
+
+def test_the_build_ignores_a_base_the_answers_name(root_with_agent, agent_base):
+    toml = root_with_agent / AGENT_ENV_NAME / "devpods.toml"
+    toml.write_text(
+        toml.read_text(encoding="utf-8").replace(DEFAULT_BASE_IMAGE, "ubuntu:24.04"),
+        encoding="utf-8",
+    )
+    service(root_with_agent, agent_base).build_argv()
+    text = (root_with_agent / AGENT_ENV_NAME / DROP_RECIPE).read_text(encoding="utf-8")
+    assert f"FROM {DEFAULT_BASE_IMAGE}" in text
+    assert "ubuntu" not in text
+
+
+def test_a_drop_for_devpods_own_environment_is_shown_and_not_applicable(
+    root_with_agent, agent_base
+):
+    write_drop(agent_base, AGENT_ENV_NAME, "FROM debian:trixie-slim\n")
+    drop = service(root_with_agent, agent_base).drop_for(AGENT_ENV_NAME)
+    assert drop is not None and drop.known
+    assert not drop.applicable
+    assert "devpods writes this recipe itself" in drop.reason
+
+
+# -- the files in the drop ---------------------------------------------------
+
+
+def test_files_lists_every_file_at_any_depth_with_its_kind(root_with_agent, agent_base):
+    agent = service(root_with_agent, agent_base)
+    write_drop(agent_base, "env-a", "FROM debian:trixie-slim\n")
+    (agent_base / "CLAUDE.md").write_text("brief\n", encoding="utf-8")
+    (agent_base / "env-a" / "notes").mkdir()
+    (agent_base / "env-a" / "notes" / "why.md").write_text("because\n", encoding="utf-8")
+    rows = agent.files()
+    assert [(row.rel, row.kind) for row in rows] == [
+        ("CLAUDE.md", "brief"),
+        ("env-a/Containerfile", "recipe"),
+        ("env-a/notes/why.md", "file"),
+    ]
+    recipe = rows[1]
+    assert recipe.drop is not None and recipe.applicable
+    assert rows[2].size == len("because\n")
+    assert not rows[0].applicable
+
+
+def test_files_of_a_missing_drop_is_empty(root_with_agent, agent_base):
+    assert service(root_with_agent, agent_base).files() == []
+
+
+def test_a_link_out_of_the_drop_is_not_a_row(root_with_agent, agent_base, tmp_path):
+    """Edit and Trash act on what a row names; a row must stay inside the drop."""
+    outside = tmp_path / "secret.txt"
+    outside.write_text("no\n", encoding="utf-8")
+    agent_base.mkdir(parents=True)
+    (agent_base / "leak").symlink_to(outside)
+    (agent_base / "kept.txt").write_text("yes\n", encoding="utf-8")
+    assert [row.rel for row in service(root_with_agent, agent_base).files()] == ["kept.txt"]
+
+
+def test_make_file_writes_an_empty_file_and_its_folders(root_with_agent, agent_base):
+    agent = service(root_with_agent, agent_base)
+    outcome, made = agent.make_file("  env-a/notes/plan.md ")
+    assert outcome.ok
+    assert made == agent_base / "env-a" / "notes" / "plan.md"
+    assert made.is_file() and made.read_text(encoding="utf-8") == ""
+
+
+@pytest.mark.parametrize(
+    ("typed", "said"),
+    [
+        ("", "Name the file"),
+        ("   ", "Name the file"),
+        ("/etc/passwd", "relative to the drop"),
+        ("env-a/../../escape", "cannot leave the drop"),
+    ],
+)
+def test_make_file_refuses_with_its_own_reason(root_with_agent, agent_base, typed, said):
+    outcome, made = service(root_with_agent, agent_base).make_file(typed)
+    assert not outcome.ok and made is None
+    assert said in outcome.message
+
+
+def test_make_file_refuses_a_file_that_is_there(root_with_agent, agent_base):
+    agent = service(root_with_agent, agent_base)
+    path = write_drop(agent_base, "env-a", "FROM debian:trixie-slim\n")
+    outcome, made = agent.make_file("env-a/Containerfile")
+    assert not outcome.ok and made is None
+    assert "already in the drop" in outcome.message
+    assert path.read_text(encoding="utf-8") == "FROM debian:trixie-slim\n"
+
+
+def test_make_file_refuses_a_path_through_a_link_out_of_the_drop(
+    root_with_agent, agent_base, tmp_path
+):
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    agent_base.mkdir(parents=True)
+    (agent_base / "door").symlink_to(outside)
+    outcome, made = service(root_with_agent, agent_base).make_file("door/new.txt")
+    assert not outcome.ok and made is None
+    assert "leads out of the drop" in outcome.message
+    assert not (outside / "new.txt").exists()
+
+
+def test_trashing_a_file_moves_it_and_leaves_the_environment(
+    root_with_agent, agent_base, tmp_path, monkeypatch
+):
+    monkeypatch.setattr("devpods.services.trash.shutil.which", lambda name: None)
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     agent = service(root_with_agent, agent_base)
     write_drop(agent_base, "env-a", "FROM debian:trixie-slim\n")
     write_drop(agent_base, "ENV-B", "FROM debian:trixie-slim\n")
-    outcome = agent.remove_drop(agent.drop_for("env-a"))
+    row = next(row for row in agent.files() if row.rel == "env-a/Containerfile")
+    outcome = agent.trash_file(row)
     assert outcome.ok
-    assert not (agent_base / "env-a").exists()
+    assert not (agent_base / "env-a" / DROP_RECIPE).exists()
     assert (agent_base / "ENV-B" / DROP_RECIPE).is_file()
-
-
-def test_removing_a_revision_does_not_touch_the_environment(root_with_agent, agent_base):
-    """The drop is devpods' scratch space; the root is the person's.
-
-    Remove is about the proposal, not the environment it was for -- which is
-    why the two buttons are both on the card and say different things.
-    """
-    agent = service(root_with_agent, agent_base)
-    write_drop(agent_base, "env-a", "FROM debian:trixie-slim\n")
-    agent.remove_drop(agent.drop_for("env-a"))
     assert (root_with_agent / "env-a" / DROP_RECIPE).is_file()
 
 
-def test_removing_one_that_is_already_gone_is_a_report(root_with_agent, agent_base):
+def test_a_file_outside_the_drop_is_never_trashed(root_with_agent, agent_base, tmp_path):
+    """Cannot happen through `files()`; guarded because Trash acts on a path."""
+    from devpods.core.agent import DropFile
+
+    outside = tmp_path / "keep.txt"
+    outside.write_text("mine\n", encoding="utf-8")
+    agent_base.mkdir(parents=True)
     agent = service(root_with_agent, agent_base)
-    write_drop(agent_base, "env-a", "FROM debian:trixie-slim\n")
-    drop = agent.drop_for("env-a")
-    agent.remove_drop(drop)
-    outcome = agent.remove_drop(drop)
-    assert not outcome.ok
-
-
-def test_the_drop_root_itself_is_never_removed(root_with_agent, agent_base):
-    """Cannot happen through `drops()`; guarded because the cost is everything.
-
-    `drops()` only ever yields a child of the base, so the guard is unreachable
-    from the page -- and it stays, because what it is standing in front of is
-    every revision at once.
-    """
-    from devpods.core.agent import Drop
-
-    agent = service(root_with_agent, agent_base)
-    agent_base.mkdir(parents=True, exist_ok=True)
-    outcome = agent.remove_drop(Drop(dev_env="x", path=agent_base / DROP_RECIPE))
-    assert not outcome.ok
-    assert agent_base.is_dir()
+    for path in (outside, agent_base):
+        outcome = agent.trash_file(DropFile(rel=path.name, path=path))
+        assert not outcome.ok
+    assert outside.is_file() and agent_base.is_dir()

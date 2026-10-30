@@ -43,9 +43,14 @@ class AnswersDialog(ModalScreen[EnvironmentSpec | None]):
         Binding("escape", "cancel", "Cancel", show=False),
     ]
 
-    def __init__(self, env_name: str, spec: EnvironmentSpec) -> None:
+    def __init__(
+        self, env_name: str, spec: EnvironmentSpec, fixed_base: str | None = None
+    ) -> None:
         super().__init__()
         self._env_name = env_name
+        #: A base the environment is always built on, drawn as a line and not
+        #: offered -- devpods' own environment. None for every other one.
+        self._fixed_base = fixed_base
         # A deep copy: the caller's environment record is what the page is
         # drawn from, and a cancelled dialog must leave it as it was.
         self._spec = spec.model_copy(deep=True)
@@ -62,15 +67,21 @@ class AnswersDialog(ModalScreen[EnvironmentSpec | None]):
                 )
                 with Horizontal(classes="actions-row"):
                     yield Label("Base image", classes="field-label")
-                    # A list and not a field: the generated block installs
-                    # with apt, so a base devpods has no template for is a
-                    # build that fails on the block's first RUN.
-                    yield Select(
-                        base_options(self._spec.base),
-                        value=self._spec.base,
-                        allow_blank=False,
-                        id="select-answers-base",
-                    )
+                    if self._fixed_base is not None:
+                        yield Label(
+                            f"{self._fixed_base}, fixed for devpods' own environment",
+                            id="answers-fixed-base",
+                        )
+                    else:
+                        # A list and not a field: the generated block installs
+                        # with apt, so a base devpods has no template for is a
+                        # build that fails on the block's first RUN.
+                        yield Select(
+                            base_options(self._spec.base),
+                            value=self._spec.base,
+                            allow_blank=False,
+                            id="select-answers-base",
+                        )
                 with Horizontal(classes="actions-row"):
                     yield Label("Container user", classes="field-label")
                     yield Input(
@@ -97,7 +108,10 @@ class AnswersDialog(ModalScreen[EnvironmentSpec | None]):
 
     def on_mount(self) -> None:
         self._refresh_packages()
-        self.query_one("#select-answers-base", Select).focus()
+        if self._fixed_base is not None:
+            self.query_one("#input-answers-user", Input).focus()
+        else:
+            self.query_one("#select-answers-base", Select).focus()
 
     def _refresh_packages(self) -> None:
         """Say how many apt packages the answers now come to.
@@ -125,7 +139,10 @@ class AnswersDialog(ModalScreen[EnvironmentSpec | None]):
         # No `or DEFAULT_BASE_IMAGE` any more, and no empty-field case to
         # answer: a `Select` with `allow_blank=False` has one of its own rows
         # as its value or it does not exist.
-        spec.base = str(self.query_one("#select-answers-base", Select).value)
+        if self._fixed_base is not None:
+            spec.base = self._fixed_base
+        else:
+            spec.base = str(self.query_one("#select-answers-base", Select).value)
         spec.container_user = self._field("input-answers-user")
         spec.apt_packages = [
             part.strip()

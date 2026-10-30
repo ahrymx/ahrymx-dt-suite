@@ -37,6 +37,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Label
 
+from devpods.core.agent import ordinary
 from devpods.core.claude import create_claude_account, discover_claude_accounts
 from devpods.core.config import write_spec
 from devpods.core.models import CREDENTIAL_DIRS, Environment, EnvironmentSpec, Mount
@@ -105,7 +106,8 @@ class MountsView(DevpodsView):
     # -- the page -------------------------------------------------------------
 
     def build(self) -> ComposeResult:
-        self._environments = self.discovery.environments()
+        # Every environment but devpods' own: see `core.agent.ordinary`.
+        self._environments = ordinary(self.discovery.environments())
         env = self._selected_env()
         if env is None:
             with StatusCard("No environments"):

@@ -244,17 +244,16 @@ gen    ~/.local/share/applications/devpods.desktop     (generated)
 tree   ~/.local/share/devpods/venv                     (built; proved by pyvenv.cfg)
 gen    ~/.local/share/devpods/uninstall.sh             (generated)
 app    ~/.local/share/devpods/crash.log                (written by the program)
-app    ~/.local/share/devpods/agent/out/CLAUDE.md      (written by the program)
 ```
 
-The brief is the only thing claimed under `agent/out/`. The revisions beside it
-are what an agent session wrote, and an uninstall that removed them would
-remove work — the same reason the installer has never heard of your
-workspaces.
+Nothing under the containers root is claimed, the agent's drop included: it
+lives in `<root>/devpods-agent/out/`, beside that environment's workspaces,
+and an uninstall that removed it would remove work — the same reason the
+installer has never heard of your workspaces.
 
 Run as root, the first four rows move: `/usr/local/bin/devpods`,
 `/usr/share/applications/devpods.desktop`, and the venv and uninstaller under
-`/opt/devpods`. The two `app` rows do not move, because they are written by the
+`/opt/devpods`. The `app` row does not move, because it is written by the
 program rather than placed by the installer and `/opt/devpods` is not writable
 by whoever starts devpods — so a system-wide install names two directories, and
 `--payload` shows both. Tests that let the defaults stand have to derive that
@@ -343,8 +342,8 @@ test that pressed `Seed from the image` would copy a real image's home into a
 real directory on the machine running the suite.
 
 Every test file's docstring carries its own measured mutant table -- each mutant
-planted, the suite run, the file restored, the failure count recorded. 502 of
-them across twenty-four files: 494 Python mutants and 8 shell mutants against the
+planted, the suite run, the file restored, the failure count recorded. 549 of
+them across twenty-seven files: 541 Python mutants and 8 shell mutants against the
 19 tests of `test_installer.py` on its own, which is all an `install.sh` mutant
 can reach. That total is a count of the rows in those docstrings, re-counted
 from the source every round rather than carried forward by addition -- the
@@ -353,7 +352,9 @@ adding and not by counting always drifts, and rows retired with the code they
 measured are the reason it can. It is also one higher than the previous recount
 plus this round's own arithmetic, which is the same lesson a second time:
 a total that disagrees with a count is settled by counting again, not by
-reasoning about the difference. The agent round's recount found the opposite
+reasoning about the difference. The drop-beside-the-environment round's
+recount found eight rows in `test_claude.py` and `test_ui_improvements.py`,
+two files added after the last count and never counted. The agent round's recount found the opposite
 hazard, and the round after it found that the recount had only half fixed it:
 a counter that reads the tables has to admit the rows written `1 (546)` -- a
 count followed by the baseline it was measured against -- **and** the rows
@@ -689,14 +690,26 @@ session with a new environment as its subject.
 
 **It is an environment like any other, and that is the whole design.**
 `devpods-agent` is a directory under your containers root with a Containerfile
-and a `devpods.toml`, created on demand from the Agent page. So Build, the
-Launch page's two builds, the Statistics count and Reclaim all act on it with no
-code that knows it is special, and its recipe is on the Containerfile page
-where you can read and edit it. The only thing that marks it out is the name,
-which is refused everywhere you could type it and shown as `devpods' own` in
-the environment lists. devpods writes the bottom half of that one recipe: node,
-then `npm install -g @anthropic-ai/claude-code`, taking root for both and
-switching back, because the generated block leaves you unprivileged.
+and a `devpods.toml`, created on demand from the Agent page. So Build, Images,
+the Statistics count and Reclaim all act on it with no code that knows it is
+special. Its name is refused everywhere you could type it and shown as
+`devpods' own` in the Containerfile page's list.
+
+**But it is restricted to its answers and a rebuild.** devpods writes the whole
+recipe: the generated block on a **fixed base** (`debian:trixie-slim`, whatever
+`devpods.toml` says, because the tail is written against it), then node and
+`npm install -g @anthropic-ai/claude-code`, taking root for both and switching
+back, because the block leaves you unprivileged. What you can change is the
+container user and the extra apt packages, in **Edit answers…** on the
+Containerfile page, where the base is shown and not offered. That page has no
+editor door, no Edit and no Adopt for it; if the file on disk is not devpods'
+recipe it says it is out of date and offers **Re-render**. A build on the Agent
+page writes devpods' recipe over whatever is there before it runs, which is also
+how an existing environment picks up a newer tail. It is left off the pages
+whose controls would not reach it: Launch (a session is its only way in), Mounts
+(a session's mounts are fixed, and it keeps no persistent home), and Choose
+environment (a session proposing devpods' own recipe would propose nothing, and
+a drop for it is shown and never applicable).
 
 **Node comes from nodejs.org, not from apt, and the first build is why.**
 Debian trixie ships node 20.19.2 and the CLI declares `engines: node >=22`, so
@@ -723,10 +736,18 @@ environment and the build needs the network; a failure lands in the build log,
 which is what the log is for -- and **Copy log** puts the whole of it on the
 clipboard, including the lines too wide or too far back to be on screen.
 
-**The environment roots are mounted read-only, and the drop lives outside
-them.** A session sees every recipe at `/envs` and can write exactly one place:
-`/out`, which is `$XDG_DATA_HOME/devpods/agent/out` on the host and is also the
-session's working directory. So the agent *proposes* and you *apply*: every
+**The environment roots are mounted read-only, and the drop is the one
+writable place.** A session sees every recipe at `/envs` and can write exactly
+one place: `/out`, which is `<root>/devpods-agent/out` on the host -- beside
+that environment's `workspaces/`, next to the recipe it belongs to -- and is
+also the session's working directory. The session sees it twice, read-only
+under `/envs` and writable at `/out`; the `/out` mount's `:z` relabels only
+`out/`, which holds no workspace, so the SELinux note below does not apply to
+it. `devpods-agent`'s build context now includes `out/`, which costs nothing
+because its recipe copies nothing from the context; a persistent `home/` is
+already in the same position. Before this, the drop was
+`~/.local/share/devpods/agent/out`. devpods does not move it and no longer
+reads it: move what you want to keep into the new folder by hand. So the agent *proposes* and you *apply*: every
 write to an environment still goes through `DiscoveryService`, which backs the
 old file up, refuses a file whose markers are not a single pair, and re-renders
 devpods' own block from `devpods.toml`. A revision cannot change the base
@@ -735,13 +756,28 @@ region devpods owns -- whatever it writes between the markers is replaced.
 
 **The drop contract is one filename in one place.** A session writes
 `/out/<environment>/Containerfile`; nothing else in `/out` is read, the
-directories already there are the only environments it may write for, and when
-the session exits the Agent page lists what came back with the number of lines
-and whether it can be applied. Applying is one press per environment with a
-confirmation that names the backup and the re-render. A revision whose
+directories already there are the only environments it may write for. The
+**Dropped files** section of the Agent page is always there -- also with an
+empty drop, and also without podman, because the files are on disk either way --
+and lists every file in the drop at any depth, with its size, when it changed,
+and for a revision whether it can be applied. Four buttons act on the
+highlighted row: **Edit** hands it to `$EDITOR` the way the Containerfile page
+does; **Make…** asks for a path inside the drop (it suggests
+`<chosen environment>/Containerfile`), makes it empty and opens it; **Trash**
+moves it to the desktop trash after one confirmation, through `gio trash` when
+GLib is installed and otherwise by writing the freedesktop.org home trash
+(`~/.local/share/Trash`) itself, `.trashinfo` included, so a file manager can
+restore it; and **Apply to the environment**, offered only on a revision that
+can be applied, is one press per environment with a confirmation that names
+the backup and the re-render. A revision whose
 directory name is not an environment here is **shown and not applied**: that
 name is the agent's only way of saying who a revision is for, and a typo in it
 must not land somewhere.
+
+**Choose environment** is a drop-down of the environments under the root,
+devpods' own excepted, starting on the one the other pages are pointed at. A session for an
+environment that does not exist yet starts from the wizard's **create with AI**
+route instead.
 
 **The brief is a `CLAUDE.md` in the drop**, which is what Claude Code ingests
 as memory for its working directory -- so the harness is a file the agent reads

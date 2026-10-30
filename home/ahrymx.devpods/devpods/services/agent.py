@@ -7,12 +7,17 @@ about it. Three acts and a seam:
   `DiscoveryService` like every other write, so one answer to "how does an
   environment get made" covers devpods' own.
 * **`prepare`** writes the brief into the drop and makes the directories the
-  session is allowed to write into. It is the only write this service makes
-  itself, and it is legitimate because the drop is **outside** the containers
-  root: nothing here touches an environment.
+  session is allowed to write into. The drop is `<AGENT_ENV_NAME>/out/`, inside
+  the agent environment's own directory beside its `workspaces/`, and these
+  writes never touch a recipe or a `devpods.toml` -- the same kind of write as
+  a persistent home's seed, which is why they need no `DiscoveryService`.
 * **`apply`** takes a revision the other way -- through `applied_recipe`, a
   backup, and `write_recipe`. So a session proposes and a person applies, which
   is the whole shape of the feature.
+
+Beside the contract, the drop is also a folder of files a person can browse:
+`files` lists all of it, `make_file` starts a new one, and `trash_file` takes
+one away recoverably. Those are the Dropped files table's three acts.
 
 `run_session` is the seam, and it is a module-level function for the same
 reason `editor.run_editor` is: `tests/conftest.py` patches it autouse, and it
@@ -30,7 +35,6 @@ so rather than one that fails when pressed.
 from __future__ import annotations
 
 import logging
-import shutil
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -43,6 +47,7 @@ from devpods.core.agent import (
     DROP_RECIPE,
     AgentReadiness,
     Drop,
+    DropFile,
     SessionBrief,
     agent_recipe,
     agent_spec,
@@ -50,13 +55,13 @@ from devpods.core.agent import (
     brief_text,
     drop_dir,
 )
-from devpods.core.containerfile import rerendered, split
 from devpods.core.models import Environment, Outcome
 from devpods.core.naming import image_name, workspace_dirname
-from devpods.core.paths import agent_out_dir
+from devpods.core.paths import drop_root
 from devpods.core.plan import build_argv, session_argv
 from devpods.services.discovery import DiscoveryService
 from devpods.services.engine import PodmanService
+from devpods.services.trash import trash
 
 logger = logging.getLogger(__name__)
 
@@ -104,8 +109,13 @@ class AgentService:
 
     @property
     def base(self) -> Path:
-        """The drop root. An argument only so the suite can put it in a tmp dir."""
-        return self._base if self._base is not None else agent_out_dir()
+        """The drop root, `<root>/<AGENT_ENV_NAME>/out`, beside its `workspaces/`.
+
+        An argument only so the suite can put it in a tmp dir.
+        """
+        if self._base is not None:
+            return self._base
+        return drop_root(self.discovery.root / AGENT_ENV_NAME)
 
     def image(self) -> str:
         return image_name(AGENT_ENV_NAME)
@@ -143,28 +153,25 @@ class AgentService:
         return AgentReadiness(has_env=True, has_image=True, image=image)
 
     def build_argv(self) -> tuple[list[str] | None, str | None]:
-        """`podman build` for the agent environment, or why there is none."""
+        """`podman build` for the agent environment, or why there is none.
+
+        **The recipe is written first whenever it differs from `agent_recipe`.**
+        devpods owns the whole file, so a difference is an older tail or a hand
+        edit, and either way the build that follows must be of devpods' recipe.
+        That is what lets an existing environment pick up a newer tail without
+        being removed and created again.
+        """
         environment = self.environment()
         if environment is None:
             return None, f"There is no {AGENT_ENV_NAME} environment yet; Create makes it."
-        if environment.containerfile is None:
+        if environment.containerfile is None:  # pragma: no cover -- discovery needs one
             return None, f"{environment.name} has no recipe to build."
-        text = self.discovery.recipe_text(environment)
-        found = split(text)
-        if not found.ok:
-            return None, found.reason or "Invalid devpods markers in Containerfile"
-        if found.has_block:
-            spliced, reason = rerendered(text, environment.spec)
-            if reason is not None:
-                return None, reason
-            if spliced != text:
-                outcome = self.discovery.write_recipe(environment, spliced)
-                if not outcome.ok:
-                    return None, outcome.message
-        return (
-            build_argv(self.image(), environment.containerfile, environment.path),
-            None,
-        )
+        wanted = agent_recipe(environment.spec)
+        if self.discovery.recipe_text(environment) != wanted:
+            outcome = self.discovery.write_recipe(environment, wanted)
+            if not outcome.ok:
+                return None, outcome.message
+        return build_argv(self.image(), environment.containerfile, environment.path), None
 
     def session_command(
         self, brief: SessionBrief, alias: str = ""
@@ -236,6 +243,8 @@ class AgentService:
             reason: str | None
             if environment is None:
                 reason = "there is no environment of that name here"
+            elif environment.reserved:
+                reason = "devpods writes this recipe itself; change its answers instead"
             else:
                 _, reason = applied_recipe(text, environment.spec)
             found.append(
@@ -260,6 +269,51 @@ class AgentService:
             if workspace_dirname(drop.dev_env) == norm or drop.dev_env.lower() == dev_env.lower():
                 return drop
         return None
+
+    def files(self) -> list[DropFile]:
+        """Every file in the drop, at any depth, sorted by path.
+
+        The Dropped files table. A link that leads out of the drop is skipped:
+        Edit and Trash act on what a row names, and a row must not name
+        something outside the one directory sessions are given.
+        """
+        base = self.base
+        if not base.is_dir():
+            return []
+        revisions = {drop.path: drop for drop in self.drops()}
+        try:
+            resolved_base = base.resolve()
+            found = []
+            for path in base.rglob("*"):
+                if not path.is_file():
+                    continue
+                if not path.resolve().is_relative_to(resolved_base):
+                    continue
+                found.append(path)
+        except OSError as error:
+            logger.warning("could not read the drop at %s: %s", base, error)
+            return []
+        rows: list[DropFile] = []
+        for path in found:
+            rel = path.relative_to(base).as_posix()
+            try:
+                stat = path.stat()
+            except OSError:
+                continue
+            drop = revisions.get(path)
+            kind = "recipe" if drop is not None else "brief" if rel == BRIEF_NAME else "file"
+            rows.append(
+                DropFile(
+                    rel=rel,
+                    path=path,
+                    size=stat.st_size,
+                    modified=stat.st_mtime,
+                    kind=kind,
+                    drop=drop,
+                )
+            )
+        rows.sort(key=lambda row: row.rel.lower())
+        return rows
 
     # -- acts ----------------------------------------------------------------
 
@@ -345,26 +399,47 @@ class AgentService:
             detail=outcome.detail,
         )
 
-    def remove_drop(self, drop: Drop) -> Outcome:
-        """Take one revision out of the drop.
+    def make_file(self, rel: str) -> tuple[Outcome, Path | None]:
+        """Make an empty file at `rel` inside the drop, or say why not.
 
-        The directory and the file in it, not the drop root: `drops()` lists one
-        directory per environment, so the thing the person is looking at when
-        they press this is the directory.
+        Each refusal is its own sentence, because the person typed the path and
+        the reason is what they correct.
         """
-        target = drop.path.parent
-        if not target.is_dir():
-            return Outcome(ok=False, message=f"{drop.dev_env} is not in the drop")
-        if target.resolve() == self.base.resolve():
-            # Cannot happen through `drops()`, which only ever yields a child of
-            # the base -- guarded anyway, because the cost of being wrong here
-            # is every revision at once.
-            return Outcome(ok=False, message="that is the drop itself, not one revision")
+        rel = rel.strip()
+        if not rel:
+            return Outcome(ok=False, message="Name the file first"), None
+        candidate = Path(rel)
+        if candidate.is_absolute():
+            return Outcome(ok=False, message="The path is relative to the drop, not /"), None
+        if ".." in candidate.parts:
+            return Outcome(ok=False, message="The path cannot leave the drop (..)"), None
+        base = self.base
+        target = base / candidate
         try:
-            shutil.rmtree(target)
+            base.mkdir(parents=True, exist_ok=True)
+            if not target.resolve().is_relative_to(base.resolve()):
+                return Outcome(ok=False, message="The path leads out of the drop"), None
+            if target.exists() or target.is_symlink():
+                return Outcome(ok=False, message=f"{rel} is already in the drop"), None
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.touch(exist_ok=False)
         except OSError as error:
-            return Outcome(
-                ok=False, message=f"could not remove {drop.dev_env} from the drop",
-                detail=str(error),
+            return (
+                Outcome(ok=False, message=f"could not make {rel}", detail=str(error)),
+                None,
             )
-        return Outcome(ok=True, message=f"removed {drop.dev_env} from the drop")
+        return Outcome(ok=True, message=f"made {rel} in the drop"), target
+
+    def trash_file(self, row: DropFile) -> Outcome:
+        """Move one file of the drop to the desktop trash.
+
+        Only a file inside the drop: `files()` never yields anything else, and
+        this is the act that would make a wrong row cost something.
+        """
+        try:
+            inside = row.path.resolve().is_relative_to(self.base.resolve())
+        except OSError:
+            inside = False
+        if not inside or row.path.resolve() == self.base.resolve():
+            return Outcome(ok=False, message=f"{row.rel} is not a file in the drop")
+        return trash(row.path)

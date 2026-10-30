@@ -37,6 +37,7 @@ from textual.app import ComposeResult
 from textual.containers import Horizontal
 from textual.widgets import Button, DataTable, Input, Label, RichLog
 
+from devpods.core.agent import ordinary
 from devpods.core.containerfile import rerendered, split
 from devpods.core.models import Environment, LaunchPlan
 from devpods.core.naming import image_name
@@ -110,7 +111,8 @@ class LaunchView(DevpodsView):
                 yield Button("Look again", variant="primary", id="btn-engine-recheck")
             return
 
-        self._environments = self.discovery.environments()
+        # Every environment but devpods' own: see `core.agent.ordinary`.
+        self._environments = ordinary(self.discovery.environments())
         selected = self._selected_env()
 
         if not self._environments:

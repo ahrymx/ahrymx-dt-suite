@@ -1,0 +1,10 @@
+name: ahrymx.flatpaks
+area: control
+summary: Textual TUI for Flatpak permissions, updates and a permission overview
+surface: any
+deps: flatpak python3 python3-venv
+install: install.sh
+install-args: -y
+uninstall-args: --uninstall -y
+check: check.sh
+test: python3 -m pytest -q tests

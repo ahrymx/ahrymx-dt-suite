@@ -1,0 +1,19 @@
+[Application]
+name=org.mozilla.firefox
+runtime=org.freedesktop.Platform/x86_64/23.08
+sdk=org.freedesktop.Sdk/x86_64/23.08
+command=firefox
+
+[Context]
+shared=network;ipc;
+sockets=x11;wayland;pulseaudio;pcsc;cups;
+devices=all;
+filesystems=xdg-download;/run/.heim_org.h5l.kcm-socket;
+persistent=.mozilla;
+
+[Session Bus Policy]
+org.freedesktop.FileManager1=talk
+org.a11y.Bus=talk
+
+[System Bus Policy]
+org.freedesktop.NetworkManager=talk

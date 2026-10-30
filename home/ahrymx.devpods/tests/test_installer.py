@@ -162,11 +162,9 @@ def test_payload_lists_what_would_be_placed(home):
     assert f"{app_dir}/venv" in result.stdout
     assert f"{app_dir}/uninstall.sh" in result.stdout
     assert f"{desktop_dir}/devpods.desktop" in result.stdout
-    # Asserted against `home` and not `app_dir`, deliberately: the agent brief
-    # follows the RUNNING user's data directory, because `--app-dir` can be
-    # /opt/devpods and whoever starts a session has to be able to write it. So
-    # a root payload names two directories, and this is the row that proves it.
-    assert f"{home}/.local/share/devpods/agent/out/CLAUDE.md" in result.stdout
+    # The agent brief lives in the containers root now, which is the user's:
+    # the installer neither places nor removes anything there.
+    assert "agent/out/CLAUDE.md" not in result.stdout
 
 
 def test_a_query_mode_changes_nothing(home):

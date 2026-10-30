@@ -1,9 +1,12 @@
-"""The agent: its environment, a session, and what came back.
+"""The agent: its environment, a session, and the files in its drop.
 
 Four questions, in the order a reader meets them. Is there an agent environment
-and is it built? What will a session see? Then the session itself. Then the
-revisions it left behind, one of which can be applied to the environment it
-names.
+and is it built? What will a session see, and which environment is it about?
+Then the session itself. Then the Dropped files: every file in
+`<root>/<AGENT_ENV_NAME>/out`, which can be edited, made and trashed, and a
+revision among them applied to the environment it names. That section is drawn
+whatever else is true -- with no podman and with an empty drop -- because the
+files are on disk either way.
 
 **The session is a suspension, not a stream.** Every other long command on this
 page's siblings goes into a `RichLog` as it runs; a session cannot, because what
@@ -27,27 +30,33 @@ Two rules this page keeps, both learnt elsewhere in this package:
 
 There is no `env_changed` hook, and that is deliberate: this page's subject is
 the agent's environment and the drop, not whichever environment the other pages
-are pointed at. A session is about the environment its drop directory names.
+are pointed at. The Choose environment list starts on that one and is then the
+page's own.
 """
 
 from __future__ import annotations
 
 import logging
 import shlex
+from datetime import datetime
+from pathlib import Path
 
 from textual.app import ComposeResult
 from textual.containers import Horizontal
-from textual.widgets import Button, DataTable, Input, Label, RichLog
+from textual.widgets import Button, DataTable, Input, Label, RichLog, Select
 
 from devpods.core.agent import (
     AGENT_ENV_NAME,
+    BRIEF_NAME,
     CLAUDE_DIR,
     DROP_RECIPE,
     ENVS_TARGET,
     OUT_TARGET,
     Drop,
+    DropFile,
     SessionBrief,
     agent_spec,
+    ordinary,
     stray_from_lines,
 )
 from devpods.core.claude import discover_claude_accounts
@@ -56,7 +65,9 @@ from devpods.core.models import Environment
 from devpods.core.paths import CONFIG_NAME
 from devpods.core.settings import read_settings, update_settings
 from devpods.services.agent import AgentService
+from devpods.services.editor import edit_file
 from devpods.ui.dialogs.confirm import ConfirmDialog
+from devpods.ui.dialogs.new_drop_file import NewDropFileDialog
 from devpods.ui.dialogs.select_alias import SelectAliasDialog
 from devpods.ui.format import NO_PODMAN, or_dash, truncate
 from devpods.ui.views.base import DevpodsView
@@ -84,10 +95,13 @@ class AgentView(DevpodsView):
         # or the engine probe when the reader presses `r`.
         self.discovery = self.agent.discovery
         self.engine = self.agent.engine
-        self._drops: list[Drop] = []
+        self._files: list[DropFile] = []
         #: A position, not a name: the table is thrown away by every rebuild and
         #: the drop is read again, so what survives is where the cursor was.
         self._row = 0
+        #: The Choose environment answer, kept across rebuilds. None until the
+        #: reader picks one: the list then starts on the app's environment.
+        self._target: str | None = None
         self._alias: str = read_settings().agent_alias
         self._log = StreamLog(
             self,
@@ -107,12 +121,13 @@ class AgentView(DevpodsView):
                 yield Label(or_dash(state.unavailable_reason), classes="field-error")
                 yield Label(NO_PODMAN, classes="field-hint")
                 yield Button("Look again", variant="primary", id="btn-engine-recheck")
+            yield from self._files_card()
             return
 
         yield from self._environment_card()
         yield from self._session_card()
         yield from self._log_card()
-        yield from self._drops_card()
+        yield from self._files_card()
 
     def _environment_card(self) -> ComposeResult:
         environment = self.agent.environment()
@@ -170,12 +185,13 @@ class AgentView(DevpodsView):
 
     def _session_card(self) -> ComposeResult:
         ready = self.agent.readiness()
-        # The preview is resolved from the environment in hand, NOT from the box
-        # below -- during `build()` that Input is not mounted yet, so reading it
-        # would answer "" and the card would draw a refusal of its own making.
+        names = [env.name for env in ordinary(self.discovery.environments())]
+        target = self._initial_target(names)
+        # The preview is resolved from the answer in hand, NOT from the list
+        # below -- during `build()` that Select is not mounted yet, so reading
+        # it would answer "" and the card would draw a refusal of its own making.
         argv, reason = self.agent.session_command(
-            self._brief(target=self.app.selected_env or ""),
-            alias=self._alias,
+            self._brief(target=target), alias=self._alias
         )
         with StatusCard("Session"):
             yield Label(
@@ -187,36 +203,43 @@ class AgentView(DevpodsView):
                 f"~/{CLAUDE_DIR} is mounted writable, so a sign-in in the session sticks.",
                 classes="field-hint",
             )
-            yield Label("Which environment the session is about:", classes="field-label")
-            yield Input(
-                value=self.app.selected_env or "",
-                placeholder="an environment name",
-                id="input-agent-target",
-            )
+            yield Label("Choose environment:", classes="field-label")
+            if names:
+                yield Select(
+                    [(name, name) for name in names],
+                    value=target,
+                    allow_blank=False,
+                    id="select-agent-target",
+                )
+            else:
+                yield Label("There are no environments yet.", classes="field-warning")
             yield Label("What to work on:", classes="field-label")
             yield Input(placeholder="what this environment is for", id="input-agent-wanted")
 
-            if reason is not None:
-                yield Label(reason, classes="field-warning")
-            else:
-                yield Label(shlex.join(argv), classes="code-line")
+            yield Label(
+                reason if reason is not None else shlex.join(argv),
+                classes="field-warning" if reason is not None else "code-line",
+                id="agent-session-preview",
+            )
             yield Label(
                 f"devpods steps aside while it runs, and reads {OUT_TARGET} when it exits.",
                 classes="field-hint",
             )
             with Horizontal(classes="actions-row"):
                 yield KeybindButton(
-                    # Disabled by what a reader cannot fix from this card --
-                    # podman, the environment, the image. An unnamed target is
-                    # the one refusal that stays an act: the box is live and the
-                    # page does not rebuild per keystroke, so a button disabled
-                    # on it would still be disabled after they typed.
                     "Start session",
                     key="1",
                     variant="primary",
                     id="btn-agent-session",
-                    disabled=ready.reason is not None,
+                    disabled=ready.reason is not None or not names,
                 )
+
+    def _initial_target(self, names: list[str]) -> str:
+        """What the list starts on: the reader's last pick, then the app's, then the first."""
+        for wanted in (self._target, self.app.selected_env):
+            if wanted in names:
+                return wanted
+        return names[0] if names else ""
 
     def _log_card(self) -> ComposeResult:
         if not self._log.has_output:
@@ -233,42 +256,42 @@ class AgentView(DevpodsView):
                     disabled=not self._log.running,
                 )
 
-    def _drops_card(self) -> ComposeResult:
-        self._drops = self.agent.drops()
-        self._row = min(self._row, max(len(self._drops) - 1, 0))
+    def _files_card(self) -> ComposeResult:
+        self._files = self.agent.files()
+        self._row = min(self._row, max(len(self._files) - 1, 0))
+        highlighted = self._highlighted()
 
-        with StatusCard("What came back"):
-            if not self._drops:
+        with StatusCard("Dropped files"):
+            yield Label(str(self.agent.base), classes="field-hint")
+            if not self._files:
                 yield Label(
                     f"Nothing in the drop. A session writes {OUT_TARGET}/<environment>/"
                     f"{DROP_RECIPE}.",
                     classes="field-hint",
                 )
-                return
-
-            yield Label(
-                f"devpods re-renders its own block from {CONFIG_NAME} before writing.",
-                classes="field-hint",
-            )
-            yield DataTable(id="table-drops", cursor_type="row", zebra_stripes=True)
-
-            highlighted = self._highlighted()
-            if highlighted is not None and highlighted.reason is not None:
-                yield Label(highlighted.reason, classes="field-warning")
+            else:
+                yield DataTable(id="table-drop-files", cursor_type="row", zebra_stripes=True)
+                if highlighted is not None and highlighted.drop is not None:
+                    if highlighted.drop.reason is not None:
+                        yield Label(highlighted.drop.reason, classes="field-warning")
             with Horizontal(classes="actions-row"):
                 yield KeybindButton(
+                    "Edit", key="1", id="btn-drop-edit", disabled=highlighted is None
+                )
+                yield KeybindButton("Make…", key="2", id="btn-drop-make")
+                yield KeybindButton(
+                    "Trash",
+                    key="3",
+                    variant="error",
+                    id="btn-drop-trash",
+                    disabled=highlighted is None,
+                )
+                yield KeybindButton(
                     "Apply to the environment",
-                    key="1",
+                    key="4",
                     variant="primary",
                     id="btn-drop-apply",
                     disabled=highlighted is None or not highlighted.applicable,
-                )
-                yield KeybindButton(
-                    "Remove from the drop",
-                    key="2",
-                    variant="error",
-                    id="btn-drop-remove",
-                    disabled=highlighted is None,
                 )
 
     def after_build(self) -> None:
@@ -278,31 +301,36 @@ class AgentView(DevpodsView):
         self._log.replay()
 
     def _fill(self) -> None:
-        if not self._drops:
+        if not self._files:
             return
-        table = self.query_one("#table-drops", DataTable)
-        table.add_columns("Environment", "Lines", "State")
-        for drop in self._drops:
+        table = self.query_one("#table-drop-files", DataTable)
+        table.add_columns("Path", "Size", "Modified", "State")
+        for row in self._files:
             table.add_row(
-                drop.dev_env,
-                str(drop.lines),
-                self._state_of(drop),
-                key=drop.dev_env,
+                row.rel,
+                _size(row.size),
+                datetime.fromtimestamp(row.modified).strftime("%Y-%m-%d %H:%M"),
+                self._state_of(row),
+                key=row.rel,
             )
         table.cursor_coordinate = (self._row, 0)
 
     @staticmethod
-    def _state_of(drop: Drop) -> str:
-        """One cell saying whether this can be applied, and if not why not."""
-        if drop.reason is None:
-            return "ready"
-        return truncate(drop.reason, _REASON_WIDTH)
+    def _state_of(row: DropFile) -> str:
+        """Whether a revision can be applied and why not; what the brief is; else blank."""
+        if row.drop is not None:
+            if row.drop.reason is None:
+                return "ready"
+            return truncate(row.drop.reason, _REASON_WIDTH)
+        if row.kind == "brief":
+            return "brief, rewritten each session"
+        return ""
 
     # -- selection ------------------------------------------------------------
 
-    def _highlighted(self) -> Drop | None:
-        if 0 <= self._row < len(self._drops):
-            return self._drops[self._row]
+    def _highlighted(self) -> DropFile | None:
+        if 0 <= self._row < len(self._files):
+            return self._files[self._row]
         return None
 
     def _brief(self, target: str | None = None) -> SessionBrief:
@@ -314,11 +342,10 @@ class AgentView(DevpodsView):
         for a new environment still has to be able to say it.
 
         `target` is passed only by the card drawing the command preview, which
-        runs before its own Input exists. **The act never passes it**: what a
-        session is about is whatever is in the box when it starts, and falling
-        back there would start one for an environment the reader had cleared.
+        runs before its own Select exists. **The act never passes it**: what a
+        session is about is whatever the list holds when it starts.
         """
-        target = self._value("#input-agent-target") if target is None else target.strip()
+        target = self._chosen() if target is None else target.strip()
         environment = self.discovery.resolve(target) if target else None
         spec = environment.spec if environment is not None else agent_spec()
         return SessionBrief(
@@ -328,6 +355,14 @@ class AgentView(DevpodsView):
             wanted=self._value("#input-agent-wanted"),
             block=render(spec),
         )
+
+    def _chosen(self) -> str:
+        """The Choose environment answer, or "" when the list is not drawn."""
+        try:
+            value = self.query_one("#select-agent-target", Select).value
+        except Exception:
+            return ""
+        return value if isinstance(value, str) else ""
 
     def _value(self, selector: str) -> str:
         try:
@@ -339,23 +374,31 @@ class AgentView(DevpodsView):
 
     # -- events ---------------------------------------------------------------
 
+    def on_select_changed(self, event: Select.Changed) -> None:
+        """Remember the environment. Nothing to redraw: the target goes in the
+        brief, not on the command line, so the preview is the same for every
+        choice."""
+        if event.select.id == "select-agent-target":
+            self._target = self._chosen() or None
+
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
         """Record the row. Deliberately not a rebuild -- see the docstring."""
-        if event.data_table.id == "table-drops":
+        if event.data_table.id == "table-drop-files":
             self._row = event.cursor_row
             self._refresh_drop_buttons()
 
     def _refresh_drop_buttons(self) -> None:
-        """Point the two drop buttons at the row now highlighted.
+        """Point the file buttons at the row now highlighted.
 
         Only these answer to which revision is current, so only these are
         touched: rebuilding the page would move the cursor out from under the
         arrow key that got here.
         """
-        drop = self._highlighted()
+        row = self._highlighted()
         for selector, enabled in (
-            ("#btn-drop-apply", drop is not None and drop.applicable),
-            ("#btn-drop-remove", drop is not None),
+            ("#btn-drop-edit", row is not None),
+            ("#btn-drop-trash", row is not None),
+            ("#btn-drop-apply", row is not None and row.applicable),
         ):
             try:
                 self.query_one(selector, Button).disabled = not enabled
@@ -378,10 +421,14 @@ class AgentView(DevpodsView):
             self._log.cancel()
         elif button_id == "btn-agent-session":
             self._start_session()
+        elif button_id == "btn-drop-edit":
+            self._edit_file()
+        elif button_id == "btn-drop-make":
+            self._open_make()
+        elif button_id == "btn-drop-trash":
+            self._confirm_trash()
         elif button_id == "btn-drop-apply":
             self._confirm_apply()
-        elif button_id == "btn-drop-remove":
-            self._confirm_remove()
 
     # -- the acts -------------------------------------------------------------
 
@@ -415,15 +462,13 @@ class AgentView(DevpodsView):
 
     def _start_session(self) -> None:
         brief = self._brief()
-        if not brief.target:
-            self.notify("Name the environment this session is about", severity="warning")
-            return
         outcome, _ = self.agent.start(self.app, brief, alias=self._alias)
         self.notify(outcome.message, severity="information" if outcome.ok else "error")
         self.rebuild()
 
     def _confirm_apply(self) -> None:
-        drop = self._highlighted()
+        row = self._highlighted()
+        drop = row.drop if row is not None else None
         if drop is None:
             self.notify("Highlight a revision first", severity="warning")
             return
@@ -470,26 +515,61 @@ class AgentView(DevpodsView):
         self.notify(outcome.message, severity="information" if outcome.ok else "error")
         self.rebuild()
 
-    def _confirm_remove(self) -> None:
-        drop = self._highlighted()
-        if drop is None:
-            self.notify("Highlight a revision first", severity="warning")
+    def _edit_file(self) -> None:
+        row = self._highlighted()
+        if row is None:
+            self.notify("Highlight a file first", severity="warning")
+            return
+        outcome = edit_file(self.app, row.path)
+        self.notify(outcome.message, severity="information" if outcome.ok else "error")
+        self.rebuild()
+
+    def _open_make(self) -> None:
+        target = self._chosen() or self._initial_target(
+            [env.name for env in ordinary(self.discovery.environments())]
+        )
+        suggestion = f"{target}/{DROP_RECIPE}" if target else BRIEF_NAME
+        self.app.push_screen(
+            NewDropFileDialog(str(self.agent.base), suggestion, self.agent.make_file),
+            self._made,
+        )
+
+    def _made(self, path: Path | None) -> None:
+        if path is None:
+            return
+        # The cursor goes to the new row before the rebuild reads the drop, and
+        # the editor is handed the path itself: `_files` is the drop as it was
+        # drawn, which does not have this file in it yet.
+        rel = path.relative_to(self.agent.base).as_posix()
+        self._row = next(
+            (index for index, row in enumerate(self.agent.files()) if row.rel == rel),
+            self._row,
+        )
+        outcome = edit_file(self.app, path)
+        self.notify(
+            f"made {rel}; {outcome.message}", severity="information" if outcome.ok else "error"
+        )
+        self.rebuild()
+
+    def _confirm_trash(self) -> None:
+        row = self._highlighted()
+        if row is None:
+            self.notify("Highlight a file first", severity="warning")
             return
         self.app.push_screen(
             ConfirmDialog(
-                f"Remove {drop.dev_env}'s revision from the drop?",
-                "It is the only copy of what the session wrote. The environment "
-                "itself is not touched.",
-                confirm_label="Remove",
+                f"Move {row.rel} to the trash?",
+                "It can be restored from the trash. No environment is touched.",
+                confirm_label="Trash",
                 destructive=True,
             ),
-            lambda answer: self._remove_answered(drop, bool(answer)),
+            lambda answer: self._trash_answered(row, bool(answer)),
         )
 
-    def _remove_answered(self, drop: Drop, confirmed: bool) -> None:
+    def _trash_answered(self, row: DropFile, confirmed: bool) -> None:
         if not confirmed:
             return
-        outcome = self.agent.remove_drop(drop)
+        outcome = self.agent.trash_file(row)
         self.notify(outcome.message, severity="information" if outcome.ok else "error")
         self.rebuild()
 
@@ -497,3 +577,15 @@ class AgentView(DevpodsView):
         # A build can be navigated away from. The process is ours and must not
         # outlive the app.
         self._log.cancel()
+
+
+def _size(size: int) -> str:
+    """Bytes as a person reads them: `812 B`, `4.1 KiB`, `2.0 MiB`."""
+    if size < 1024:
+        return f"{size} B"
+    value = float(size)
+    for unit in ("KiB", "MiB", "GiB"):
+        value /= 1024
+        if value < 1024:
+            return f"{value:.1f} {unit}"
+    return f"{value:.1f} TiB"

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# flatpaks-run: run flatpaks from this checkout, in a virtualenv of its own.
+#
+# The development path. `install.sh` is the other one and they are deliberately
+# different: the installer builds a wheel and installs it, so what it places is
+# a copy, while this installs the checkout as editable, so an edit here is live
+# the next time you run it. Use this while working on flatpaks; use the installer
+# to put it on the system.
+#
+# The venv lives in .venv beside this script, which both .gitignore files cover.
+
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VENV_DIR="${REPO_DIR}/.venv"
+
+# `-x bin/flatpaks` rather than `-d .venv`: a venv whose creation was interrupted
+# is a directory with no entry point in it, and treating that as ready is how
+# this script used to fail with an unreadable python traceback instead of
+# rebuilding. Checked on every run, so a half-made venv self-heals.
+if [ ! -x "${VENV_DIR}/bin/flatpaks" ]; then
+    if [ -d "${VENV_DIR}" ]; then
+        echo "flatpaks-run: ${VENV_DIR} is incomplete; rebuilding it" >&2
+        rm -rf "${VENV_DIR}"
+    fi
+
+    if command -v uv >/dev/null 2>&1; then
+        uv venv "${VENV_DIR}"
+        uv pip install --python "${VENV_DIR}/bin/python" -e "${REPO_DIR}"
+    else
+        if ! python3 -m venv "${VENV_DIR}" 2>/dev/null; then
+            rm -rf "${VENV_DIR}"
+            # Debian splits venv out of python3, so this is the common failure
+            # and it has a one-line fix. Falling back to the system interpreter
+            # if it happens to have the dependencies keeps the checkout runnable
+            # on a box where that package is missing.
+            if python3 -c 'import textual, rich, pydantic, tomli_w' 2>/dev/null; then
+                echo "flatpaks-run: no python3-venv; running against system python" >&2
+                export PYTHONPATH="${REPO_DIR}:${PYTHONPATH:-}"
+                exec python3 -m flatpaks "$@"
+            fi
+            echo "flatpaks-run: could not create a virtualenv." >&2
+            echo "  sudo apt install python3-venv" >&2
+            exit 1
+        fi
+        "${VENV_DIR}/bin/pip" install --quiet --upgrade pip
+        "${VENV_DIR}/bin/pip" install --quiet -e "${REPO_DIR}"
+    fi
+fi
+
+exec "${VENV_DIR}/bin/flatpaks" "$@"

@@ -791,12 +791,12 @@ async def test_leaving_the_wizard_writes_nothing(bare, answer):
 def wizard_drop(tmp_path, monkeypatch) -> Path:
     """Where a session started from the wizard would write.
 
-    Autouse, and not optional: `AgentService` otherwise answers from
-    `$XDG_DATA_HOME`, so a wizard test would read -- and `prepare` would write
-    -- the drop belonging to the box the suite runs on.
+    The default is `<root>/devpods-agent/out`, already inside the suite's tmp
+    root; it is moved beside it anyway so a test can name the drop without
+    knowing which root fixture built the app.
     """
     where = tmp_path / "wizard-drop"
-    monkeypatch.setattr("devpods.services.agent.agent_out_dir", lambda: where)
+    monkeypatch.setattr("devpods.services.agent.drop_root", lambda env_dir: where)
     return where
 
 

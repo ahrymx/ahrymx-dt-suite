@@ -232,6 +232,7 @@ Measured against **838**.
 
     mounts.py: the gate counts entries rather than files              1 failure
     mounts.py: a home of mountpoints is reported as holding items      1
+    mounts.py: devpods' own is listed                            1 (308)
 
 Asked whether the credential mounts still mount with a persistent home. They
 do, and the mount order is tested in `test_plan.py` -- but the runtime creates
@@ -248,6 +249,11 @@ and one disabled button, and the page has exactly one test that puts a home in
 that state. The reason they are worth having at all is that neither is visible
 -- the refusal is a correct-looking sentence about a real count, which is the
 same shape as the `available()` defect above it.
+
+The rows marked `(308)` were measured in the devpods-agent restriction round
+against the six files that import what they mutate (`test_agent`,
+`test_agent_service`, `test_ui_agent`, `test_ui_containerfile`,
+`test_ui_launch`, `test_ui_mounts`: 308 passing, under xdist).
 """
 
 from __future__ import annotations
@@ -1317,3 +1323,15 @@ async def test_seeding_makes_the_directory_when_it_is_the_first_to_ask(root):
         await press_button(app, pilot, "#btn-home-seed")
         assert home_of(root).is_dir()
         assert engine.seeds
+
+
+async def test_the_reserved_environment_is_not_on_the_mounts_page(root_with_agent):
+    """A session's mounts are `plan.session_mounts`; nothing here would reach it."""
+    app = an_app(root_with_agent)
+    app.selected_env = "devpods-agent"
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        table = view.query_one("#table-environments", DataTable)
+        names = [str(table.get_row_at(i)[0]) for i in range(table.row_count)]
+        assert not any("devpods-agent" in name for name in names)
+        assert view._selected_env().name != "devpods-agent"

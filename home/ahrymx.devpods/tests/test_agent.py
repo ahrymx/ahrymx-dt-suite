@@ -48,6 +48,9 @@ reach.
     agent.py: the brief does not say there is no podman in here 1
     agent.py: the brief does not quote the block it protects    1
     agent.py: the brief is the same for a new environment       1
+    agent.py (core): ordinary keeps devpods' own                 4 (308)
+    agent.py (core): pinned keeps the file's base                2 (308)
+    agent.py (core): agent_recipe renders the unpinned spec      1 (308)
 
 **The eight is the right shape for this module.** `a revision is taken as
 written` is the one mistake the whole feature would be a hole without, and it
@@ -90,6 +93,11 @@ constant was first written as a plain f-string, where a trailing backslash is
 Python's own line continuation: the `RUN` arrived as one long line with every
 backslash eaten, which still looks like a Containerfile and still builds.
 The row is here because the diff of that mistake is invisible.
+
+The rows marked `(308)` were measured in the devpods-agent restriction round
+against the six files that import what they mutate (`test_agent`,
+`test_agent_service`, `test_ui_agent`, `test_ui_containerfile`,
+`test_ui_launch`, `test_ui_mounts`: 308 passing, under xdist).
 """
 
 from __future__ import annotations
@@ -617,3 +625,26 @@ def test_nothing_in_this_module_touches_the_disk(tmp_path: Path, spec):
     brief_text(SessionBrief(target="env-a", block=render(spec)))
     agent_recipe(spec)
     assert not base.exists()
+
+
+def test_pinned_fixes_the_base_and_leaves_the_record_alone():
+    from devpods.core.agent import pinned
+    from devpods.core.models import DEFAULT_BASE_IMAGE
+
+    spec = agent_spec()
+    spec.base = "ubuntu:24.04"
+    spec.apt_packages = ["ripgrep"]
+    fixed = pinned(spec)
+    assert fixed.base == DEFAULT_BASE_IMAGE
+    assert fixed.apt_packages == ["ripgrep"]
+    assert spec.base == "ubuntu:24.04"
+
+
+def test_ordinary_leaves_out_only_devpods_own(root_with_agent):
+    from devpods.core.agent import AGENT_ENV_NAME, ordinary
+    from devpods.services.discovery import DiscoveryService
+
+    every = DiscoveryService(root_with_agent).environments()
+    names = [env.name for env in ordinary(every)]
+    assert AGENT_ENV_NAME not in names
+    assert len(names) == len(every) - 1

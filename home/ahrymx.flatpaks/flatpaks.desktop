@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Flatpak Permissions (flatpaks)
+GenericName=Flatpak Permissions
+Comment=Edit Flatpak app permissions and review updates
+Exec=foot --app-id=flatpaks -T "flatpaks" -e flatpaks
+Icon=utilities-terminal
+Terminal=false
+Type=Application
+Categories=System;Settings;
+StartupNotify=true

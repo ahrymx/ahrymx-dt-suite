@@ -169,7 +169,7 @@ def root(tmp_path, monkeypatch) -> Path:
 
 @pytest.fixture
 def agent_base(tmp_path) -> Path:
-    """The drop root an `AgentService` is handed instead of `$XDG_DATA_HOME`.
+    """The drop root an `AgentService` is handed instead of `<root>/devpods-agent/out`.
 
     Not created: the service makes it when a session is prepared, and a test
     that found it already there could not tell that it does.

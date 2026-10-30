@@ -1,0 +1,18 @@
+
+Freedesktop Platform - Runtime platform for applications
+
+          ID: org.freedesktop.Platform
+         Ref: runtime/org.freedesktop.Platform/x86_64/23.08
+        Arch: x86_64
+      Branch: 23.08
+     Version: 23.08.12
+     License: GPL-2.0+
+      Origin: flathub
+    Download: 35.2 MB
+   Installed: 520.7 MB
+
+      Commit: aa11bb22cc33
+     Subject: Update to 23.08.12
+        Date: 2024-02-01 09:00:00 +0000
+ End-of-life: org.freedesktop.Platform 23.08 is no longer receiving fixes and security updates. Please update to a supported runtime version.
+End-of-life-rebase: runtime/org.freedesktop.Platform/x86_64/24.08

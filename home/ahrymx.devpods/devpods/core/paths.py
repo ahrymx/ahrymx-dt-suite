@@ -63,32 +63,19 @@ def containerfile_in(env_dir: Path) -> Path | None:
     return None
 
 
-#: devpods' own directory at runtime -- not an environment's, and not the
-#: installer's --app-dir, which can be a system path the user running the app
-#: cannot write to. `cli._crash_log_dir()` derives the same answer for the same
-#: reason, and the generated launcher in install.sh derives it a third time.
-DATA_DIR_NAME = "devpods"
-AGENT_DIR_NAME = "agent"
+#: The agent's drop, inside the agent environment's own directory beside its
+#: `workspaces/` and `home/`. See `drop_root`.
 DROP_DIR_NAME = "out"
 
 
-def data_dir() -> Path:
-    """`$XDG_DATA_HOME/devpods`, or `~/.local/share/devpods`."""
-    base = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
-    return Path(base) / DATA_DIR_NAME
-
-
-def agent_dir() -> Path:
-    """Everything the agent environment needs that is not the environment."""
-    return data_dir() / AGENT_DIR_NAME
-
-
-def agent_out_dir() -> Path:
+def drop_root(env_dir: Path) -> Path:
     """The drop: where a session writes, and the only place devpods reads it.
 
-    **Outside the containers root**, which is the whole point. The root is
-    mounted read-only so a session cannot reach past a recipe into the files
-    beside it, which means the one writable path has to be somewhere else --
-    and devpods already owns this directory at runtime.
+    Takes the environment directory, as `home_dir` does, because the drop is
+    one more thing the agent environment keeps beside its recipe. It sits
+    *inside* the containers root, which is mounted read-only into a session at
+    `/envs`; the writable `/out` mount is a second, narrower mount of this one
+    directory, and its relabel reaches nothing but the drop -- no workspace is
+    under it.
     """
-    return agent_dir() / DROP_DIR_NAME
+    return env_dir / DROP_DIR_NAME

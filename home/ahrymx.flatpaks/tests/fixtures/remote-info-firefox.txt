@@ -1,0 +1,20 @@
+
+Firefox - Fast, Private & Safe Web Browser
+
+          ID: org.mozilla.firefox
+         Ref: app/org.mozilla.firefox/x86_64/stable
+        Arch: x86_64
+      Branch: stable
+     Version: 121.0
+     License: MPL-2.0
+      Origin: flathub
+  Collection: org.flathub.Stable
+    Download: 98.1 MB
+   Installed: 254.3 MB
+     Runtime: org.freedesktop.Platform/x86_64/23.08
+         Sdk: org.freedesktop.Sdk/x86_64/23.08
+
+      Commit: 5f2c6a0d9e3b
+      Parent: 81b7c3e4f5a6
+     Subject: Update to 121.0
+        Date: 2023-12-19 14:02:11 +0000

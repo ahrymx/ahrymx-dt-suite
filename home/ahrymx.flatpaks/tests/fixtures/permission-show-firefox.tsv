@@ -1,0 +1,5 @@
+notifications	notification	org.mozilla.firefox	yes	0x00
+background	background	org.mozilla.firefox	no	0x00
+location	location	org.mozilla.firefox	EXACT,1698000000	0x00
+devices	camera	org.mozilla.firefox	maybe	0x00
+screenshot	screenshot	com.example.Notes	yes	0x00

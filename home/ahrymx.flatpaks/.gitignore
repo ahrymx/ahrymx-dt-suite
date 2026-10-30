@@ -1,0 +1,15 @@
+# The root .gitignore already covers all of this. This copy exists because an
+# installable package has to be independently safe to build in: `flatpaks-run`
+# creates .venv here and `install.sh` builds a wheel here, and neither may
+# reach a commit from a checkout of this directory alone.
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.venv/
+*.tmp

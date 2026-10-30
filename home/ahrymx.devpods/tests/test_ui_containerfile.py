@@ -253,6 +253,14 @@ question. Measured against **623** -- the suite with the width test in it.
 
     answers.py: the package field shares the row with its label  1 failure
     answers.py: the package count waits for the save             1
+    containerfile.py: the editor door stays for devpods' own     1 (308)
+    containerfile.py: Edit/Write block stay for devpods' own     1 (308)
+    containerfile.py: an old recipe reads as current             1 (308)
+    containerfile.py: Re-render writes nothing                   1 (308)
+    containerfile.py: answers not told the base is fixed         1 (308)
+    answers.py: the fixed base is not what is saved              1 (308)
+    env_list.py: the reserved environment is listed like any other 1 (308)
+    env_list.py: the mark replaces the name instead of following it 1 (308)
 
 The width is a fact about the question and not about the card: the base and the
 container user have a fixed set or a short word for an answer, so they sit in
@@ -263,6 +271,18 @@ of a list scrolls out of sight while the end of it is still being typed. The
 test anchors the field to the count line under it, which is the body's own
 width, because "wider than the user box" would also pass a box one column
 wider.
+
+The two `env_list.py` rows came from `test_ui_launch.py` (round 6, measured
+against 770) when Launch stopped listing devpods' own environment, and were
+re-measured here. The second is the one worth reading: `add_row(...,
+key=env.name)` keys on the real name, so a NAME column that *replaced* the name
+with the mark would still select correctly -- it would just stop saying which
+environment is devpods' own.
+
+The rows marked `(308)` were measured in the devpods-agent restriction round
+against the six files that import what they mutate (`test_agent`,
+`test_agent_service`, `test_ui_agent`, `test_ui_containerfile`,
+`test_ui_launch`, `test_ui_mounts`: 308 passing, under xdist).
 """
 
 from __future__ import annotations
@@ -271,7 +291,7 @@ from pathlib import Path
 
 import tomllib
 from fake_podman import CannedPodman
-from textual.widgets import Button, Input, Label, Select, Static, TextArea
+from textual.widgets import Button, DataTable, Input, Label, Select, Static, TextArea
 from ui_helpers import (
     answer_dialog,
     choose_env,
@@ -281,6 +301,7 @@ from ui_helpers import (
     wait_built,
 )
 
+from devpods.core.agent import AGENT_ENV_NAME, agent_recipe, agent_spec
 from devpods.core.containerfile import (
     MARKER_CLOSE,
     MARKER_OPEN,
@@ -289,7 +310,7 @@ from devpods.core.containerfile import (
     render,
     splice,
 )
-from devpods.core.models import EnvironmentSpec, Outcome
+from devpods.core.models import DEFAULT_BASE_IMAGE, EnvironmentSpec, Outcome
 from devpods.ui.app import DevpodsApp
 from devpods.ui.dialogs.answers import AnswersDialog
 from devpods.ui.widgets.env_list import EnvironmentList
@@ -1390,3 +1411,70 @@ async def test_a_collapsed_file_card_is_one_row_again(root):
         card.collapsed = True
         await pilot.pause()
         assert card.region.height == 2
+
+
+# -- devpods' own environment -------------------------------------------------
+
+
+def agent_app(root_with_agent) -> DevpodsApp:
+    app = an_app(root_with_agent)
+    app.selected_env = AGENT_ENV_NAME
+    return app
+
+
+async def test_the_reserved_environment_is_listed_as_devpods_own(root_with_agent):
+    """Decision 1's "marked in the lists", on the one list page that still has it.
+
+    The mark is on the NAME column rather than a column of its own, and the row
+    is still keyed on the real name, which is what `Chosen.name_chosen` reads.
+    """
+    app = an_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        table = view.query_one("#table-environments", DataTable)
+        names = [str(table.get_row_at(i)[0]) for i in range(table.row_count)]
+        assert f"{AGENT_ENV_NAME} (devpods' own)" in names
+
+
+async def test_devpods_own_recipe_offers_answers_and_rerender_only(root_with_agent):
+    """No Edit, no Adopt, no Write block, no door out to an editor."""
+    app = agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        for gone in ("#btn-recipe-edit", "#btn-recipe-external", "#btn-block-write",
+                     "#btn-block-adopt"):
+            assert len(view.query(gone)) == 0, gone
+        assert len(view.query("#btn-answers-open")) == 1
+        # Current, so there is nothing to re-render.
+        assert view.query_one("#btn-agent-rerender", Button).disabled
+        assert not view.query_one("#editor-recipe", TextArea).can_focus
+
+
+async def test_an_out_of_date_recipe_says_so_and_rerender_puts_devpods_back(root_with_agent):
+    recipe = root_with_agent / AGENT_ENV_NAME / "Containerfile"
+    recipe.write_text(recipe.read_text(encoding="utf-8") + "RUN echo mine\n", encoding="utf-8")
+    app = agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        view = await wait_built(app, pilot)
+        assert any("out of date" in str(label.render()) for label in view.query(Label))
+        await press_button(app, pilot, "#btn-agent-rerender")
+        await wait_built(app, pilot)
+        assert recipe.read_text(encoding="utf-8") == agent_recipe(agent_spec())
+
+
+async def test_the_answers_window_fixes_devpods_own_base(root_with_agent):
+    """The base is drawn, not offered, and a save writes the default whatever was there."""
+    toml = root_with_agent / AGENT_ENV_NAME / "devpods.toml"
+    toml.write_text(
+        toml.read_text(encoding="utf-8").replace(DEFAULT_BASE_IMAGE, "ubuntu:24.04"),
+        encoding="utf-8",
+    )
+    app = agent_app(root_with_agent)
+    async with app.run_test(size=SIZE) as pilot:
+        await wait_built(app, pilot)
+        screen = await open_dialog(app, pilot, "#btn-answers-open")
+        assert len(screen.query("#select-answers-base")) == 0
+        assert DEFAULT_BASE_IMAGE in str(screen.query_one("#answers-fixed-base", Label).render())
+        await answer_dialog(app, pilot, "#btn-answers-save")
+        await wait_built(app, pilot)
+        assert tomllib.loads(toml.read_text(encoding="utf-8"))["base"] == DEFAULT_BASE_IMAGE
