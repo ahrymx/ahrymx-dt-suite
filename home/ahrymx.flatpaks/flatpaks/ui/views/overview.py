@@ -3,12 +3,19 @@
 In effect means after every layer -- metadata, the global overrides, the app's
 own -- because a permission an app asks for and your override revokes is not
 one it holds, and one you granted it is. Broad grants (see core/permissions.py)
-are tagged, and the filter shows only those.
+are tagged, and so are changed ones: held by at least one app whose own
+metadata does not ask for it. That is the form's `▌` mark, by the same rule
+(`effective.baseline`): what the app gets against what it shipped with. The
+filter shows either kind alone.
 
-Highlighting a row redraws the card under the table in place, without reading
-flatpak again: the table is built from one pass over every app, and a cursor
-move should not repeat it. Each app in that card is a button that opens it on
-the Apps page.
+Highlighting a row redraws the "Held by" card beside the table in place,
+without reading flatpak again: the table is built from one pass over every app,
+and a cursor move should not repeat it. Each app in that card is a one-row chip
+that opens it on the Apps page. The two cards sit side by side, and stack when
+the page is narrower than `STACK_BELOW`: the table needs its width more than
+the list does. The table's columns are fitted to its width (Permission takes
+what the fixed ones leave), so a narrow page crops a long path rather than
+pushing Group, Apps and Tag off the edge.
 """
 
 from __future__ import annotations
@@ -21,17 +28,25 @@ from textual.containers import Horizontal, Vertical
 from textual.widgets import Button, DataTable, Label, Select
 
 from flatpaks.core.context import parse_context
-from flatpaks.core.effective import Grant, effective, grants
+from flatpaks.core.effective import Grant, baseline, effective, grants
 from flatpaks.core.models import InstalledApp
 from flatpaks.services.flatpak import FlatpakService
 from flatpaks.services.overrides import OverrideStore
 from flatpaks.ui.format import NO_FLATPAK
 from flatpaks.ui.views.base import FlatpaksView
+from flatpaks.ui.widgets.fitted_table import FittedTable
 from flatpaks.ui.widgets.status_card import StatusCard
 
 ALL = "all"
 BROAD = "broad"
-BROAD_TAG = "broad"
+CHANGED = "changed"
+#: The page width, in cells, under which "Held by" goes below the table: the
+#: table needs about 75 to show every column with a readable Permission, and
+#: "Held by" takes 35 beside it.
+STACK_BELOW = 110
+#: The fixed columns, and the floor under Permission.
+FIXED_COLUMNS = [("group", "Group", 11), ("apps", "Apps", 4), ("tag", "Tag", 14)]
+PERMISSION_MIN = 20
 
 
 @dataclass
@@ -43,10 +58,20 @@ class Holding:
     #: The apps for which it is broad. Usually all of them or none; `x11` is
     #: the exception, broad only where the app has no Wayland socket.
     broad_for: set[str] = field(default_factory=set)
+    #: The apps that hold it without their metadata asking for it.
+    changed_for: set[str] = field(default_factory=set)
 
     @property
     def broad(self) -> bool:
         return bool(self.broad_for)
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.changed_for)
+
+    @property
+    def tags(self) -> str:
+        return ", ".join(t for t, on in ((BROAD, self.broad), (CHANGED, self.changed)) if on)
 
 
 def holdings(flatpak: FlatpakService, overrides: OverrideStore) -> list[Holding]:
@@ -55,11 +80,15 @@ def holdings(flatpak: FlatpakService, overrides: OverrideStore) -> list[Holding]
     table: dict[str, Holding] = {}
     for app in apps:
         text, _ = flatpak.metadata(app)
-        for grant in grants(effective(overrides.layers(app, parse_context(text or "")))):
+        layers = overrides.layers(app, parse_context(text or ""))
+        shipped = {g.id for g in grants(baseline(layers))}
+        for grant in grants(effective(layers)):
             holding = table.setdefault(grant.id, Holding(grant))
             holding.apps.append(app)
             if grant.broad:
                 holding.broad_for.add(app.key)
+            if grant.id not in shipped:
+                holding.changed_for.add(app.key)
     return sorted(table.values(), key=lambda h: (not h.broad, -len(h.apps), h.grant.id))
 
 
@@ -82,46 +111,69 @@ class OverviewView(FlatpaksView):
                 yield Label(NO_FLATPAK, classes="field-warning")
             return
         self._holdings = holdings(self.flatpak, self.overrides)
-        self._shown = [h for h in self._holdings if self._filter == ALL or h.broad]
+        self._shown = [
+            h for h in self._holdings
+            if self._filter == ALL or (h.broad if self._filter == BROAD else h.changed)
+        ]
         apps, _ = self.flatpak.apps()
-        with StatusCard("Permissions in effect", id="card-overview"):
-            broad = sum(1 for h in self._holdings if h.broad)
-            yield Label(
-                f"{len(self._holdings)} permissions held across {len(apps)} apps; "
-                f"{broad} of them broad.",
-                id="overview-summary",
-                classes="field-hint",
-            )
-            with Horizontal(classes="actions-row"):
-                yield Select(
-                    [("All permissions", ALL), ("Broad only", BROAD)],
-                    value=self._filter,
-                    allow_blank=False,
-                    id="select-overview-filter",
+        with Horizontal(id="overview-columns"):
+            with StatusCard("Permissions in effect", id="card-overview"):
+                broad = sum(1 for h in self._holdings if h.broad)
+                changed = sum(1 for h in self._holdings if h.changed)
+                yield Label(
+                    f"{len(self._holdings)} permissions held across {len(apps)} apps; "
+                    f"{broad} of them broad, {changed} changed by overrides.",
+                    id="overview-summary",
+                    classes="field-hint",
                 )
-            yield DataTable(id="table-permissions", cursor_type="row", zebra_stripes=True)
-        with StatusCard("Held by", id="card-overview-apps"):
-            yield Vertical(id="overview-apps")
+                with Horizontal(classes="actions-row"):
+                    yield Select(
+                        [("All permissions", ALL), ("Broad only", BROAD), ("Changed by overrides", CHANGED)],
+                        value=self._filter,
+                        allow_blank=False,
+                        id="select-overview-filter",
+                    )
+                yield FittedTable(self._fill_table, id="table-permissions", cursor_type="row", zebra_stripes=True)
+            with StatusCard("Held by", id="card-overview-apps"):
+                yield Vertical(id="overview-apps")
 
     def after_build(self) -> None:
+        self._stack()
+        self._fill_table()
+        self._draw_apps()
+
+    def _fill_table(self) -> None:
         try:
             table = self.query_one("#table-permissions", DataTable)
         except Exception:
             return
+        # Each column pads one cell either side; one more for the scrollbar.
+        rest = table.size.width - sum(w for _, _, w in FIXED_COLUMNS) - 2 * (len(FIXED_COLUMNS) + 1) - 2
         with self.prevent(DataTable.RowHighlighted):
-            table.add_columns("Permission", "Group", "Apps", "Tag")
+            table.clear(columns=True)
+            for key, title, width in [("permission", "Permission", max(PERMISSION_MIN, rest))] + FIXED_COLUMNS:
+                table.add_column(title, width=width, key=key)
             for holding in self._shown:
                 table.add_row(
                     holding.grant.label,
                     holding.grant.group,
                     str(len(holding.apps)),
-                    BROAD_TAG if holding.broad else "",
+                    holding.tags,
                     key=holding.grant.id,
                 )
             ids = [h.grant.id for h in self._shown]
             if self._cursor in ids:
                 table.move_cursor(row=ids.index(self._cursor))
-        self._draw_apps()
+
+    def on_resize(self) -> None:
+        self._stack()
+
+    def _stack(self) -> None:
+        try:
+            columns = self.query_one("#overview-columns", Horizontal)
+        except Exception:
+            return
+        columns.set_class(0 < self.size.width < STACK_BELOW, "-stacked")
 
     def _current(self) -> Holding | None:
         if not self._shown:
@@ -145,16 +197,22 @@ class OverviewView(FlatpaksView):
         widgets = [Label(f"{holding.grant.label} · {holding.grant.id}", classes="field-hint")]
         if holding.broad and len(holding.broad_for) < len(holding.apps):
             widgets.append(Label("⚠ marks the apps for which it is broad.", classes="field-hint"))
-        row = Horizontal(classes="actions-row")
+        # A fresh parent per draw: `remove_children` has not finished when the
+        # new chips mount, and ids are unique per parent, so chips mounted
+        # straight into `box` would collide with the ones on their way out.
+        chips = Vertical(classes="chip-list")
         buttons = []
         for index, app in enumerate(holding.apps):
             button_id = f"btn-open-app-{index}"
             self._open[button_id] = app.key
-            mark = " ⚠" if app.key in holding.broad_for else ""
-            buttons.append(Button(f"{app.label}{mark}", id=button_id, classes="chip"))
-        widgets.append(row)
+            # The mark leads: a name too long for the column is clipped at its end.
+            mark = "⚠ " if app.key in holding.broad_for else ""
+            chip = Button(f"{mark}{app.label}", id=button_id, classes="chip")
+            chip.tooltip = f"{app.label} · {app.app_id} -- open it on Apps"
+            buttons.append(chip)
+        widgets.append(chips)
         box.mount_all(widgets)
-        row.mount_all(buttons)
+        chips.mount_all(buttons)
 
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:
         if event.data_table.id != "table-permissions" or event.row_key is None:

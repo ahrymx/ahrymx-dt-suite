@@ -18,16 +18,24 @@ doesn't have:
   end-of-life notice, the release notes when the remote publishes AppStream,
   and **the permissions the update would add or remove**. That comes from
   comparing the installed metadata with the new commit's, before anything is
-  installed. `flatpak update` doesn't show you that.
+  installed. `flatpak update` doesn't show you that. **Check permissions**
+  asks that of every app update at once, in the background, and fills the
+  table's Permissions column: `—` for no change, `+2 −1`, and `⚠` when an
+  added grant is broad. It runs only when you press it, because each row is a
+  round trip to the remote. The installation shows after a name only when
+  both installations have updates waiting.
 - **Global Settings** is the same form over Flatpak's own global override,
   `~/.local/share/flatpak/overrides/global`. That's the file
   `flatpak override --user` writes when no app is named. It applies to every
   app, including ones installed later. An app's own override still wins over
-  it. The line at the top names the apps it changes right now.
+  it. The line at the top counts the apps it changes right now, and the
+  folded card under it names them; each name opens the app on Apps.
 - **Overview** has one row per permission in effect, with the apps that hold
-  it. Broad grants (`host`, `home`, all devices, the session or system bus,
-  `devel`, X11 without Wayland) are tagged, and a filter shows only those.
-  Each app is a button that opens it on Apps.
+  it beside the table (below it on a narrow page). Broad grants (`host`,
+  `home`, all devices, the session or system bus, `devel`, X11 without
+  Wayland) are tagged, and so are changed ones: held by an app whose own
+  metadata doesn't ask for it, the same rule as the form's marks. The filter
+  shows either kind alone. Each app opens it on Apps.
 
 **The form is tabbed by category**, the same on Apps and Global Settings. The
 tabs are pills in the header, where devpods puts its pages; pressing one changes
@@ -130,8 +138,8 @@ The keys:
 On Apps and Global Settings the numbered buttons are Save, Discard and
 Reset. Save on Apps writes the override file, then each portal answer you
 changed, one `permission-set` or `permission-remove` apiece. A portal that
-fails is named in its own notice and doesn't undo the file. On Upgrades they're Update selected, Update all (user) and Update all
-(system). Updates stream into a log card, one installation per command, as
+fails is named in its own notice and doesn't undo the file. On Upgrades they're Update selected, Check permissions, Update all (user)
+and Update all (system). Updates stream into a log card, one installation per command, as
 `flatpak update --user|--system -y --noninteractive [ref]`. A system update may
 still ask polkit for a password. That prompt comes from flatpak, not from
 flatpaks.
@@ -276,7 +284,7 @@ captured. `tests/fixtures/README.md` says so, and gives the commands to capture
 real ones.
 
 Every test file's docstring carries a measured mutant table: each mutant
-planted, the whole suite run, the file restored. 165 rows across 14 files, from 126 distinct
+planted, the whole suite run, the file restored. 203 rows across 14 files, from 159 distinct
 mutants: a mutant that fails tests in several files is a row in each. Every
 one is caught but one, an equivalent mutant that its row explains. 11 rows read
 `0 -> n`: mutants that once survived, each caught by the test written
@@ -297,7 +305,8 @@ flatpaks/
              overrides.py    read both directories, write the user one: backup, atomic
              appstream.py    release notes from the remote's catalogue on disk
   ui/        views/          apps, upgrades, global_settings, overview
-             widgets/        app_list, permission_form (shared by Apps and Global Settings)
+             widgets/        app_list, permission_form (shared by Apps and Global Settings),
+                             fitted_table (columns sized to the page, again on every resize)
 ```
 
 The chrome is copied from devpods rather than imported, because each package

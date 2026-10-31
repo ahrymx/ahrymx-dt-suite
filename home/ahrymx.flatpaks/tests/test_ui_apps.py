@@ -1,32 +1,32 @@
 """The Apps page: the list of apps, the three-state form, Save, Discard and Reset.
 
-Mutants planted one at a time, the whole suite run under xdist (161 passing),
+Mutants planted one at a time, the whole suite run under xdist (175 passing),
 the file restored, the failures in this file recorded. A mutant that
 fails tests in several files is listed in each. `0 -> n` was a survivor
 until the test that now catches it was written.
 
-    app.py: brackets not to form                                       2
+    app.py: / reaches no page                                          1
     app.py: a No in the confirm still goes ahead                       2
+    app.py: brackets not to form                                       2
     app.py: pill not lit                                               3
     app.py: pill not routed                                            2
     app.py: r and q count no unsaved edits                             2
-    app.py: / reaches no page                                          1
-    app_list.py: the filter loses the highlighted app                  0 -> 1
-    app_list.py: an empty installation keeps its heading               2
-    app_list.py: the filter is case-sensitive                          1
-    app_list.py: the filter ignores the app id                         1
-    app_list.py: no edit mark                                          1
     app_list.py: a wrapped name is not indented                        2
+    app_list.py: an empty installation keeps its heading               2
+    app_list.py: no edit mark                                          1
     app_list.py: system apps under User                                43
+    app_list.py: the filter ignores the app id                         1
+    app_list.py: the filter is case-sensitive                          1
+    app_list.py: the filter loses the highlighted app                  0 -> 1
+    apps.py: Apps reports no unsaved edits                             4
+    apps.py: Enter in the filter keeps focus there                     0 -> 1
+    apps.py: Escape leaves the filter text                             0 -> 1
+    apps.py: a jump from Overview drops a draft unasked                1
     apps.py: apps failures silent                                      1
     apps.py: apps forgets tab                                          2
     apps.py: apps no portals saved                                     2
     apps.py: apps no tab passed                                        2
-    apps.py: Apps reports no unsaved edits                             4
-    apps.py: Escape leaves the filter text                             0 -> 1
-    apps.py: a jump from Overview drops a draft unasked                1
     apps.py: keeping a draft leaves the jump's app selected            1
-    apps.py: Enter in the filter keeps focus there                     0 -> 1
     apps.py: switching apps discards unasked                           1
     base.py: a return visit rebuilds over a draft                      1
     context.py: rw written with its suffix                             1
@@ -40,10 +40,10 @@ until the test that now catches it was written.
     flatpak.py: read failure ignored                                   1
     flatpak.py: remove→set                                             1
     flatpak.py: system apps sort first                                 16
-    flatpaks.tcss: border not important                                2
     flatpaks.tcss: buttons 3 tall                                      2
     flatpaks.tcss: row padding back                                    1
     flatpaks.tcss: tab pills unpadded lost                             1
+    flatpaks.tcss: the KeybindButton border is not important           2
     keyfile.py: a new key goes first in its group                      2
     overrides.py: save writes to the system directory                  3
     permission_form.py: ../ allowed in a path                          1
@@ -54,7 +54,6 @@ until the test that now catches it was written.
     permission_form.py: discard keeps portals                          0 -> 1
     permission_form.py: form portal changes all                        16
     permission_form.py: form tab not tracked                           2
-    permission_form.py: the hint names the app's own metadata          1
     permission_form.py: inherited lines never marked                   0 -> 1
     permission_form.py: legend back                                    1
     permission_form.py: marked against saved, not the draft            1
@@ -71,6 +70,7 @@ until the test that now catches it was written.
     permission_form.py: tab not restored                               2
     permission_form.py: table not refreshed                            1
     permission_form.py: the cycle skips revoke                         4
+    permission_form.py: the hint names the app's own metadata          1
     permission_form.py: width not fitted                               2
     portals.py: changes all keys                                       16
     portals.py: kept→default                                           1

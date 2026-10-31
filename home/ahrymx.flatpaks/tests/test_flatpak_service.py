@@ -5,7 +5,7 @@ the column splitting, the per-installation loop and the cache are the real
 code. The door itself (`_run`, `_probe`, `stream`) is tested by patching
 `subprocess` underneath it, which the conftest's net would otherwise refuse.
 
-Mutants planted one at a time, the whole suite run under xdist (161 passing),
+Mutants planted one at a time, the whole suite run under xdist (175 passing),
 the file restored, the failures in this file recorded. A mutant that
 fails tests in several files is listed in each. `0 -> n` was a survivor
 until the test that now catches it was written.

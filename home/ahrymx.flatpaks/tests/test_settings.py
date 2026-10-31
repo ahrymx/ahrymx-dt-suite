@@ -1,6 +1,6 @@
 """flatpaks' own answers: the last app chosen, the theme, the drawer.
 
-Mutants planted one at a time, the whole suite run under xdist (161 passing),
+Mutants planted one at a time, the whole suite run under xdist (175 passing),
 the file restored, the failures in this file recorded. A mutant that
 fails tests in several files is listed in each. `0 -> n` was a survivor
 until the test that now catches it was written.

@@ -257,13 +257,6 @@ class PermissionForm(Vertical):
         if self.draft_portals is not None or self._portal_reason:
             with StatusCard("Portals", id="card-perm-portals"):
                 yield from self._portals()
-        elif self._global:
-            with StatusCard("Portals", id="card-perm-portals"):
-                yield Label(
-                    "Portal answers are kept per app, in the permission store, which has no "
-                    "global answer. Set them on the app's own Overview.",
-                    classes="field-hint",
-                )
         with StatusCard("Environment", id="card-perm-environment"):
             yield from self._environment()
         kept = [f"{key}: {item}" for key, items in self.draft.extra.items() for item in items]

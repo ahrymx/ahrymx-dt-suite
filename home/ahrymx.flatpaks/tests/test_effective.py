@@ -3,7 +3,7 @@
 The layer order is flatpak's (`flatpak_dir_load_deployed`): system overrides
 for a system-installed app only, user overrides for every app.
 
-Mutants planted one at a time, the whole suite run under xdist (161 passing),
+Mutants planted one at a time, the whole suite run under xdist (175 passing),
 the file restored, the failures in this file recorded. A mutant that
 fails tests in several files is listed in each. `0 -> n` was a survivor
 until the test that now catches it was written.

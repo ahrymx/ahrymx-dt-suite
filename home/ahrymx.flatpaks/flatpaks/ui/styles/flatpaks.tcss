@@ -714,13 +714,81 @@ DataTable > .datatable--cursor {
 
 /* -- Chips: a button that is a state rather than an act --------------------- */
 
-/* Narrower than a `Button` wants to be: a chip is as wide as the word in it.
-   The Overview's apps are chips. */
-.chip {
-    min-width: 6;
-    height: 3;
-    padding: 0 1;
-    margin-right: 1;
+/* An app you can open: one row, no border, tinted like a numbered button. The
+   Overview's "Held by" and Global's "Apps it changes" are chips. A three-row
+   bordered button made sixteen apps a wall; a chip is a line.
+
+   No `!important`, unlike `KeybindButton`: `Button.chip` has the same
+   specificity as `Button:hover` above and comes after it, so it wins on order
+   (a mutant that dropped `!important` here changed nothing). Moved above
+   `Button:hover`, a hovered chip would draw a border, which on one row is
+   all there is room for: the label would vanish under the pointer. */
+Button.chip {
+    height: 1;
+    min-width: 0;
+    width: auto;
+    padding: 0;
+    margin: 0 0 0 0;
+    border: none;
+    background: $surface-lighten-1;
+    color: $text;
+    content-align: left middle;
+    text-align: left;
+}
+
+Button.chip:hover {
+    background: $surface-lighten-2;
+}
+
+Button.chip:focus {
+    background: $primary 40%;
+    color: $text;
+}
+
+/* Overview's "Held by" is a narrow column: one chip to a line, the column's
+   width. A name too long for it is clipped, and the tooltip has it whole. */
+.chip-list {
+    height: auto;
+}
+
+.chip-list Button.chip {
+    width: 1fr;
+    margin-bottom: 1;
+}
+
+/* Global's "Apps it changes" is the page's width: chips as wide as their
+   names, wrapping onto the next line like a numbered button row. */
+.chip-row {
+    layout: wrap;
+    height: auto;
+}
+
+.chip-row Button.chip {
+    margin: 0 2 1 0;
+}
+
+/* Overview: the table and "Held by" side by side, stacked on a narrow page
+   (the class is set from the page's width; see overview.py STACK_BELOW). */
+#overview-columns {
+    height: auto;
+}
+
+#overview-columns > #card-overview {
+    width: 1fr;
+}
+
+#overview-columns > #card-overview-apps {
+    width: 34;
+    margin-left: 1;
+}
+
+#overview-columns.-stacked {
+    layout: vertical;
+}
+
+#overview-columns.-stacked > #card-overview-apps {
+    width: 1fr;
+    margin-left: 0;
 }
 
 /* -- Dialogs ---------------------------------------------------------------- */

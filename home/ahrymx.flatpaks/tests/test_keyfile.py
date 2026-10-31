@@ -5,7 +5,7 @@ no edit comes back byte for byte. Everything this tool writes goes through
 this module, and an override file is the user's -- a comment they left in it,
 or a group flatpak added after this was written, must survive a Save.
 
-Mutants planted one at a time, the whole suite run under xdist (161 passing),
+Mutants planted one at a time, the whole suite run under xdist (175 passing),
 the file restored, the failures in this file recorded. A mutant that
 fails tests in several files is listed in each. `0 -> n` was a survivor
 until the test that now catches it was written.

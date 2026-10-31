@@ -3,7 +3,7 @@
 The merge rules are flatpak's own, read from `common/flatpak-context.c`; the
 tests name the function each one comes from.
 
-Mutants planted one at a time, the whole suite run under xdist (161 passing),
+Mutants planted one at a time, the whole suite run under xdist (175 passing),
 the file restored, the failures in this file recorded. A mutant that
 fails tests in several files is listed in each. `0 -> n` was a survivor
 until the test that now catches it was written.
