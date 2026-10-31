@@ -276,7 +276,13 @@ captured. `tests/fixtures/README.md` says so, and gives the commands to capture
 real ones.
 
 Every test file's docstring carries a measured mutant table: each mutant
-planted, the whole suite run, the file restored. MUTANT_SUMMARY
+planted, the whole suite run, the file restored. 165 rows across 14 files, from 126 distinct
+mutants: a mutant that fails tests in several files is a row in each. Every
+one is caught but one, an equivalent mutant that its row explains. 11 rows read
+`0 -> n`: mutants that once survived, each caught by the test written
+for it. The sweep runs on copies of the package, so a sweep that is stopped part
+way can't leave a mutant in the tree. `check.sh`'s header holds its own
+table: 17 mutants, each one error.
 
 ## How it is put together
 

@@ -5,7 +5,18 @@ the column splitting, the per-installation loop and the cache are the real
 code. The door itself (`_run`, `_probe`, `stream`) is tested by patching
 `subprocess` underneath it, which the conftest's net would otherwise refuse.
 
-Mutants planted: (filled in after measurement)
+Mutants planted one at a time, the whole suite run under xdist (161 passing),
+the file restored, the failures in this file recorded. A mutant that
+fails tests in several files is listed in each. `0 -> n` was a survivor
+until the test that now catches it was written.
+
+    flatpak.py: metadata is not cached                                 1
+    flatpak.py: short rows are not padded                              0 -> 1
+    flatpak.py: stream keeps stdin open                                1
+    flatpak.py: system apps sort first                                 2
+    flatpak.py: the probe's version is the first word                  1
+    flatpak.py: update drops --noninteractive                          1
+    flatpak.py: updates ask the user installation only                 2
 """
 
 from __future__ import annotations
@@ -40,6 +51,12 @@ def test_an_empty_version_column_does_not_shift_the_rest():
     assert notes.version == ""
     assert notes.branch == "stable"
     assert notes.installation == USER
+
+
+def test_a_row_short_of_columns_reads_the_rest_as_empty():
+    # An older flatpak, or a column it has no value for, ends the line early.
+    [app] = parse_apps("org.example.Short\tShort\t1.0\n")
+    assert (app.app_id, app.name, app.version, app.origin) == ("org.example.Short", "Short", "1.0", "")
 
 
 def test_the_list_asks_for_apps_and_the_columns_it_reads():

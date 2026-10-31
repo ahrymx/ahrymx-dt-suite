@@ -1,6 +1,17 @@
 """The override store: user writes only, a backup before every change, atomic.
 
-Mutants planted: (filled in after measurement)
+Mutants planted one at a time, the whole suite run under xdist (161 passing),
+the file restored, the failures in this file recorded. A mutant that
+fails tests in several files is listed in each. `0 -> n` was a survivor
+until the test that now catches it was written.
+
+    effective.py: the app override sits under the global one           1
+    overrides.py: a bad name is accepted                               0  (equivalent: save() asks text(), which refuses the same name a line later)
+    overrides.py: a second backup in one second overwrites the first   1
+    overrides.py: an emptied file is written empty                     1
+    overrides.py: an unchanged save rewrites                           1
+    overrides.py: no backup before a write                             2
+    overrides.py: save writes to the system directory                  5
 """
 
 from __future__ import annotations

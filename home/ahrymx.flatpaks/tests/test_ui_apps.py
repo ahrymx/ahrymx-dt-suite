@@ -1,6 +1,85 @@
 """The Apps page: the list of apps, the three-state form, Save, Discard and Reset.
 
-Mutants planted: (filled in after measurement)
+Mutants planted one at a time, the whole suite run under xdist (161 passing),
+the file restored, the failures in this file recorded. A mutant that
+fails tests in several files is listed in each. `0 -> n` was a survivor
+until the test that now catches it was written.
+
+    app.py: brackets not to form                                       2
+    app.py: a No in the confirm still goes ahead                       2
+    app.py: pill not lit                                               3
+    app.py: pill not routed                                            2
+    app.py: r and q count no unsaved edits                             2
+    app.py: / reaches no page                                          1
+    app_list.py: the filter loses the highlighted app                  0 -> 1
+    app_list.py: an empty installation keeps its heading               2
+    app_list.py: the filter is case-sensitive                          1
+    app_list.py: the filter ignores the app id                         1
+    app_list.py: no edit mark                                          1
+    app_list.py: a wrapped name is not indented                        2
+    app_list.py: system apps under User                                43
+    apps.py: apps failures silent                                      1
+    apps.py: apps forgets tab                                          2
+    apps.py: apps no portals saved                                     2
+    apps.py: apps no tab passed                                        2
+    apps.py: Apps reports no unsaved edits                             4
+    apps.py: Escape leaves the filter text                             0 -> 1
+    apps.py: a jump from Overview drops a draft unasked                1
+    apps.py: keeping a draft leaves the jump's app selected            1
+    apps.py: Enter in the filter keeps focus there                     0 -> 1
+    apps.py: switching apps discards unasked                           1
+    base.py: a return visit rebuilds over a draft                      1
+    context.py: rw written with its suffix                             1
+    context.py: unset variables skip unset-environment                 1
+    effective.py: baseline is always empty                             3
+    effective.py: persistent never departs                             1
+    effective.py: revoked toggles count as grants                      1
+    effective.py: the app override sits under the global one           4
+    effective.py: toggles compared by what the file says               2
+    flatpak.py: failures dropped                                       1
+    flatpak.py: read failure ignored                                   1
+    flatpak.py: remove→set                                             1
+    flatpak.py: system apps sort first                                 16
+    flatpaks.tcss: border not important                                2
+    flatpaks.tcss: buttons 3 tall                                      2
+    flatpaks.tcss: row padding back                                    1
+    flatpaks.tcss: tab pills unpadded lost                             1
+    keyfile.py: a new key goes first in its group                      2
+    overrides.py: save writes to the system directory                  3
+    permission_form.py: ../ allowed in a path                          1
+    permission_form.py: a relative path allowed                        1
+    permission_form.py: added inverted                                 1
+    permission_form.py: an edit does not re-mark                       1
+    permission_form.py: an undotted bus name allowed                   1
+    permission_form.py: discard keeps portals                          0 -> 1
+    permission_form.py: form portal changes all                        16
+    permission_form.py: form tab not tracked                           2
+    permission_form.py: the hint names the app's own metadata          1
+    permission_form.py: inherited lines never marked                   0 -> 1
+    permission_form.py: legend back                                    1
+    permission_form.py: marked against saved, not the draft            1
+    permission_form.py: no resize refill                               0 -> 1
+    permission_form.py: no toggle card                                 1
+    permission_form.py: persistent changes not counted                 2
+    permission_form.py: portal mark inverted                           1
+    permission_form.py: portal not counted                             3
+    permission_form.py: portal select ignored                          3
+    permission_form.py: removed rows dropped                           1
+    permission_form.py: show_tab no message                            4
+    permission_form.py: source first layer                             1
+    permission_form.py: step ignores delta                             1
+    permission_form.py: tab not restored                               2
+    permission_form.py: table not refreshed                            1
+    permission_form.py: the cycle skips revoke                         4
+    permission_form.py: width not fitted                               2
+    portals.py: changes all keys                                       16
+    portals.py: kept→default                                           1
+    portals.py: other app kept                                         1
+    subcat_ribbon.py: crumb on tabbed page                             1
+    subcat_ribbon.py: lit class -active                                3
+    subcat_ribbon.py: mark_tab lights all                              2
+    subcat_ribbon.py: ribbon pill posts nothing                        2
+    subcat_ribbon.py: tab groups never hidden                          1
 """
 
 from __future__ import annotations
@@ -674,8 +753,23 @@ async def test_the_filter_narrows_keeps_the_cursor_and_escape_clears_it(make_app
         await pilot.pause()
         assert apps.keys() == ["system/org.gimp.GIMP"] and _prompts(view)[0] == "System (1)"
         assert apps.highlighted_key() == "system/org.gimp.GIMP"
+        view.query_one("#input-app-filter", Input).value = ""
+        await pilot.pause()
+        apps.move_to("user/com.example.Notes")
+        view.query_one("#input-app-filter", Input).value = "o"  # still matches, and is not first
+        await pilot.pause()
+        assert apps.keys()[0] != "user/com.example.Notes"
+        assert apps.highlighted_key() == "user/com.example.Notes"
+        view.query_one("#input-app-filter", Input).value = "notes"
+        await pilot.pause()
+        assert len(apps.keys()) == 1
+        view.query_one("#input-app-filter", Input).focus()
+        await pilot.press("enter")  # Enter hands the cursor to the list
+        assert apps.has_focus
+        view.query_one("#input-app-filter", Input).focus()
         await pilot.press("escape")
         await pilot.pause()
+        assert view.query_one("#input-app-filter", Input).value == ""
         assert len(apps.keys()) == 3 and apps.has_focus
 
 
@@ -754,6 +848,9 @@ async def test_a_jump_from_the_overview_asks_and_keeping_puts_the_app_back(make_
         await answer_dialog(app, pilot, "#btn-dialog-yes")
         await wait_built(app, pilot, "apps")
         assert card_titles(view)[0] == "GNU Image Manipulation Program" and view.unsaved() == 0
+        app.select_app("user/org.mozilla.firefox")  # and Firefox's draft really went
+        await wait_built(app, pilot, "apps")
+        assert card_titles(view)[0] == "Firefox" and view.unsaved() == 0
 
 
 async def test_a_toggle_hint_names_only_a_layer_other_than_the_app(make_app, user_overrides):

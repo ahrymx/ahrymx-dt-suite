@@ -1,6 +1,17 @@
 """Overview: permissions in effect, the broad tag, the filter and the jump.
 
-Mutants planted: (filled in after measurement)
+Mutants planted one at a time, the whole suite run under xdist (161 passing),
+the file restored, the failures in this file recorded. A mutant that
+fails tests in several files is listed in each. `0 -> n` was a survivor
+until the test that now catches it was written.
+
+    app_list.py: system apps under User                                1
+    effective.py: x11 never broad                                      5
+    flatpak.py: system apps sort first                                 3
+    overview.py: a chip does not open the app                          1
+    overview.py: broad not sorted first                                4
+    overview.py: chips not marked                                      2
+    overview.py: the filter ignored                                    1
 """
 
 from __future__ import annotations

@@ -3,7 +3,14 @@
 The catalogue in `fixtures/appstream.xml` is hand-written, not captured; see
 fixtures/README.md.
 
-Mutants planted: (filled in after measurement)
+Mutants planted one at a time, the whole suite run under xdist (161 passing),
+the file restored, the failures in this file recorded. A mutant that
+fails tests in several files is listed in each. `0 -> n` was a survivor
+until the test that now catches it was written.
+
+    appstream.py: no cap on releases                                   1
+    appstream.py: notes run past the installed version                 1
+    appstream.py: the installation does not pick the base              1
 """
 
 from __future__ import annotations

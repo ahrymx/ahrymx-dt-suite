@@ -3,7 +3,19 @@
 The merge rules are flatpak's own, read from `common/flatpak-context.c`; the
 tests name the function each one comes from.
 
-Mutants planted: (filled in after measurement)
+Mutants planted one at a time, the whole suite run under xdist (161 passing),
+the file restored, the failures in this file recorded. A mutant that
+fails tests in several files is listed in each. `0 -> n` was a survivor
+until the test that now catches it was written.
+
+    context.py: !host:reset read as a plain revoke                     2
+    context.py: :create read as unknown                                1
+    context.py: merge ignores host:reset                               1
+    context.py: persistent paths replace instead of accumulating       1
+    context.py: rw written with its suffix                             1
+    context.py: unchanged lists are rewritten                          1
+    context.py: unset variables skip unset-environment                 1
+    keyfile.py: a new key goes first in its group                      2
 """
 
 from __future__ import annotations

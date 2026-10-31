@@ -1,6 +1,14 @@
 """The shell: the four menu rows, the keys, the engine label, and the jump.
 
-Mutants planted: (filled in after measurement)
+Mutants planted one at a time, the whole suite run under xdist (161 passing),
+the file restored, the failures in this file recorded. A mutant that
+fails tests in several files is listed in each. `0 -> n` was a survivor
+until the test that now catches it was written.
+
+    app.py: the chosen app is not remembered                           1
+    app_list.py: system apps under User                                4
+    permission_form.py: form portal changes all                        1
+    portals.py: changes all keys                                       1
 """
 
 from __future__ import annotations

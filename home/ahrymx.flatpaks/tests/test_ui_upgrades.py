@@ -1,6 +1,21 @@
 """Upgrades: the table, the details read on a choice, and the update argv.
 
-Mutants planted: (filled in after measurement)
+Mutants planted one at a time, the whole suite run under xdist (161 passing),
+the file restored, the failures in this file recorded. A mutant that
+fails tests in several files is listed in each. `0 -> n` was a survivor
+until the test that now catches it was written.
+
+    appstream.py: notes run past the installed version                 1
+    context.py: rw written with its suffix                             1
+    effective.py: diff reports nothing removed                         1
+    flatpak.py: update drops --noninteractive                          2
+    flatpak.py: updates ask the user installation only                 5
+    permissions.py: home is not broad                                  1
+    upgrades.py: EOL not shown                                         1
+    upgrades.py: details re-read every choice                          1
+    upgrades.py: no permission diff for apps                           2
+    upgrades.py: update all (system) asks user                         1
+    upgrades.py: update selected sends no ref                          1
 """
 
 from __future__ import annotations

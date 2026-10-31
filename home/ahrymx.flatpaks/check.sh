@@ -19,7 +19,23 @@
 #
 #   mutant                                              result
 #   --------------------------------------------------  ----------------------
-#   (filled in after measurement)
+#   pyproject loses its packages.find include           1 error(s)
+#   package-data stops covering .tcss                   1 error(s)
+#   MANIFEST.in stops covering .tcss                    1 error(s)
+#   a brace removed from the stylesheet                 1 error(s)
+#   a module stops compiling                            1 error(s)
+#   a .txt file under flatpaks/                         1 error(s)
+#   the entry point names a missing function            1 error(s)
+#   install.sh loses a marker definition                1 error(s)
+#   a write_file call drops its marker                  1 error(s)
+#   the desktop file loses its marker                   1 error(s)
+#   a second module imports subprocess                  1 error(s)
+#   the flatpak service loses its door                  1 error(s)
+#   a page re-reads on a set_interval                   1 error(s)
+#   a test file loses its mutant table                  1 error(s)
+#   the fixtures README stops saying "not captured"     1 error(s)
+#   the autouse net loses its autouse                   1 error(s)
+#   the autouse net stops patching Popen                1 error(s)
 #
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR" || exit 1

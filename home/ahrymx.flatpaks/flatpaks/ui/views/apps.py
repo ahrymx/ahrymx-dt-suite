@@ -226,16 +226,8 @@ class AppsView(FlatpaksView):
                 confirm_label="Discard",
                 destructive=True,
             ),
-            lambda yes: self._discard_and_rebuild() if yes else self.app.select_app(chosen.key),
+            lambda yes: self.rebuild() if yes else self.app.select_app(chosen.key),
         )
-
-    def _discard_and_rebuild(self) -> None:
-        form = self._form()
-        if form is not None:
-            form.draft = form.saved.copy()
-            if form.saved_portals is not None:
-                form.draft_portals = form.saved_portals.copy()
-        self.rebuild()
 
     def unsaved(self) -> int:
         return self._form_changes()

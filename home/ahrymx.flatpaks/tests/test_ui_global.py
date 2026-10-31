@@ -1,6 +1,22 @@
 """Global Settings: the form over `overrides/global`, and who it changes.
 
-Mutants planted: (filled in after measurement)
+Mutants planted one at a time, the whole suite run under xdist (161 passing),
+the file restored, the failures in this file recorded. A mutant that
+fails tests in several files is listed in each. `0 -> n` was a survivor
+until the test that now catches it was written.
+
+    app.py: pill not routed                                            1
+    effective.py: revoked toggles count as grants                      2
+    effective.py: the app override sits under the global one           1
+    effective.py: toggles compared by what the file says               1
+    flatpak.py: system apps sort first                                 1
+    global_settings.py: global has portals                             1
+    global_settings.py: the affects line ignores the user global       2
+    overrides.py: save writes to the system directory                  1
+    permission_form.py: global rows say default                        1
+    permission_form.py: the cycle skips revoke                         1
+    subcat_ribbon.py: ribbon pill posts nothing                        1
+    subcat_ribbon.py: tab groups never hidden                          1
 """
 
 from __future__ import annotations

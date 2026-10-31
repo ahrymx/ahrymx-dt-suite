@@ -4,7 +4,20 @@ The vocabulary is xdg-desktop-portal's (`xdp-permissions.c`, `location.c`,
 `gamemode.c`); `fixtures/permission-show-firefox.tsv` is hand-written, not
 captured; see fixtures/README.md.
 
-Mutants planted: (filled in after measurement)
+Mutants planted one at a time, the whole suite run under xdist (161 passing),
+the file restored, the failures in this file recorded. A mutant that
+fails tests in several files is listed in each. `0 -> n` was a survivor
+until the test that now catches it was written.
+
+    flatpak.py: failures dropped                                       1
+    flatpak.py: read failure ignored                                   1
+    flatpak.py: remove→set                                             1
+    portals.py: changes all keys                                       1
+    portals.py: gamemode any no                                        1
+    portals.py: kept→default                                           1
+    portals.py: location NONE                                          1
+    portals.py: other app kept                                         1
+    portals.py: unknown portal kept                                    1
 """
 
 from __future__ import annotations
