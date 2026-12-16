@@ -9,13 +9,40 @@ tells you what to install by hand rather than guessing — see
 [Adding a distribution](#adding-a-distribution).
 
 ```sh
-git clone <this repo> && cd linux_configs_n_scripts
+git clone https://github.com/ahrymx/ahrymx-dt-suite.git && cd ahrymx-dt-suite
 ./bootstrap                     # pick from a checklist
 ./bootstrap --list              # what is here and what it needs
 ./bootstrap --dry-run --all     # the whole plan, writing nothing
 ./bootstrap --all               # do it
 ./bootstrap --status            # what is on this machine already
 ```
+
+**No git yet?** A fresh Debian install has `curl` but not always `git`. Fetch
+the whole repo as one archive and run `bootstrap` from inside it:
+
+```sh
+curl -fsSL https://github.com/ahrymx/ahrymx-dt-suite/archive/refs/heads/main.tar.gz | tar -xz
+cd ahrymx-dt-suite-main
+./bootstrap
+```
+
+Two things to know about it:
+
+- **Download the archive, never `bootstrap` alone.** `bootstrap` loads
+  everything from `lib/` beside it, so a lone copy fetched with
+  `curl -O …/bootstrap`, or piped into `curl … | bash`, has nothing to load and
+  stops with "is not inside a checkout of this repo".
+- **The archive is a snapshot, not a clone.** It has no `.git`, so there is no
+  `git pull` later, and some packages (yazi, wf-record-yad) install as links
+  into the folder they were run from, so it cannot just be deleted. To move to
+  a clone once `git` is installed (`sudo apt install git`): run
+  `./bootstrap --uninstall --all` inside `ahrymx-dt-suite-main`, delete it,
+  then clone and run `./bootstrap` from the clone. Uninstall only removes
+  files that are still ours, so anything you edited stays.
+
+The archive is only downloadable while the GitHub repo is public. While it is
+private, use `git clone git@github.com:ahrymx/ahrymx-dt-suite.git` with an SSH
+key, or copy the folder over and run `sync` before unplugging the stick.
 
 Run with no arguments it draws a checklist: every package grouped by scope
 and area, with the ones that need root unticked and marked, a line saying

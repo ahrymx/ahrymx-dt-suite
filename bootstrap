@@ -2,7 +2,7 @@
 #
 # bootstrap -- bring a machine to this repo's userspace setup.
 #
-#   git clone <this repo> && cd linux_configs_n_scripts && ./bootstrap --all
+#   git clone https://github.com/ahrymx/ahrymx-dt-suite.git && cd ahrymx-dt-suite && ./bootstrap --all
 #
 # Reads <scope>/<pkg>/package.meta, orders packages by scope and then by their
 # declared `needs`, and delegates to each package's own install.sh. Every
