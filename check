@@ -34,7 +34,16 @@
 
 set -uo pipefail
 
-HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The checkout this script lives in, through any symlink: started as a link
+# from somewhere on $PATH, the link's own directory has no lib/ next to it, and
+# every library function then fails one by one as "command not found".
+HERE="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
+if [ ! -f "$HERE/lib/common.sh" ]; then
+    printf 'error: %s is not inside a checkout of this repo (no lib/common.sh beside it)\n' \
+        "${BASH_SOURCE[0]}" >&2
+    printf '       run it from the clone, or symlink to it rather than copying it\n' >&2
+    exit 1
+fi
 cd -- "$HERE" || exit 1
 
 # shellcheck source-path=SCRIPTDIR

@@ -32,7 +32,16 @@
 
 set -uo pipefail
 
-HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+# The checkout this script lives in, through any symlink: started as a link
+# from somewhere on $PATH, the link's own directory has no lib/ next to it, and
+# every library function then fails one by one as "command not found".
+HERE="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
+if [ ! -f "$HERE/lib/common.sh" ]; then
+    printf 'error: %s is not inside a checkout of this repo (no lib/common.sh beside it)\n' \
+        "${BASH_SOURCE[0]}" >&2
+    printf '       run it from the clone, or symlink to it rather than copying it\n' >&2
+    exit 1
+fi
 
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=lib/common.sh
@@ -43,6 +52,23 @@ HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/lib/pkgmgr.sh"
 # shellcheck source=lib/menu.sh
 . "$HERE/lib/menu.sh"
+
+# One function from each file, asked for by name. A library file that is there
+# but empty or cut short -- a copy off a USB stick pulled before it finished
+# writing -- sources without a word, and the run then dies at the first call
+# into it as "pkg_detect: command not found", which names a function rather
+# than the file that is broken.
+lib_broken=""
+for lib_probe in common.sh:say meta.sh:meta_load pkgmgr.sh:pkg_detect menu.sh:menu_run; do
+    declare -F "${lib_probe#*:}" >/dev/null || lib_broken="$lib_broken lib/${lib_probe%%:*}"
+done
+if [ -n "$lib_broken" ]; then
+    printf 'error: these files in %s did not load:%s\n' "$HERE" "$lib_broken" >&2
+    printf '       they are missing, unreadable, empty or cut short. Compare their\n' >&2
+    printf '       sizes with the repo, or run git status there, and copy them again.\n' >&2
+    exit 1
+fi
+unset lib_broken lib_probe
 
 # Overridable only so lib/tests can point this at a scratch tree of fake
 # packages; a real run always uses the scopes next to this script. (META_ROOTS,

@@ -34,6 +34,10 @@
 #    1  stop a bad name forcing the inconclusive exit code
 #    1  drop the state word from --list
 #    1  remove the missing-installer guard
+#    2  resolve bootstrap's own directory without following the symlink
+#    2  drop bootstrap's no-lib/ guard (the symlinked run still passes; the
+#       stray copy runs on into "command not found")
+#    2  drop the check that each lib file defined its functions
 #
 # Deliberately no `set -e`: every check runs, so one failure does not hide the
 # rest.
@@ -319,6 +323,51 @@ has "real package, one destination gone: names it" "applications/wf-record-yad.d
 real_install --uninstall
 bs_real --status wf-record-yad
 is "real package, after uninstall: not installed" 1 "$RC"
+
+#============================================================================
+# Started through a symlink, or as a stray copy
+#
+# bootstrap and ./check find lib/ beside themselves. Through a symlink on
+# $PATH that used to mean the link's own directory: every source line failed,
+# and the first two calls died as "pkg_detect: command not found" and
+# "menu_run: command not found". The link is followed now, and a copy with no
+# checkout around it stops with one sentence instead.
+#============================================================================
+
+mkdir -p "$SCRATCH/onpath"
+for script in bootstrap check; do
+    ln -s "$REPO/$script" "$SCRATCH/onpath/$script"
+    cp "$REPO/$script" "$SCRATCH/onpath/$script-copy"
+done
+
+OUT="$("$SCRATCH/onpath/bootstrap" --list --no-deps 2>&1)"; RC=$?
+is "bootstrap through a symlink runs" 0 "$RC"
+has "bootstrap through a symlink finds the real checkout" "Packages in $REPO"
+hasnt "bootstrap through a symlink has every function" "command not found"
+
+OUT="$("$SCRATCH/onpath/check" --list 2>&1)"; RC=$?
+is "check through a symlink runs" 0 "$RC"
+hasnt "check through a symlink has every function" "command not found"
+
+for script in bootstrap check; do
+    OUT="$("$SCRATCH/onpath/$script-copy" --list 2>&1)"; RC=$?
+    is "a stray copy of $script stops" 1 "$RC"
+    has "a stray copy of $script says why" "is not inside a checkout of this repo"
+    hasnt "a stray copy of $script stops before calling anything" "command not found"
+done
+
+# A checkout whose lib/ is there but whose files came across empty -- a copy
+# off a USB stick pulled before it finished writing. Sourcing an empty file is
+# silent, so the guard above passes and the run used to die at the first call
+# into it, naming a function instead of the file.
+mkdir -p "$SCRATCH/emptylib"
+cp -r "$REPO/bootstrap" "$REPO/lib" "$SCRATCH/emptylib/"
+: > "$SCRATCH/emptylib/lib/pkgmgr.sh"
+: > "$SCRATCH/emptylib/lib/menu.sh"
+OUT="$("$SCRATCH/emptylib/bootstrap" --list 2>&1)"; RC=$?
+is "a checkout with empty lib files stops" 1 "$RC"
+has "it names the files that did not load" "did not load: lib/pkgmgr.sh lib/menu.sh"
+hasnt "it stops before calling into them" "command not found"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
