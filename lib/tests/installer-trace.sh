@@ -187,9 +187,11 @@ configure() {
         ahrymx.waybar)
             SUPPORTS_STATUS=1
             OTHER_MODE_ARGS=(--link)
-            INSTALL_ARGS=(--target "$base/config/waybar" --bin-dir "$base/bin")
-            UNINSTALL_ARGS=(--uninstall --target "$base/config/waybar" --bin-dir "$base/bin")
-            TRACE_DIRS=("$base/config" "$base/bin")
+            INSTALL_ARGS=(--target "$base/config/waybar" --bin-dir "$base/bin" \
+                          --font-dir "$base/data/fonts")
+            UNINSTALL_ARGS=(--uninstall --target "$base/config/waybar" --bin-dir "$base/bin" \
+                            --font-dir "$base/data/fonts")
+            TRACE_DIRS=("$base/config" "$base/bin" "$base/data")
             SEED_REAL="$base/config/waybar/style.css"
             SEED_FOREIGN="$base/bin/settuings-launch"
             # The generated config: written by a heredoc, not by lib_place,

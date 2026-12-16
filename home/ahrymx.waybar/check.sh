@@ -10,6 +10,8 @@
 # Proved to bite -- each of these was planted, the script went red, and the
 # file was put back:
 #   - style.css left with an unclosed block
+#   - an icon in config.jsonc the vendored font does not have (U+F5000)
+#   - "Symbols Nerd Font" taken out of style.css's font-family
 #
 set -uo pipefail
 
@@ -197,6 +199,50 @@ if [ -s "style.css" ]; then
     fi
 else
     bad "style.css is empty"
+fi
+
+# ------------------------------------------------------------------------------
+head_ "Icon font"
+# ------------------------------------------------------------------------------
+# The icons are private-use code points, so a glyph the vendored font lacks is
+# an empty box on the bar and nothing anywhere else says so. That is how a
+# fresh machine came up with no network, battery or power icons: the bar was
+# drawn from a font only the author's machine had.
+FONT="fonts/SymbolsNerdFont-Regular.ttf"
+chk_file "$FONT"
+chk_file fonts/LICENSE-nerd-fonts
+
+if grep -q '"Symbols Nerd Font"' style.css; then
+    ok "style.css names Symbols Nerd Font"
+else
+    bad "style.css does not name \"Symbols Nerd Font\" in its font-family"
+fi
+
+if ! command -v fc-query >/dev/null 2>&1; then
+    skip "fc-query is not installed (fontconfig); glyph coverage not checked"
+elif ! command -v python3 >/dev/null 2>&1; then
+    skip "python3 is not installed; glyph coverage not checked"
+elif [ -f "$FONT" ]; then
+    # Every private-use character in what the bar draws, minus those the font
+    # maps. fc-query prints the charset as hex ranges: "e000-e00a f0001 ...".
+    uncovered="$(fc-query -f '%{charset}' "$FONT" | python3 -I -c '
+import sys, pathlib
+have = set()
+for r in sys.stdin.read().split():
+    a, _, b = r.partition("-")
+    have.update(range(int(a, 16), int(b or a, 16) + 1))
+files = ["config.jsonc", "style.css", *sorted(map(str, pathlib.Path("scripts").glob("*.py")))]
+for name in files:
+    for ch in sorted(set(pathlib.Path(name).read_text(encoding="utf-8"))):
+        o = ord(ch)
+        if (0xE000 <= o <= 0xF8FF or o >= 0xF0000) and o not in have:
+            print("U+%04X in %s" % (o, name))
+')"
+    if [ -n "$uncovered" ]; then
+        bad "icons the vendored font does not have: $(tr '\n' ';' <<< "$uncovered")"
+    else
+        ok "every icon on the bar is in $FONT"
+    fi
 fi
 
 # ------------------------------------------------------------------------------

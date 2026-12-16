@@ -3,7 +3,7 @@ area: desktop
 summary: Floating pill status bar for sway, wired to settuings
 surface: wayland
 needs: ahrymx.settuings ahrymx.wf-record-yad
-deps: waybar python3 fonts-font-awesome
+deps: waybar python3 fonts-jetbrains-mono fonts-font-awesome
 deps-optional: lm-sensors jq pulseaudio-utils
 install: install.sh
 uninstall-args: --uninstall

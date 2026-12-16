@@ -72,6 +72,7 @@ edit in the checkout and reload is the unusual case, not the normal one; pass
 ./install.sh --uninstall  remove files/links created by this script
 ./install.sh --target DIR install into custom directory
 ./install.sh --bin-dir DIR install launcher into custom bin dir
+./install.sh --font-dir DIR install the icon font into custom font dir
 ./install.sh --copy       copy configs (the default; here for symmetry)
 ./install.sh --status     report whether each destination is installed
 ./install.sh --payload    list what this package would place
@@ -100,7 +101,17 @@ edit in the checkout and reload is the unusual case, not the normal one; pass
 ~/.local/bin/waybar-clock              dynamic clock and recording timer module
 ~/.local/bin/waybar-bluetooth          bluetooth drawer devices module
 ~/.local/bin/waybar-removable-drives   removable USB and LUKS drive manager module
+~/.local/share/fonts/SymbolsNerdFont-Regular.ttf   the bar's icons (see below)
 ```
+
+**The icon font is shipped with the package.** Nearly every icon on the bar —
+network, battery, power, the tray, bluetooth, the clock — is a Nerd Fonts
+Material Design glyph, at code points from U+F0000 up. Debian packages no Nerd
+Font, and `fonts-font-awesome` has none of these, so without it a fresh machine
+draws empty boxes. `fonts/SymbolsNerdFont-Regular.ttf` is the symbols-only font
+from Nerd Fonts v3.4.0 (MIT, `fonts/LICENSE-nerd-fonts`); the installer places
+it and refreshes the font cache, and `./check.sh` fails if the bar ever uses an
+icon the font does not have.
 
 `~/.config/waybar/settuings.jsonc` is **not** in that list and never will be: it
 is yours, and no installer here writes or removes it. SettUings writes it;
@@ -124,10 +135,13 @@ by `lib/tests/test_waybar_asset_paths.sh`, and the root README explains it.
 
 ```bash
 sudo apt update
-sudo apt install waybar fonts-font-awesome fonts-firacode
+sudo apt install waybar fonts-jetbrains-mono fonts-font-awesome
 ```
 
-`waybar` is required; nothing displays without it. The installer also reports
+`waybar` is required; nothing displays without it. `fonts-jetbrains-mono` is the
+bar's text font, which its widths are measured against. The icon font is not
+an apt package at all; the installer places it (see
+[What it places](#what-it-places)). The installer also reports
 these as missing if they are not there, and the bar degrades module by module
 rather than failing: `wf-record-yad` (its own package in this repo),
 `settuings` (likewise), `sensors` from `lm-sensors`, and `jq`.

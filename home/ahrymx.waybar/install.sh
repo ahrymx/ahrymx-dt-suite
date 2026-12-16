@@ -53,6 +53,7 @@ LIB_REPLACE_OWNED_LINKS=1
 
 target=""
 bin_dir="${HOME}/.local/bin"
+font_dir="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
 reset_config=0
 
 usage() {
@@ -65,6 +66,7 @@ usage() {
 	  ./install.sh --uninstall  remove files/links created by this script
 	  ./install.sh --target DIR install into custom directory
 	  ./install.sh --bin-dir DIR install launcher into custom bin dir
+	  ./install.sh --font-dir DIR install the icon font into custom font dir
 	  ./install.sh --copy       copy configs (the default; here for symmetry)
 	  ./install.sh --status     report whether each destination is installed
 	  ./install.sh --payload    list what this package would place
@@ -88,6 +90,8 @@ while [ $# -gt 0 ]; do
         --target=*)  target="${1#*=}" ;;
         --bin-dir)   bin_dir="${2-}"; [ -n "$bin_dir" ] || die "--bin-dir needs a directory"; shift ;;
         --bin-dir=*) bin_dir="${1#*=}" ;;
+        --font-dir)   font_dir="${2-}"; [ -n "$font_dir" ] || die "--font-dir needs a directory"; shift ;;
+        --font-dir=*) font_dir="${1#*=}" ;;
         --reset-config) reset_config=1 ;;
         -h|--help)   usage; exit 0 ;;
         *)           printf 'unknown option: %s\n\n' "$1" >&2; usage >&2; exit 2 ;;
@@ -151,9 +155,29 @@ PAYLOAD=(
     "file|$SCRIPTS_SRC/removable-drives.py|$bin_dir/waybar-removable-drives"
 
     "legacy|$SCRIPTS_SRC/cpu-sensors.py|$target/scripts/cpu-sensors.sh"
+
+    # Nearly every icon on the bar is a Nerd Fonts Material Design glyph
+    # (U+F0000 and up). Debian packages no Nerd Font, and fonts-font-awesome
+    # has none of them, so a fresh machine drew empty boxes for the network,
+    # battery, power and tray modules. The symbols-only font is vendored
+    # (MIT, fonts/LICENSE-nerd-fonts) so the bar is whole offline too;
+    # check.sh proves it covers every glyph the bar uses.
+    "file|$REPO/fonts/SymbolsNerdFont-Regular.ttf|$font_dir/SymbolsNerdFont-Regular.ttf"
 )
 
 lib_payload_modes ahrymx.waybar
+
+# fontconfig caches what is in each font directory; a running waybar only sees
+# the icon font after the cache knows about it. Absent fc-cache is not an
+# error: fontconfig rescans on its own, just not straight away. Silent, and
+# skipped under --dry-run, so a transcript reads the same on a host without
+# fontconfig -- the golden traces would otherwise depend on the machine.
+refresh_fonts() {
+    [ "$LIB_DRY" -eq 0 ] || return 0
+    if command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f -- "$font_dir" >/dev/null 2>&1 || true
+    fi
+}
 
 # ==============================================================================
 # Uninstall Mode
@@ -161,6 +185,7 @@ lib_payload_modes ahrymx.waybar
 if [ "$LIB_UNINSTALL" -eq 1 ]; then
     say "Uninstalling Waybar taskbar configs linked from $REPO..."
     lib_payload_remove
+    refresh_fonts
     lib_report_removal
     exit 0
 fi
@@ -172,8 +197,10 @@ say "Installing Waybar taskbar to $target (mode: $LIB_MODE)..."
 run mkdir -p -- "$target"
 run mkdir -p -- "$target/scripts"
 run mkdir -p -- "$bin_dir"
+run mkdir -p -- "$font_dir"
 
 lib_payload_install
+refresh_fonts
 
 # The payload places the files; these are the ones that have to be executable
 # afterwards.

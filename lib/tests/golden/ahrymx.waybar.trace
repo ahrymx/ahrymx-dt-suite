@@ -5,6 +5,7 @@ PACKAGE ahrymx.waybar
       would: mkdir -p -- @SCRATCH@/clean/config/waybar
       would: mkdir -p -- @SCRATCH@/clean/config/waybar/scripts
       would: mkdir -p -- @SCRATCH@/clean/bin
+      would: mkdir -p -- @SCRATCH@/clean/data/fonts
       copying @REPO@/home/ahrymx.waybar/config.jsonc -> @SCRATCH@/clean/config/waybar/config.base.jsonc
       would: cp -R -- @REPO@/home/ahrymx.waybar/config.jsonc @SCRATCH@/clean/config/waybar/config.base.jsonc
       copying @REPO@/home/ahrymx.waybar/style.css -> @SCRATCH@/clean/config/waybar/style.css
@@ -39,6 +40,8 @@ PACKAGE ahrymx.waybar
       would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/removable-drives.py @SCRATCH@/clean/config/waybar/scripts/removable-drives.py
       copying @REPO@/home/ahrymx.waybar/scripts/removable-drives.py -> @SCRATCH@/clean/bin/waybar-removable-drives
       would: cp -R -- @REPO@/home/ahrymx.waybar/scripts/removable-drives.py @SCRATCH@/clean/bin/waybar-removable-drives
+      copying @REPO@/home/ahrymx.waybar/fonts/SymbolsNerdFont-Regular.ttf -> @SCRATCH@/clean/data/fonts/SymbolsNerdFont-Regular.ttf
+      would: cp -R -- @REPO@/home/ahrymx.waybar/fonts/SymbolsNerdFont-Regular.ttf @SCRATCH@/clean/data/fonts/SymbolsNerdFont-Regular.ttf
       would: chmod +x @SCRATCH@/clean/bin/settuings-launch
       would: chmod +x @SCRATCH@/clean/config/waybar/scripts/cpu-sensors.py
       would: chmod +x @SCRATCH@/clean/config/waybar/scripts/disks.py
@@ -61,6 +64,8 @@ PACKAGE ahrymx.waybar
         (nothing)
     [@SCRATCH@/clean/bin]
         (nothing)
+    [@SCRATCH@/clean/data]
+        (nothing)
 
 == INSTALL ==
     Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
@@ -81,6 +86,7 @@ PACKAGE ahrymx.waybar
       copying @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py -> @SCRATCH@/clean/bin/waybar-bluetooth
       copying @REPO@/home/ahrymx.waybar/scripts/removable-drives.py -> @SCRATCH@/clean/config/waybar/scripts/removable-drives.py
       copying @REPO@/home/ahrymx.waybar/scripts/removable-drives.py -> @SCRATCH@/clean/bin/waybar-removable-drives
+      copying @REPO@/home/ahrymx.waybar/fonts/SymbolsNerdFont-Regular.ttf -> @SCRATCH@/clean/data/fonts/SymbolsNerdFont-Regular.ttf
       generated @SCRATCH@/clean/config/waybar/config.jsonc from config.base.jsonc
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
@@ -108,6 +114,9 @@ PACKAGE ahrymx.waybar
     f @SCRATCH@/clean/bin/waybar-config
     f @SCRATCH@/clean/bin/waybar-cpu-sensors
     f @SCRATCH@/clean/bin/waybar-removable-drives
+  [@SCRATCH@/clean/data]
+    d @SCRATCH@/clean/data/fonts
+    f @SCRATCH@/clean/data/fonts/SymbolsNerdFont-Regular.ttf
 
 == REINSTALL ==
     Installing Waybar taskbar to @SCRATCH@/clean/config/waybar (mode: copy)...
@@ -128,6 +137,7 @@ PACKAGE ahrymx.waybar
       copying @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py -> @SCRATCH@/clean/bin/waybar-bluetooth
       copying @REPO@/home/ahrymx.waybar/scripts/removable-drives.py -> @SCRATCH@/clean/config/waybar/scripts/removable-drives.py
       copying @REPO@/home/ahrymx.waybar/scripts/removable-drives.py -> @SCRATCH@/clean/bin/waybar-removable-drives
+      copying @REPO@/home/ahrymx.waybar/fonts/SymbolsNerdFont-Regular.ttf -> @SCRATCH@/clean/data/fonts/SymbolsNerdFont-Regular.ttf
       generated @SCRATCH@/clean/config/waybar/config.jsonc from config.base.jsonc
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
@@ -155,9 +165,13 @@ PACKAGE ahrymx.waybar
     f @SCRATCH@/clean/bin/waybar-config
     f @SCRATCH@/clean/bin/waybar-cpu-sensors
     f @SCRATCH@/clean/bin/waybar-removable-drives
+  [@SCRATCH@/clean/data]
+    d @SCRATCH@/clean/data/fonts
+    f @SCRATCH@/clean/data/fonts/SymbolsNerdFont-Regular.ttf
 
 == UNINSTALL ==
     Uninstalling Waybar taskbar configs linked from @REPO@/home/ahrymx.waybar...
+      removed @SCRATCH@/clean/data/fonts/SymbolsNerdFont-Regular.ttf
       removed @SCRATCH@/clean/bin/waybar-removable-drives
       removed @SCRATCH@/clean/config/waybar/scripts/removable-drives.py
       removed @SCRATCH@/clean/bin/waybar-bluetooth
@@ -176,11 +190,13 @@ PACKAGE ahrymx.waybar
       removed @SCRATCH@/clean/config/waybar/style.css
       removed @SCRATCH@/clean/config/waybar/config.jsonc
       removed @SCRATCH@/clean/config/waybar/config.base.jsonc
-    Uninstall finished: 18 removed, 0 kept.
+    Uninstall finished: 19 removed, 0 kept.
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/waybar
     d @SCRATCH@/clean/config/waybar/scripts
   [@SCRATCH@/clean/bin]
+  [@SCRATCH@/clean/data]
+    d @SCRATCH@/clean/data/fonts
 
 == STATUS ==
   [before anything is installed]
@@ -204,7 +220,8 @@ PACKAGE ahrymx.waybar
       absent    file   @SCRATCH@/status/config/waybar/scripts/removable-drives.py
       absent    file   @SCRATCH@/status/bin/waybar-removable-drives
       absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
-    status: absent (0 of 18 installed)
+      absent    file   @SCRATCH@/status/data/fonts/SymbolsNerdFont-Regular.ttf
+    status: absent (0 of 19 installed)
     [exit 1]
   [after a clean install]
     ahrymx.waybar install state:
@@ -227,7 +244,8 @@ PACKAGE ahrymx.waybar
       installed file   @SCRATCH@/status/config/waybar/scripts/removable-drives.py
       installed file   @SCRATCH@/status/bin/waybar-removable-drives
       absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
-    status: installed (18 of 18 installed)
+      installed file   @SCRATCH@/status/data/fonts/SymbolsNerdFont-Regular.ttf
+    status: installed (19 of 19 installed)
   [after installing again]
     ahrymx.waybar install state:
       installed file   @SCRATCH@/status/config/waybar/config.base.jsonc
@@ -249,7 +267,8 @@ PACKAGE ahrymx.waybar
       installed file   @SCRATCH@/status/config/waybar/scripts/removable-drives.py
       installed file   @SCRATCH@/status/bin/waybar-removable-drives
       absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
-    status: installed (18 of 18 installed)
+      installed file   @SCRATCH@/status/data/fonts/SymbolsNerdFont-Regular.ttf
+    status: installed (19 of 19 installed)
   [after uninstalling]
     ahrymx.waybar install state:
       absent    file   @SCRATCH@/status/config/waybar/config.base.jsonc
@@ -271,7 +290,8 @@ PACKAGE ahrymx.waybar
       absent    file   @SCRATCH@/status/config/waybar/scripts/removable-drives.py
       absent    file   @SCRATCH@/status/bin/waybar-removable-drives
       absent    legacy @SCRATCH@/status/config/waybar/scripts/cpu-sensors.sh
-    status: absent (0 of 18 installed)
+      absent    file   @SCRATCH@/status/data/fonts/SymbolsNerdFont-Regular.ttf
+    status: absent (0 of 19 installed)
     [exit 1]
   [over a file of the user's at @SCRATCH@/status-modified/config/waybar/style.css]
     ahrymx.waybar install state:
@@ -294,7 +314,8 @@ PACKAGE ahrymx.waybar
       absent    file   @SCRATCH@/status-modified/config/waybar/scripts/removable-drives.py
       absent    file   @SCRATCH@/status-modified/bin/waybar-removable-drives
       absent    legacy @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.sh
-    status: partial (0 of 18 installed)
+      absent    file   @SCRATCH@/status-modified/data/fonts/SymbolsNerdFont-Regular.ttf
+    status: partial (0 of 19 installed)
     [exit 2]
   [and what it would place]
     ahrymx.waybar would place:
@@ -317,6 +338,7 @@ PACKAGE ahrymx.waybar
       file   @SCRATCH@/status-modified/config/waybar/scripts/removable-drives.py <- @REPO@/home/ahrymx.waybar/scripts/removable-drives.py
       file   @SCRATCH@/status-modified/bin/waybar-removable-drives <- @REPO@/home/ahrymx.waybar/scripts/removable-drives.py
       legacy @SCRATCH@/status-modified/config/waybar/scripts/cpu-sensors.sh (an older version placed this)
+      file   @SCRATCH@/status-modified/data/fonts/SymbolsNerdFont-Regular.ttf <- @REPO@/home/ahrymx.waybar/fonts/SymbolsNerdFont-Regular.ttf
 
 == PREEXISTING ==
   [seeded]
@@ -344,6 +366,7 @@ PACKAGE ahrymx.waybar
       copying @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py -> @SCRATCH@/seeded/bin/waybar-bluetooth
       copying @REPO@/home/ahrymx.waybar/scripts/removable-drives.py -> @SCRATCH@/seeded/config/waybar/scripts/removable-drives.py
       copying @REPO@/home/ahrymx.waybar/scripts/removable-drives.py -> @SCRATCH@/seeded/bin/waybar-removable-drives
+      copying @REPO@/home/ahrymx.waybar/fonts/SymbolsNerdFont-Regular.ttf -> @SCRATCH@/seeded/data/fonts/SymbolsNerdFont-Regular.ttf
       backing up existing @SCRATCH@/seeded/config/waybar/config.jsonc to @SCRATCH@/seeded/config/waybar/config.jsonc.bak.@STAMP@
       generated @SCRATCH@/seeded/config/waybar/config.jsonc from config.base.jsonc
     Dependencies:
@@ -376,12 +399,16 @@ PACKAGE ahrymx.waybar
       f @SCRATCH@/seeded/bin/waybar-cpu-sensors
       f @SCRATCH@/seeded/bin/waybar-removable-drives
       l @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+    [@SCRATCH@/seeded/data]
+      d @SCRATCH@/seeded/data/fonts
+      f @SCRATCH@/seeded/data/fonts/SymbolsNerdFont-Regular.ttf
   [backed-up contents]
     @SCRATCH@/seeded/config/waybar/style.css.bak.@STAMP@: do not eat me
     @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
     @SCRATCH@/seeded/config/waybar/config.jsonc.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
   [uninstall transcript]
     Uninstalling Waybar taskbar configs linked from @REPO@/home/ahrymx.waybar...
+      removed @SCRATCH@/seeded/data/fonts/SymbolsNerdFont-Regular.ttf
       removed @SCRATCH@/seeded/bin/waybar-removable-drives
       removed @SCRATCH@/seeded/config/waybar/scripts/removable-drives.py
       removed @SCRATCH@/seeded/bin/waybar-bluetooth
@@ -400,7 +427,7 @@ PACKAGE ahrymx.waybar
       removed @SCRATCH@/seeded/config/waybar/style.css
       removed @SCRATCH@/seeded/config/waybar/config.jsonc
       removed @SCRATCH@/seeded/config/waybar/config.base.jsonc
-    Uninstall finished: 18 removed, 0 kept.
+    Uninstall finished: 19 removed, 0 kept.
   [filesystem]
     [@SCRATCH@/seeded/config]
       d @SCRATCH@/seeded/config/waybar
@@ -409,6 +436,8 @@ PACKAGE ahrymx.waybar
       l @SCRATCH@/seeded/config/waybar/config.jsonc.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
     [@SCRATCH@/seeded/bin]
       l @SCRATCH@/seeded/bin/settuings-launch.bak.@STAMP@ -> @SCRATCH@/seeded/elsewhere/other.conf
+    [@SCRATCH@/seeded/data]
+      d @SCRATCH@/seeded/data/fonts
   [foreign file still intact]
     yes
 
@@ -430,6 +459,8 @@ PACKAGE ahrymx.waybar
       l @SCRATCH@/foreign/config/waybar/config.jsonc -> @SCRATCH@/foreign/elsewhere/other.conf
     [@SCRATCH@/foreign/bin]
       l @SCRATCH@/foreign/bin/settuings-launch -> @SCRATCH@/foreign/elsewhere/other.conf
+    [@SCRATCH@/foreign/data]
+        (nothing)
 
 == UNINSTALL-OTHER-MODE ==
   [install transcript: --link]
@@ -451,6 +482,7 @@ PACKAGE ahrymx.waybar
       linking @SCRATCH@/othermode/bin/waybar-bluetooth -> @REPO@/home/ahrymx.waybar/scripts/bluetooth-devices.py
       linking @SCRATCH@/othermode/config/waybar/scripts/removable-drives.py -> @REPO@/home/ahrymx.waybar/scripts/removable-drives.py
       linking @SCRATCH@/othermode/bin/waybar-removable-drives -> @REPO@/home/ahrymx.waybar/scripts/removable-drives.py
+      linking @SCRATCH@/othermode/data/fonts/SymbolsNerdFont-Regular.ttf -> @REPO@/home/ahrymx.waybar/fonts/SymbolsNerdFont-Regular.ttf
       generated @SCRATCH@/othermode/config/waybar/config.jsonc from config.base.jsonc
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
@@ -479,8 +511,12 @@ PACKAGE ahrymx.waybar
       l @SCRATCH@/othermode/bin/waybar-config -> @REPO@/home/ahrymx.waybar/scripts/waybar-config.py
       l @SCRATCH@/othermode/bin/waybar-cpu-sensors -> @REPO@/home/ahrymx.waybar/scripts/cpu-sensors.py
       l @SCRATCH@/othermode/bin/waybar-removable-drives -> @REPO@/home/ahrymx.waybar/scripts/removable-drives.py
+    [@SCRATCH@/othermode/data]
+      d @SCRATCH@/othermode/data/fonts
+      l @SCRATCH@/othermode/data/fonts/SymbolsNerdFont-Regular.ttf -> @REPO@/home/ahrymx.waybar/fonts/SymbolsNerdFont-Regular.ttf
   [uninstall transcript]
     Uninstalling Waybar taskbar configs linked from @REPO@/home/ahrymx.waybar...
+      removed @SCRATCH@/othermode/data/fonts/SymbolsNerdFont-Regular.ttf
       removed @SCRATCH@/othermode/bin/waybar-removable-drives
       removed @SCRATCH@/othermode/config/waybar/scripts/removable-drives.py
       removed @SCRATCH@/othermode/bin/waybar-bluetooth
@@ -499,9 +535,11 @@ PACKAGE ahrymx.waybar
       removed @SCRATCH@/othermode/config/waybar/style.css
       removed @SCRATCH@/othermode/config/waybar/config.jsonc
       removed @SCRATCH@/othermode/config/waybar/config.base.jsonc
-    Uninstall finished: 18 removed, 0 kept.
+    Uninstall finished: 19 removed, 0 kept.
   [filesystem -- nothing of ours should be left]
     [@SCRATCH@/othermode/config]
       d @SCRATCH@/othermode/config/waybar
       d @SCRATCH@/othermode/config/waybar/scripts
     [@SCRATCH@/othermode/bin]
+    [@SCRATCH@/othermode/data]
+      d @SCRATCH@/othermode/data/fonts
