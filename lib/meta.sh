@@ -41,7 +41,7 @@
 # failure -- a newer package.meta should still be readable by an older
 # bootstrap. This list is also what makes the eval below safe: only a name
 # matched here is ever assigned to.
-META_KEYS="name summary area surface needs deps deps-optional install install-args uninstall-args check test"
+META_KEYS="name summary area surface needs deps deps-optional install install-args uninstall-args check test opt-in"
 
 # The scope directories, in phase order -- which is also install order:
 # everything under system/ before everything under home/ before tools/.
@@ -64,6 +64,8 @@ meta_reset() {
     META_install="install.sh"
     # shellcheck disable=SC2034
     META_surface="any"
+    # shellcheck disable=SC2034
+    META_opt_in="no"
     # Derived by meta_load from the directory, never parsed from the file.
     # Cleared here so a failed load cannot leave the previous package's scope
     # standing -- which is the one way a read could place a package in the
@@ -144,7 +146,29 @@ meta_load() {
             ;;
     esac
 
+    case "$META_opt_in" in
+        yes|no) ;;
+        *)
+            warn "$file: opt-in must be 'yes' or 'no', not '$META_opt_in' -- read as 'no'"
+            META_opt_in="no"
+            ;;
+    esac
+
     [ "$ok" -eq 1 ]
+}
+
+# meta_opt_in NAME -- true when NAME says `opt-in: yes`.
+#
+# An opt-in package is one a broad selection must not reach: it replaces a file
+# the user is expected to edit afterwards (ahrymx.sway's ~/.config/sway/config),
+# so re-running `--all` on a machine that has it would put the shipped copy back
+# over their edits every time. The backup would keep the edits, but nobody
+# wants to fish them out of a .bak after every upgrade. So --all, --scope and
+# the menu's starting ticks all pass it over, and naming it is how it is asked
+# for. Loads metadata, so do not call it from inside a walk holding META_*.
+meta_opt_in() {
+    meta_load "$(meta_dir "$1")" >/dev/null 2>&1 || return 1
+    [ "$META_opt_in" = yes ]
 }
 
 #=============================================================================

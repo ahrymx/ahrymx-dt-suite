@@ -6,8 +6,8 @@ whatever the first installer happened to do.
 
 A package belongs in `system/` when it writes outside the user's home: `/etc`,
 a systemd unit, an apt repository, packages installed with the package
-manager. `ahrymx.sway` (a compositor session) and `ahrymx.nftables` (a firewall
-ruleset plus its unit) are the two this repo is shaped for.
+manager. `ahrymx.sway-session` (a compositor session) and `ahrymx.nftables`
+(a firewall ruleset plus its unit) are the two this repo is shaped for.
 
 ## What is the same as everywhere else
 

@@ -230,6 +230,7 @@ if [ "$WANT_LIB" -eq 1 ]; then
     step "lib/install-tool" "$HERE" bash lib/tests/test_install_tool.sh
     step "bootstrap/status" "$HERE" bash lib/tests/test_bootstrap_status.sh
     step "bootstrap/menu" "$HERE" bash lib/tests/test_menu.sh
+    step "bootstrap/opt-in" "$HERE" bash lib/tests/test_opt_in.sh
     step "conformance/flags" "$HERE" bash lib/tests/test_installer_flags.sh
     step "conformance/isolation" "$HERE" bash lib/tests/test_no_cross_package.sh
     step "conformance/conflicts" "$HERE" bash lib/tests/test_payload_conflicts.sh

@@ -196,6 +196,17 @@ configure() {
             # so the payload's backup rules do not apply to it.
             SEED_FOREIGN2="$base/config/waybar/config.jsonc"
             ;;
+        ahrymx.sway)
+            SUPPORTS_STATUS=1
+            OTHER_MODE_ARGS=(--link)
+            INSTALL_ARGS=(--target "$base/config/sway")
+            UNINSTALL_ARGS=(--uninstall --target "$base/config/sway")
+            TRACE_DIRS=("$base/config")
+            # The one destination, and the case the package exists for: a
+            # config of the user's own, moved to config.bak.<stamp> and put
+            # back by the uninstall.
+            SEED_REAL="$base/config/sway/config"
+            ;;
         ahrymx.wf-record-yad)
             SUPPORTS_STATUS=1
             OTHER_MODE_ARGS=(--copy)

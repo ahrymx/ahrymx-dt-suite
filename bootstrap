@@ -73,6 +73,7 @@ Usage:
   ./bootstrap --list                 what is here, what it needs, what is missing
   ./bootstrap --all                  install everything that needs no root
   ./bootstrap --all --with-system    ...and the system packages too (asks for sudo)
+  ./bootstrap sway                   an opt-in package: --all passes it over
   ./bootstrap waybar kitty-plugins   install these, pulling in what they need
   ./bootstrap --scope system         install every package in one scope
   ./bootstrap --dry-run --all        print the whole plan, touch nothing
@@ -82,6 +83,10 @@ Usage:
 
 A package may be named in full (ahrymx.waybar) or by the part after the dot
 (waybar), as long as that is unambiguous.
+
+A package marked opt-in (ahrymx.sway, which replaces ~/.config/sway/config) is
+never picked up by --all or --scope, and starts unticked in the menu: re-running
+--all must not put the shipped file back over your edits. Name it, or tick it.
 
 Options:
       --menu        pick from the checklist, with or without a terminal
@@ -149,6 +154,21 @@ pkg_detect
 # Selection
 #=============================================================================
 
+# meta_list_broad [SCOPE...] -- meta_list as a broad selection sees it: for an
+# install, without the opt-in packages (see meta_opt_in in lib/meta.sh). They
+# are still installed when named, and still pulled in when something selected
+# needs one. An uninstall sees everything: taking a package away only removes
+# files that are still byte-for-byte ours, so it cannot cost anyone an edit.
+meta_list_broad() {
+    local pkg
+    while IFS= read -r pkg; do
+        if [ "$ACTION" != "uninstall" ] && meta_opt_in "$pkg"; then
+            continue
+        fi
+        printf '%s\n' "$pkg"
+    done < <(meta_list "$@")
+}
+
 select_packages() {
     local names=() pkg scope full
 
@@ -159,14 +179,14 @@ select_packages() {
             *" $scope "*) ;;
             *) die "no such scope: $scope (have: $META_ROOTS)" ;;
         esac
-        while IFS= read -r pkg; do names+=("$pkg"); done < <(meta_list "$scope")
+        while IFS= read -r pkg; do names+=("$pkg"); done < <(meta_list_broad "$scope")
     done
 
     if [ "$WANT_ALL" -eq 1 ]; then
         local want="$ALL_SCOPES"
         [ "$WANT_SYSTEM" -eq 0 ] || want="$META_ROOTS"
         # shellcheck disable=SC2086  # intentional split into arguments
-        while IFS= read -r pkg; do names+=("$pkg"); done < <(meta_list $want)
+        while IFS= read -r pkg; do names+=("$pkg"); done < <(meta_list_broad $want)
     fi
 
     # A name may be the part after the dot; meta_resolve says which package
@@ -362,6 +382,7 @@ do_list() {
         [ -z "$META_summary" ] || say "        $META_summary"
         [ -z "$META_needs" ]   || say "        needs:   $META_needs"
         [ "$META_surface" = "any" ] || say "        surface: $META_surface"
+        [ "$META_opt_in" = "no" ]    || say "        opt-in:  not in --all; name it to install it"
         # Two states, deliberately on two lines: whether this repo's files are
         # in place, and whether the system packages they need are. Either can
         # be true without the other.
@@ -375,11 +396,17 @@ do_list() {
     say "Install order for --all:"
     local all=()
     # shellcheck disable=SC2086  # intentional split into arguments
-    while IFS= read -r pkg; do all+=("$pkg"); done < <(meta_list $ALL_SCOPES)
+    while IFS= read -r pkg; do all+=("$pkg"); done < <(meta_list_broad $ALL_SCOPES)
     if meta_order "${all[@]}"; then
         say "    ${MO_ORDER[*]}"
     fi
     say "system/ is not in --all: name a system package, or add --with-system."
+    local optin=()
+    while IFS= read -r pkg; do
+        meta_opt_in "$pkg" && optin+=("$pkg")
+    done < <(meta_list)
+    [ "${#optin[@]}" -eq 0 ] \
+        || say "Opt-in, installed only when named: ${optin[*]}"
 }
 
 #=============================================================================

@@ -17,7 +17,7 @@ HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 GOLDEN="$HERE/golden"
 TRACE="$HERE/installer-trace.sh"
 
-ALL=(ahrymx.yazi ahrymx.waybar ahrymx.wf-record-yad ahrymx.devpods ahrymx.flatpaks ahrymx.kitty-plugins ahrymx.usb-notify ahrymx.settuings ahrymx.nftables-generator)
+ALL=(ahrymx.yazi ahrymx.waybar ahrymx.sway ahrymx.wf-record-yad ahrymx.devpods ahrymx.flatpaks ahrymx.kitty-plugins ahrymx.usb-notify ahrymx.settuings ahrymx.nftables-generator)
 
 update=0
 pkgs=()

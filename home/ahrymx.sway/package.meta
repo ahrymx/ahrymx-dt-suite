@@ -1,0 +1,10 @@
+name: ahrymx.sway
+area: desktop
+summary: sway config wired to waybar and settuings (replaces yours, backed up)
+surface: any
+opt-in: yes
+deps: sway
+deps-optional: waybar kitty fuzzel pulseaudio-utils brightnessctl playerctl grim
+install: install.sh
+uninstall-args: --uninstall
+check: check.sh

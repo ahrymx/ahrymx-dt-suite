@@ -1,0 +1,133 @@
+PACKAGE ahrymx.sway
+
+== DRYRUN ==
+    Installing ahrymx.sway (mode: copy)...
+      would: mkdir -p -- @SCRATCH@/clean/config/sway
+      copying @REPO@/home/ahrymx.sway/config -> @SCRATCH@/clean/config/sway/config
+      would: cp -R -- @REPO@/home/ahrymx.sway/config @SCRATCH@/clean/config/sway/config
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    ahrymx.sway installation complete!
+    Config installed at: @SCRATCH@/clean/config/sway/config -- reload sway with $mod+Shift+c
+  [filesystem after dry-run]
+    [@SCRATCH@/clean/config]
+        (nothing)
+
+== INSTALL ==
+    Installing ahrymx.sway (mode: copy)...
+      copying @REPO@/home/ahrymx.sway/config -> @SCRATCH@/clean/config/sway/config
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    ahrymx.sway installation complete!
+    Config installed at: @SCRATCH@/clean/config/sway/config -- reload sway with $mod+Shift+c
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/sway
+    f @SCRATCH@/clean/config/sway/config
+
+== REINSTALL ==
+    Installing ahrymx.sway (mode: copy)...
+      copying @REPO@/home/ahrymx.sway/config -> @SCRATCH@/clean/config/sway/config
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    ahrymx.sway installation complete!
+    Config installed at: @SCRATCH@/clean/config/sway/config -- reload sway with $mod+Shift+c
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/sway
+    f @SCRATCH@/clean/config/sway/config
+
+== UNINSTALL ==
+    Uninstalling ahrymx.sway from @SCRATCH@/clean/config/sway...
+      removed @SCRATCH@/clean/config/sway/config
+    Uninstall finished: 1 removed, 0 kept.
+  [@SCRATCH@/clean/config]
+    d @SCRATCH@/clean/config/sway
+
+== STATUS ==
+  [before anything is installed]
+    ahrymx.sway install state:
+      absent    file   @SCRATCH@/status/config/sway/config
+    status: absent (0 of 1 installed)
+    [exit 1]
+  [after a clean install]
+    ahrymx.sway install state:
+      installed file   @SCRATCH@/status/config/sway/config
+    status: installed (1 of 1 installed)
+  [after installing again]
+    ahrymx.sway install state:
+      installed file   @SCRATCH@/status/config/sway/config
+    status: installed (1 of 1 installed)
+  [after uninstalling]
+    ahrymx.sway install state:
+      absent    file   @SCRATCH@/status/config/sway/config
+    status: absent (0 of 1 installed)
+    [exit 1]
+  [over a file of the user's at @SCRATCH@/status-modified/config/sway/config]
+    ahrymx.sway install state:
+      modified  file   @SCRATCH@/status-modified/config/sway/config
+    status: partial (0 of 1 installed)
+    [exit 2]
+  [and what it would place]
+    ahrymx.sway would place:
+      file   @SCRATCH@/status-modified/config/sway/config <- @REPO@/home/ahrymx.sway/config
+
+== PREEXISTING ==
+  [seeded]
+    f @SCRATCH@/seeded/config/sway/config (content: do not eat me)
+  [install transcript]
+    Installing ahrymx.sway (mode: copy)...
+      backing up existing @SCRATCH@/seeded/config/sway/config to @SCRATCH@/seeded/config/sway/config.bak.@STAMP@
+      copying @REPO@/home/ahrymx.sway/config -> @SCRATCH@/seeded/config/sway/config
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    ahrymx.sway installation complete!
+    Config installed at: @SCRATCH@/seeded/config/sway/config -- reload sway with $mod+Shift+c
+  [filesystem]
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/sway
+      f @SCRATCH@/seeded/config/sway/config
+      f @SCRATCH@/seeded/config/sway/config.bak.@STAMP@
+  [backed-up contents]
+    @SCRATCH@/seeded/config/sway/config.bak.@STAMP@: do not eat me
+  [uninstall transcript]
+    Uninstalling ahrymx.sway from @SCRATCH@/seeded/config/sway...
+      removed @SCRATCH@/seeded/config/sway/config
+      restoring @SCRATCH@/seeded/config/sway/config.bak.@STAMP@ to @SCRATCH@/seeded/config/sway/config
+    Uninstall finished: 1 removed, 0 kept.
+  [filesystem]
+    [@SCRATCH@/seeded/config]
+      d @SCRATCH@/seeded/config/sway
+      f @SCRATCH@/seeded/config/sway/config
+  [foreign file still intact]
+    yes
+
+== UNINSTALL-FOREIGN ==
+  [seeded]
+    f @SCRATCH@/foreign/config/sway/config
+  [uninstall transcript]
+    Uninstalling ahrymx.sway from @SCRATCH@/foreign/config/sway...
+      kept @SCRATCH@/foreign/config/sway/config (not installed by this repo, or locally modified)
+    Uninstall finished: 0 removed, 1 kept.
+  [filesystem -- must be unchanged from seeded]
+    [@SCRATCH@/foreign/config]
+      d @SCRATCH@/foreign/config/sway
+      f @SCRATCH@/foreign/config/sway/config
+
+== UNINSTALL-OTHER-MODE ==
+  [install transcript: --link]
+    Installing ahrymx.sway (mode: link)...
+      linking @SCRATCH@/othermode/config/sway/config -> @REPO@/home/ahrymx.sway/config
+    Dependencies:
+    @HOST-DEPENDENCY-REPORT@
+    ahrymx.sway installation complete!
+    Config installed at: @SCRATCH@/othermode/config/sway/config -- reload sway with $mod+Shift+c
+  [filesystem]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/sway
+      l @SCRATCH@/othermode/config/sway/config -> @REPO@/home/ahrymx.sway/config
+  [uninstall transcript]
+    Uninstalling ahrymx.sway from @SCRATCH@/othermode/config/sway...
+      removed @SCRATCH@/othermode/config/sway/config
+    Uninstall finished: 1 removed, 0 kept.
+  [filesystem -- nothing of ours should be left]
+    [@SCRATCH@/othermode/config]
+      d @SCRATCH@/othermode/config/sway

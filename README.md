@@ -24,7 +24,7 @@ whether your password will be asked for, and `[d]ry-run`, `[i]nstall` and
 
 ```
 == system ==  !! ROOT: writes /etc and runs apt. Not reversible.
-   1) [ ] !! ahrymx.sway            ...
+   1) [ ] !! ahrymx.sway-session    ...
 == home ==  your own files, reversible with --uninstall
    2) [x] ahrymx.waybar             Floating pill status bar for sway
           2 dep(s) missing
@@ -54,8 +54,8 @@ directory, and it is the only thing that says which — see
 ### `system/` — needs root
 
 Nothing yet. `system/README.md` is the contract the first package has to hold,
-written down before there is one. `ahrymx.sway` and `ahrymx.nftables` are what
-it is shaped for.
+written down before there is one. `ahrymx.sway-session` and `ahrymx.nftables`
+are what it is shaped for.
 
 ### `home/` — your own files, reversible
 
@@ -69,6 +69,7 @@ it is shaped for.
 | `ahrymx.yazi` | terminal | Yazi file manager config, keymap, theme and eleven plugins | — | `yazi`; optional `wl-clipboard` | any |
 | `ahrymx.devpods` | devel | Textual TUI for rootless-podman development containers | — | `podman`, `python3`, `python3-venv`; optional `skopeo` | any |
 | `ahrymx.rsynctui` | control | Space-conservative Textual TUI frontend for rsync profiles, diffs, monitoring and connection diagnostics | — | `rsync`, `python3`, `python3-venv`; optional `openssh-client` | any |
+| `ahrymx.sway` | desktop | sway config wired to waybar and settuings (opt-in: not in `--all`) | — | `sway`; optional `waybar`, `kitty`, `fuzzel`, `pulseaudio-utils`, `brightnessctl`, `playerctl`, `grim` | any |
 | `ahrymx.flatpaks` | control | Textual TUI for Flatpak permissions, updates and a permission overview | — | `flatpak`, `python3`, `python3-venv` | any |
 
 ### `tools/` — copied to `~/Programs`, invoked by hand
@@ -90,7 +91,7 @@ A package lives in exactly one scope directory, and nothing else says which:
 | | `system/` | `home/` | `tools/` |
 | --- | --- | --- | --- |
 | root | yes, `sudo` per command | **never** | never |
-| in `--all` | no, opt in by name | yes | yes |
+| in `--all` | no, opt in by name | yes, unless `opt-in: yes` | yes |
 | `--dry-run`, `--status` | required | required | required |
 | `--uninstall` | not offered | required | required |
 | `--link` mode | forbidden | allowed | allowed |
@@ -473,12 +474,21 @@ For `home/` and `system/`:
    uninstall-args: --uninstall  # leave out in system/: it is irreversible
    check: check.sh
    test: python3 -m pytest -q tests
+   opt-in: yes                  # optional; see below
    ```
 
    There is no `scope:` key — that comes from the directory, see
    [Scopes](#scopes). `area:` is free text with nothing attached to it; a wrong
    one costs you a misfiled menu row and nothing else, which is why it is a
    field rather than a registry. Missing, it groups under `misc`.
+
+   `opt-in: yes` keeps a package out of `--all` and `--scope`, and starts it
+   unticked in the menu; it is installed when named, or when something
+   selected `needs` it. It is for a package whose file the user edits after
+   installing it — `ahrymx.sway` and its `~/.config/sway/config` — where a
+   routine `--all` would otherwise put the shipped copy back every time.
+   `--uninstall --all` still reaches it, because removal only takes files that
+   are byte-for-byte ours. Missing, it is `no`.
 
    It is data, not shell: `bootstrap --list` must be able to read every
    package's metadata without executing nine files. `#` and blank lines are

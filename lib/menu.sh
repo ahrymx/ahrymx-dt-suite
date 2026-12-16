@@ -45,6 +45,7 @@ _MENU_TICK=()
 # for.
 _MENU_STATE=()
 _MENU_MISSING=()
+_MENU_OPTIN=()
 
 menu_build() {
     local scope pkg n=0 missing
@@ -62,6 +63,10 @@ menu_build() {
             # asymmetry is the whole point: a desktop install is a thing you
             # say yes to, not a thing you forget to say no to.
             if [ "$scope" = system ]; then _MENU_TICK[n]=0; else _MENU_TICK[n]=1; fi
+            # An opt-in package replaces a file the user edits; see
+            # meta_opt_in in lib/meta.sh. Unticked, and said so on its row.
+            _MENU_OPTIN[n]="$META_opt_in"
+            [ "$META_opt_in" = no ] || _MENU_TICK[n]=0
 
             pkg_state "$pkg"
             _MENU_STATE[n]="$STATE_WORD"
@@ -146,6 +151,8 @@ _menu_draw() {
         extra=""
         [ "${_MENU_MISSING[i]}" -gt 0 ] 2>/dev/null \
             && extra="${_MENU_MISSING[i]} dep(s) missing"
+        [ "${_MENU_OPTIN[i]}" = no ] \
+            || extra="opt-in, replaces a file you edit${extra:+ · $extra}"
 
         printf '  %2d) [%s] %s%-26s %s\n' \
             "$((i + 1))" "$tick" "$mark" "${_MENU_NAME[i]}" "${_MENU_SUMMARY[i]}"
