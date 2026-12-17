@@ -59,9 +59,11 @@ done
 
 chk_exec install.sh
 chk_exec settuings-run
+chk_exec diagnose.sh
 
 chk_bash_syntax install.sh
 chk_bash_syntax settuings-run
+chk_bash_syntax diagnose.sh
 chk_toml pyproject.toml
 
 #==============================================================================
