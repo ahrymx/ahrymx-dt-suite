@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
-# diagnose.sh -- find out why settuings opens and closes at once, in one run.
+# diagnose -- find out why one of this repo's Textual apps will not stay open.
 #
-#   home/ahrymx.settuings/diagnose.sh            run it in a terminal (kitty)
-#   home/ahrymx.settuings/diagnose.sh --out FILE write the report there instead
+#   ./diagnose                    settuings, run in a terminal (kitty)
+#   ./diagnose flatpaks           any of: settuings flatpaks devpods rsynctui
+#   ./diagnose APP --out FILE     write the report there instead
 #
 # Writes one report file and prints its path; carry that file back instead of
 # copying commands and answers across by hand. Nothing is installed, changed or
@@ -11,42 +12,56 @@
 # so the whole thing takes well under a minute and needs no key pressed.
 #
 # Deliberately independent of the code it is diagnosing: it does not import
-# settuings to find out about settuings, and it does not trust the copy of the
-# repo it sits in -- a copy off a USB stick already arrived with empty lib/
-# files once, and a damaged settuings source would install the same way.
+# the app to find out about the app, and it does not trust the copy of the repo
+# it sits in -- a copy off a USB stick already arrived with empty lib/ files
+# once, and settuings' venv was found with every file present and empty.
+#
+# The four apps install the same way, which is what lets one script serve all
+# of them: ~/.local/share/<app>/venv, an entry point at <app>.cli:main, a
+# launcher at ~/.local/bin/<app>, and the crash log beside the venv.
 #
 # Sections of the report:
 #   1  where this is running: distro, terminal, session, locale
 #   2  the copy of the repo: git status, empty / NUL-filled / unparseable files
 #   3  the install: launcher, venv Python, Textual, installed copy vs source
-#   4  three timed runs -- settuings, settuings --demo, a minimal Textual app --
-#      each under a probe that records when the app starts, who asks it to
-#      exit (with the stack), and how it ended
+#   4  timed runs -- the app, its --demo mode where it has one, and a minimal
+#      Textual app -- each under a probe that records when the app starts, who
+#      asks it to exit (with the stack), and any exception it ended on
 #
 # Not `set -e`: every section runs even when an earlier one finds the problem.
 
 set -uo pipefail
 
-HERE="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
-REPO_ROOT="$(cd -- "$HERE/../.." && pwd)"
+REPO_ROOT="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
 
-APP_DIR="${SETTUINGS_APP_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/settuings}"
-BIN_DIR="${SETTUINGS_BIN_DIR:-$HOME/.local/bin}"
-VENV_PY="$APP_DIR/venv/bin/python"
-# How long a run may stay up before it counts as "starts and keeps running".
-HOLD="${DIAGNOSE_HOLD:-4}"
-
-OUT="$REPO_ROOT/settuings-diagnose-$(hostname 2>/dev/null || echo host)-$(date +%Y%m%d-%H%M%S).txt"
+# The apps with a venv of their own. --demo is settuings' alone.
+APPS="settuings flatpaks devpods rsynctui"
+APP="settuings"
+OUT=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --out)   OUT="${2-}"; [ -n "$OUT" ] || { echo "--out needs a file" >&2; exit 2; }; shift ;;
         --out=*) OUT="${1#*=}" ;;
-        -h|--help) sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
-        *) printf 'unknown option: %s\n' "$1" >&2; exit 2 ;;
+        -h|--help) sed -n '2,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -*) printf 'unknown option: %s\n' "$1" >&2; exit 2 ;;
+        *)
+            case " $APPS " in
+                *" ${1#ahrymx.} "*) APP="${1#ahrymx.}" ;;
+                *) printf 'not one of: %s -- %s\n' "$APPS" "$1" >&2; exit 2 ;;
+            esac
+            ;;
     esac
     shift
 done
+
+PKG_DIR="$REPO_ROOT/home/ahrymx.$APP"
+APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/$APP"
+BIN_DIR="$HOME/.local/bin"
+VENV_PY="$APP_DIR/venv/bin/python"
+# How long a run may stay up before it counts as "starts and keeps running".
+HOLD="${DIAGNOSE_HOLD:-4}"
+[ -n "$OUT" ] || OUT="$REPO_ROOT/$APP-diagnose-$(hostname 2>/dev/null || echo host)-$(date +%Y%m%d-%H%M%S).txt"
 
 : > "$OUT" || { echo "cannot write $OUT" >&2; exit 1; }
 
@@ -58,7 +73,7 @@ cmd()  {  # cmd LABEL COMMAND... -- the command's output, indented, into the rep
     { "$@" 2>&1 || printf '[exit %s]\n' "$?"; } | sed 's/^/    /' >> "$OUT"
 }
 
-printf 'settuings diagnose -> %s\n' "$OUT"
+printf '%s diagnose -> %s\n' "$APP" "$OUT"
 if [ ! -t 0 ] || [ ! -t 1 ]; then
     printf 'warning: not attached to a terminal; the app runs below cannot start properly.\n' >&2
     printf '         run this from kitty (or any terminal), not from a pipe or a menu.\n' >&2
@@ -71,6 +86,7 @@ r "date:        $(date -Is)"
 r "host:        $(hostname 2>/dev/null)"
 r "os:          $(. /etc/os-release 2>/dev/null; printf '%s' "${PRETTY_NAME:-?}")"
 r "kernel:      $(uname -r)"
+r "app:         $APP"
 r "repo:        $REPO_ROOT"
 r "tty:         $(tty 2>/dev/null) size $(stty size 2>/dev/null)"
 for v in TERM COLORTERM TERM_PROGRAM KITTY_WINDOW_ID WAYLAND_DISPLAY SWAYSOCK \
@@ -95,11 +111,11 @@ fi
 # A copy cut short leaves files empty, or full of NUL bytes where the data
 # never arrived; either one is a file Python or bash reads without complaint
 # or fails on in a way that names something else entirely.
-python3 -I - "$REPO_ROOT" >> "$OUT" 2>&1 <<'PY'
+python3 -I - "$REPO_ROOT" "$APP" >> "$OUT" 2>&1 <<'PY'
 import pathlib, sys
-root = pathlib.Path(sys.argv[1])
-dirs = [root / "lib", root / "bootstrap", root / "home/ahrymx.settuings/settuings",
-        root / "home/ahrymx.settuings/install.sh", root / "home/ahrymx.settuings/pyproject.toml"]
+root, app = pathlib.Path(sys.argv[1]), sys.argv[2]
+pkg = root / f"home/ahrymx.{app}"
+dirs = [root / "lib", root / "bootstrap", pkg / app, pkg / "install.sh", pkg / "pyproject.toml"]
 files = []
 for d in dirs:
     files += [d] if d.is_file() else [p for p in d.rglob("*") if p.is_file()
@@ -125,37 +141,37 @@ PY
 sect "3  The install"
 #==============================================================================
 r "app dir:     $APP_DIR"
-r "launcher:    $BIN_DIR/settuings"
-r "on PATH as:  $(command -v settuings 2>/dev/null || echo '<not on PATH>')"
-if [ -f "$BIN_DIR/settuings" ]; then
-    cmd "launcher contents" cat "$BIN_DIR/settuings"
+r "launcher:    $BIN_DIR/$APP"
+r "on PATH as:  $(command -v "$APP" 2>/dev/null || echo '<not on PATH>')"
+if [ -f "$BIN_DIR/$APP" ]; then
+    cmd "launcher contents" cat "$BIN_DIR/$APP"
 else
     r "--- launcher missing"
 fi
 
 if [ ! -x "$VENV_PY" ]; then
     r "--- venv python missing: $VENV_PY"
-    r "    nothing below can run; reinstall with ./bootstrap settuings"
+    r "    nothing below can run; reinstall with ./bootstrap $APP"
 else
     cmd "venv python" "$VENV_PY" -c 'import sys; print(sys.version)'
     # The question the launcher really asks. An empty file imports without a
     # word, so `import textual` proves nothing; importing a NAME from it does.
     cmd "does it import (no output = yes)" "$VENV_PY" -I -c \
-        'from textual.app import App; from settuings.cli import main'
+        "from textual.app import App; from $APP.cli import main"
     # A venv written and then lost to a power cut keeps every file and none of
     # their contents. Empty __init__.py files are normal, so the count alone is
     # not the verdict; the files named after it are the ones that must not be.
-    python3 -I - "$APP_DIR/venv" >> "$OUT" 2>&1 <<'PY'
+    python3 -I - "$APP_DIR/venv" "$APP" >> "$OUT" 2>&1 <<'PY'
 import pathlib, sys
-venv = pathlib.Path(sys.argv[1])
+venv, app = pathlib.Path(sys.argv[1]), sys.argv[2]
 files = [p for p in venv.rglob("*") if p.is_file() and not p.is_symlink()]
 empty = [p for p in files if p.stat().st_size == 0]
 nul = [p for p in files if p.stat().st_size and b"\0" in p.read_bytes()[:65536] and p.suffix in (".py", "")]
 print(f"--- venv files: {len(files)}, empty: {len(empty)}, NUL-filled text: {len(nul)}")
 site = next(venv.glob("lib/python3*/site-packages"), None)
-key = [venv / "bin/settuings"]
+key = [venv / f"bin/{app}"]
 if site:
-    key += [site / "settuings/cli.py", site / "settuings/ui/app.py",
+    key += [site / f"{app}/cli.py", site / f"{app}/ui/app.py",
             site / "textual/app.py", site / "rich/console.py", site / "pip/__main__.py"]
 for p in key:
     if not p.exists():
@@ -171,14 +187,19 @@ PY
     cmd "packages" "$VENV_PY" -m pip list --disable-pip-version-check
     # pip installs a copy, not a link, so the venv can hold something other
     # than what the repo says -- an older install, or a damaged one.
-    INSTALLED="$("$VENV_PY" -I -c 'import settuings, os; print(os.path.dirname(settuings.__file__))' 2>/dev/null)"
-    r "--- installed package: ${INSTALLED:-<cannot import settuings>}"
+    INSTALLED="$("$VENV_PY" -I -c "import $APP, os; print(os.path.dirname($APP.__file__))" 2>/dev/null)"
+    r "--- installed package: ${INSTALLED:-<cannot import $APP>}"
     if [ -n "$INSTALLED" ]; then
         cmd "installed copy vs repo source (no output = identical)" \
-            diff -rq -x __pycache__ -x '*.pyc' "$REPO_ROOT/home/ahrymx.settuings/settuings" "$INSTALLED"
+            diff -rq -x __pycache__ -x '*.pyc' "$PKG_DIR/$APP" "$INSTALLED"
     fi
 fi
-[ -f "$APP_DIR/crash.log" ] && cmd "crash.log (app dir)" cat "$APP_DIR/crash.log"
+if [ -f "$APP_DIR/crash.log" ]; then
+    r "--- crash.log, $(stat -c %y "$APP_DIR/crash.log" 2>/dev/null)"
+    sed 's/^/    /' "$APP_DIR/crash.log" >> "$OUT"
+else
+    r "--- no crash.log in $APP_DIR"
+fi
 
 #==============================================================================
 sect "4  Timed runs"
@@ -253,13 +274,21 @@ def run_spy(self, *a, **k):
         raise
     finally:
         timer.cancel()
-        # The app has given the terminal back; what settuings prints from here
+        # The app has given the terminal back; what the app prints from here
         # on (its own crash message) belongs in the report.
         sys.stderr = report
-    log("App.run returned %r: return_code=%r, _exception=%r, driver=%s" % (
-        result, self.return_code, getattr(self, "_exception", None),
-        type(getattr(self, "_driver", None)).__name__))
-    if not stopping_by_probe:
+    exc = getattr(self, "_exception", None)
+    log("App.run returned %r: return_code=%r, driver=%s" % (
+        result, self.return_code, type(getattr(self, "_driver", None)).__name__))
+    if exc is not None:
+        # The "python error" a user sees flash past: Textual prints it after
+        # restoring the screen, and the window closes with it.
+        log("VERDICT: the app crashed on an exception:")
+        report.write("".join("        " + l for l in
+                             traceback.format_exception(type(exc), exc, exc.__traceback__)))
+    if exc is not None:
+        pass
+    elif not stopping_by_probe:
         log("VERDICT: the app ended by itself %.2fs after starting" % (time.monotonic() - t0))
     else:
         log("VERDICT: the app stayed up; stopped by the probe")
@@ -275,8 +304,9 @@ def main():
                 yield Static("diagnose: minimal Textual app")
         Minimal().run()
         return
-    import settuings.cli as cli
-    log("settuings from", os.path.dirname(cli.__file__))
+    import importlib
+    cli = importlib.import_module(os.environ["DIAG_APP"] + ".cli")
+    log(os.environ["DIAG_APP"], "from", os.path.dirname(cli.__file__))
     argv = ["--demo"] if mode == "demo" else []
     log("main(%r) start" % (argv,))
     rc = cli.main(argv)
@@ -308,7 +338,7 @@ run_mode() {  # run_mode MODE -- one timed run under the probe
     # --foreground: without it timeout puts the app in a background process
     # group, and the first thing Textual does -- set up the terminal -- stops
     # it with SIGTTOU. Every app then "hangs", which is a fault of this script.
-    DIAG_REPORT="$OUT" DIAG_HOLD="$HOLD" DIAG_MODE="$mode" TEXTUAL_LOG="$tlog" \
+    DIAG_REPORT="$OUT" DIAG_HOLD="$HOLD" DIAG_MODE="$mode" DIAG_APP="$APP" TEXTUAL_LOG="$tlog" \
         timeout --foreground "$((HOLD + 15))" "$VENV_PY" -X faulthandler "$PROBE"
     rc=$?
     # A run killed mid-frame can leave the terminal in the app's screen with no
@@ -322,7 +352,7 @@ run_mode() {  # run_mode MODE -- one timed run under the probe
 }
 
 run_mode normal
-run_mode demo
+[ "$APP" != settuings ] || run_mode demo
 run_mode minimal
 
 r ""

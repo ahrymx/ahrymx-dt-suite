@@ -456,6 +456,33 @@ a test file cannot report on itself, so the guards that used to skip now fail,
 and `conf_run` refuses a name that does not resolve instead of `cd`-ing into an
 empty string.
 
+## `./diagnose`
+
+```sh
+./diagnose settuings     # or flatpaks, devpods, rsynctui
+```
+
+For when one of the Textual apps opens and closes at once, or flashes a Python
+error, on a machine you cannot easily copy output off. Run it in a terminal
+there; it writes one file, `<app>-diagnose-<host>-<time>.txt` at the repo root
+(`--out FILE` to choose), changes nothing, and needs no key pressed. Bring the
+file back instead of typing commands across.
+
+1. **Where it ran:** distro, terminal, session, locale, kitty and Python.
+2. **The copy of the repo:** `git status` if there is a `.git`, and any empty,
+   NUL-filled or unparseable file in `lib/` or the app's source — what a copy
+   off a USB stick pulled too early looks like.
+3. **The install:** the launcher, whether the venv imports the app (with the
+   error if not), empty or NUL-filled files in the venv, the installed copy
+   against the source, and the crash log.
+4. **Timed runs:** the app, settuings' `--demo`, and a minimal Textual app, each
+   under a probe around Textual's `App.run` and `App.exit`. Every run ends in a
+   verdict — stayed up, ended by itself (with the stack of whatever asked it
+   to), crashed on an exception (with the traceback), or `main()` returned
+   before the app started. A run still up after four seconds counts as working.
+
+It does not import the app to describe the app, since that code is the suspect.
+
 ## Adding a package
 
 **Pick the scope first**, because it decides most of what follows: `system/` if
@@ -570,6 +597,7 @@ the previous one's backend.
 ```
 bootstrap              pick from a checklist, or install everything in order
 check                  run every verification
+diagnose               one-file report on why a Textual app will not stay open
 lib/common.sh          installer library: modes, backups, ownership, uninstall
 lib/meta.sh            package.meta parser, the scope resolver, the sort
 lib/pkgmgr.sh          os-release detection and the apt backend

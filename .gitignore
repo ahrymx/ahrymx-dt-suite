@@ -36,8 +36,8 @@ home/ahrymx.wf-record-yad/recordings/
 # Backups made by the installers (<name>.bak.<timestamp>).
 *.bak.*
 
-# Reports from home/ahrymx.settuings/diagnose.sh.
-settuings-diagnose-*.txt
+# Reports from ./diagnose.
+*-diagnose-*.txt
 
 # ---- Screenshots -------------------------------------------------------------
 # Dated screenshots from dev sessions. Deliberately NOT a blanket *.png:

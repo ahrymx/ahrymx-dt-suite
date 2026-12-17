@@ -123,26 +123,13 @@ package's.
 ## When it opens and closes at once
 
 ```bash
-home/ahrymx.settuings/diagnose.sh
+./diagnose settuings
 ```
 
-Run it from a terminal on the machine where it happens. It writes one report,
-`settuings-diagnose-<host>-<time>.txt` at the repo root (`--out FILE` to put it
-elsewhere), and changes nothing. The report covers:
-
-1. the terminal, session and locale it ran in;
-2. whether this copy of the repo is damaged: `git status`, and any empty,
-   NUL-filled or unparseable file in `lib/` or the settuings source, which is
-   what a copy off a USB stick pulled too early looks like;
-3. the install: the launcher, the venv's Python and Textual, and whether the
-   installed copy still matches the source;
-4. three timed runs (settuings, `settuings --demo`, and a minimal Textual app),
-   each with a verdict: stayed up, ended by itself (with the stack of whatever
-   asked it to exit), or returned before the app started.
-
-A run still up after four seconds counts as working and is stopped, so it needs
-no keys pressed. It does not import settuings to describe settuings, because
-that code is the suspect.
+From the repo root, in a terminal on the machine where it happens. It writes one report
+file and changes nothing; see [`./diagnose`](../../README.md#diagnose) in the root README
+for what the report covers. It found the fault this section is named after: a venv whose
+files were all present and empty, which the installer now rebuilds by itself.
 
 ## Usage
 
