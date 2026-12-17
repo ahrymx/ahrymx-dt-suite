@@ -207,6 +207,7 @@ PACKAGE ahrymx.kitty-plugins
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_cli.py
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_conflicts.py
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_exporter.py
+      f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_kitten_loader.py
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_parser.py
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_presets.py
       f @SCRATCH@/othermode/config/kitty/kittens/keybindings/tests/test_tui.py

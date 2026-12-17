@@ -8,8 +8,13 @@ import sys
 from pathlib import Path
 from typing import Any, List, Optional
 
-# Ensure package is in sys.path when invoked directly
-PLUGIN_DIR = Path(__file__).resolve().parent
+# Ensure package is in sys.path when invoked directly.
+#
+# Not __file__: kitty runs a custom kitten by compiling its source and exec'ing
+# it in a fresh dict holding only __name__, so __file__ is undefined there and
+# the kitten died on Ctrl+Shift+K with "name '__file__' is not defined". The
+# path kitty compiled it under is on the code object either way.
+PLUGIN_DIR = Path(sys._getframe().f_code.co_filename).resolve().parent
 if str(PLUGIN_DIR) not in sys.path:
     sys.path.insert(0, str(PLUGIN_DIR))
 
