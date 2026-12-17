@@ -107,6 +107,7 @@ pkg_probe() {
         # No command of their own: a set of files, and a stdlib module.
         fonts-font-awesome) printf '' ;;
         fonts-jetbrains-mono) printf '' ;;
+        fonts-noto-color-emoji) printf '' ;;
         python3-venv)       printf '' ;;
         # The common case: the package is named after its command.
         *)                  printf '%s' "$1" ;;

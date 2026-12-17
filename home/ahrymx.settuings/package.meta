@@ -2,7 +2,7 @@ name: ahrymx.settuings
 area: control
 summary: Terminal UI for system, audio, network and window manager settings
 surface: any
-deps: python3 python3-venv
+deps: python3 python3-venv fonts-noto-color-emoji
 deps-optional: pulseaudio-utils wireplumber bluez network-manager libglib2.0-bin udisks2 smartmontools lm-sensors pciutils
 install: install.sh
 install-args: -y

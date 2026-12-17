@@ -765,6 +765,16 @@ if [ "$LIB_DRY" -eq 0 ]; then
     fi
 fi
 
+# The menu and page icons are emoji (🔋 🔊 🖥 🪟 ...). A fresh Debian install has
+# no emoji font, and the terminal then draws every one as an empty box -- the
+# app works, it just looks broken. Asked of fontconfig by code point: U+1F50B
+# is the battery, one of the icons, and any colour emoji font has it.
+if [ "$LIB_DRY" -eq 0 ] && command -v fc-list >/dev/null 2>&1 \
+        && [ -z "$(fc-list ':charset=1f50b' family 2>/dev/null)" ]; then
+    log_warn "No emoji font is installed, so settuings' icons will show as boxes."
+    log_info "Install one: sudo apt install fonts-noto-color-emoji"
+fi
+
 # PATH check
 case ":${PATH}:" in
     *:"${BIN_DIR}":*)

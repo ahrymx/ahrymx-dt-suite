@@ -75,8 +75,12 @@ between two packages in this repo, and both sides of it are asserted by
 ## Dependencies
 
 ```bash
-sudo apt install python3 python3-venv
+sudo apt install python3 python3-venv fonts-noto-color-emoji
 ```
+
+`fonts-noto-color-emoji` is for the icons: the menu and every page heading use
+emoji (🔋 🔊 🖥 🪟 …), and a fresh Debian install has no font with them, so the
+terminal draws empty boxes. The installer warns when no emoji font is found.
 
 `python3-venv` is the one people are missing: without it the installer cannot build the
 environment, and `./check.sh` warns about exactly that. Everything the TUI drives is

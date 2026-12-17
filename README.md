@@ -88,7 +88,7 @@ are what it is shaped for.
 
 | Package | Area | What it does | Needs | System packages | Surface |
 | --- | --- | --- | --- | --- | --- |
-| `ahrymx.settuings` | control | Terminal UI for system, audio, network and window manager settings | — | `python3`, `python3-venv`; optional `pulseaudio-utils`, `wireplumber`, `bluez`, `network-manager`, `libglib2.0-bin` | any |
+| `ahrymx.settuings` | control | Terminal UI for system, audio, network and window manager settings | — | `python3`, `python3-venv`, `fonts-noto-color-emoji`; optional `pulseaudio-utils`, `wireplumber`, `bluez`, `network-manager`, `libglib2.0-bin` | any |
 | `ahrymx.waybar` | desktop | Floating pill status bar for sway, wired to settuings | `ahrymx.settuings`, `ahrymx.wf-record-yad` | `waybar`, `fonts-jetbrains-mono`, `fonts-font-awesome` (icon font shipped); optional `lm-sensors`, `jq` | wayland |
 | `ahrymx.usb-notify` | desktop | Desktop notifications when a removable drive is plugged in or pulled out | — | `python3`, `libnotify-bin`, `udev`, `util-linux`; optional `systemd` | any |
 | `ahrymx.wf-record-yad` | desktop | Screen recording front end for wf-recorder, with a yad dialog | — | `wf-recorder`, `yad`; optional `slurp`, `jq`, `pulseaudio-utils`, `wl-clipboard`, `libnotify-bin` | wayland |
