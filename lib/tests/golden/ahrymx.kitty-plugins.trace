@@ -8,11 +8,14 @@ PACKAGE ahrymx.kitty-plugins
       would: ln -s -- @REPO@/home/ahrymx.kitty-plugins @SCRATCH@/clean/config/kitty/kittens/keybindings
       would: add a kitty-plugins block to @SCRATCH@/clean/config/kitty/kitty.conf
         | map ctrl+shift+k kitten kittens/keybindings/keybindings.py
+        | map ctrl+shift+kp_divide   new_tab
+        | map ctrl+shift+kp_multiply close_tab
     Dependencies:
     @HOST-DEPENDENCY-REPORT@
     
     Done.
       Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Ctrl+Shift+numpad / opens a tab, Ctrl+Shift+numpad * closes it (Ctrl+Shift+F5 reloads the config).
       Standalone CLI: python3 @REPO@/home/ahrymx.kitty-plugins/keybindings.py list
   [filesystem after dry-run]
     [@SCRATCH@/clean/config]
@@ -27,6 +30,7 @@ PACKAGE ahrymx.kitty-plugins
     
     Done.
       Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Ctrl+Shift+numpad / opens a tab, Ctrl+Shift+numpad * closes it (Ctrl+Shift+F5 reloads the config).
       Standalone CLI: python3 @REPO@/home/ahrymx.kitty-plugins/keybindings.py list
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/kitty
@@ -43,6 +47,7 @@ PACKAGE ahrymx.kitty-plugins
     
     Done.
       Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Ctrl+Shift+numpad / opens a tab, Ctrl+Shift+numpad * closes it (Ctrl+Shift+F5 reloads the config).
       Standalone CLI: python3 @REPO@/home/ahrymx.kitty-plugins/keybindings.py list
   [@SCRATCH@/clean/config]
     d @SCRATCH@/clean/config/kitty
@@ -111,6 +116,7 @@ PACKAGE ahrymx.kitty-plugins
     
     Done.
       Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Ctrl+Shift+numpad / opens a tab, Ctrl+Shift+numpad * closes it (Ctrl+Shift+F5 reloads the config).
       Standalone CLI: python3 @REPO@/home/ahrymx.kitty-plugins/keybindings.py list
   [filesystem]
     [@SCRATCH@/seeded/config]
@@ -166,6 +172,7 @@ PACKAGE ahrymx.kitty-plugins
     
     Done.
       Press ctrl+shift+k in Kitty to open the Keybindings Manager.
+      Ctrl+Shift+numpad / opens a tab, Ctrl+Shift+numpad * closes it (Ctrl+Shift+F5 reloads the config).
       Standalone CLI: python3 @REPO@/home/ahrymx.kitty-plugins/keybindings.py list
   [filesystem]
     [@SCRATCH@/othermode/config]

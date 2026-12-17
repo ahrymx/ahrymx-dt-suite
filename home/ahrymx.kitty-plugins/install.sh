@@ -11,6 +11,9 @@
 #   ./install.sh --status     report whether each destination is installed
 #   ./install.sh --payload    list what this package would place
 #
+# The block also maps Ctrl+Shift+numpad-/ to new_tab and Ctrl+Shift+numpad-*
+# to close_tab.
+#
 # kitty.conf is edited only inside a marker-delimited block, so uninstall can
 # take out exactly its own lines, and anything already in place is moved aside
 # to <name>.bak.<timestamp> rather than overwritten.
@@ -162,8 +165,13 @@ if [ ! -x "$SCRIPT_DIR/keybindings.py" ]; then
 fi
 
 remove_legacy_mapping
+# The tab keys ride in the same block: they are the user's own (numpad / opens
+# a tab, numpad * closes one), and a fresh machine without them sent the keys
+# through to the shell, which printed the unclaimed key's tail as ";6u".
 lib_block_install "$BLOCK_NAME" "$conf" \
-    "map $key kitten kittens/keybindings/keybindings.py"
+    "map $key kitten kittens/keybindings/keybindings.py
+map ctrl+shift+kp_divide   new_tab
+map ctrl+shift+kp_multiply close_tab"
 
 # ==============================================================================
 # What the kitten expects to find on the system
@@ -180,4 +188,5 @@ fi
 say
 say "Done."
 say "  Press $key in Kitty to open the Keybindings Manager."
+say "  Ctrl+Shift+numpad / opens a tab, Ctrl+Shift+numpad * closes it (Ctrl+Shift+F5 reloads the config)."
 say "  Standalone CLI: python3 $SCRIPT_DIR/keybindings.py list"

@@ -55,8 +55,13 @@ map ctrl+shift+k kitten /path/to/linux_configs_n_scripts/home/ahrymx.kitty-plugi
 
 ```
 ~/.config/kitty/kittens/keybindings    this package, linked (or copied)
-~/.config/kitty/kitty.conf             one marked block holding the map line
+~/.config/kitty/kitty.conf             one marked block holding the map lines
 ```
+
+The block holds three mappings: the kitten on Ctrl+Shift+K (or `--key`), and the tab
+keys — Ctrl+Shift+numpad `/` opens a tab (`new_tab`), Ctrl+Shift+numpad `*` closes it
+(`close_tab`). Without them a fresh kitty passes those keys to the shell, which prints
+`;6u`. Uninstall takes the whole block out and leaves the rest of `kitty.conf` alone.
 
 `./install.sh --payload` prints the list for the paths you are actually using. It is the
 same declaration install, uninstall and `--status` all read, so it cannot drift from what
