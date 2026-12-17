@@ -138,6 +138,36 @@ if [ ! -x "$VENV_PY" ]; then
     r "    nothing below can run; reinstall with ./bootstrap settuings"
 else
     cmd "venv python" "$VENV_PY" -c 'import sys; print(sys.version)'
+    # The question the launcher really asks. An empty file imports without a
+    # word, so `import textual` proves nothing; importing a NAME from it does.
+    cmd "does it import (no output = yes)" "$VENV_PY" -I -c \
+        'from textual.app import App; from settuings.cli import main'
+    # A venv written and then lost to a power cut keeps every file and none of
+    # their contents. Empty __init__.py files are normal, so the count alone is
+    # not the verdict; the files named after it are the ones that must not be.
+    python3 -I - "$APP_DIR/venv" >> "$OUT" 2>&1 <<'PY'
+import pathlib, sys
+venv = pathlib.Path(sys.argv[1])
+files = [p for p in venv.rglob("*") if p.is_file() and not p.is_symlink()]
+empty = [p for p in files if p.stat().st_size == 0]
+nul = [p for p in files if p.stat().st_size and b"\0" in p.read_bytes()[:65536] and p.suffix in (".py", "")]
+print(f"--- venv files: {len(files)}, empty: {len(empty)}, NUL-filled text: {len(nul)}")
+site = next(venv.glob("lib/python3*/site-packages"), None)
+key = [venv / "bin/settuings"]
+if site:
+    key += [site / "settuings/cli.py", site / "settuings/ui/app.py",
+            site / "textual/app.py", site / "rich/console.py", site / "pip/__main__.py"]
+for p in key:
+    if not p.exists():
+        state = "missing"
+    elif p.stat().st_size == 0:
+        state = "EMPTY"
+    elif b"\0" in p.read_bytes()[:65536]:
+        state = "NUL BYTES"
+    else:
+        state = f"{p.stat().st_size} bytes"
+    print(f"    {state:<12} {p.relative_to(venv)}")
+PY
     cmd "packages" "$VENV_PY" -m pip list --disable-pip-version-check
     # pip installs a copy, not a link, so the venv can hold something other
     # than what the repo says -- an older install, or a damaged one.
@@ -182,8 +212,15 @@ def sys_exit_spy(code=None):
     real_exit(code)
 sys.exit = sys_exit_spy
 
-import textual, textual.app as ta
-log("textual", textual.__version__, "from", os.path.dirname(textual.__file__))
+try:
+    import textual, textual.app as ta
+    log("textual", textual.__version__, "from", os.path.dirname(textual.__file__))
+    ta.App
+except BaseException:
+    # Raised before any app could start, so nothing below would say why.
+    log("VERDICT: Textual itself cannot be imported from this venv:")
+    report.write(traceback.format_exc())
+    real_exit(1)
 
 real_run, real_app_exit = ta.App.run, ta.App.exit
 

@@ -507,6 +507,21 @@ fi
 
 VENV_PATH="${APP_DIR}/venv"
 
+# Does the venv run settuings? Asked by name, not by file presence: an install
+# cut short by a power loss left every file in a venv in place and empty, and
+# an empty file imports without error -- `import textual` worked, `from
+# textual.app import App` cannot. The empty bin/settuings that went with it
+# exited 0 on every launch, so settuings "opened and closed instantly".
+venv_runs() {
+    "${VENV_PATH}/bin/python" -c 'from textual.app import App; from settuings.cli import main' \
+        >/dev/null 2>&1
+}
+# pip is only used by the python3 -m venv strategy below. An empty pip runs,
+# prints nothing and exits 0, so "installed" would be reported over nothing.
+venv_pip_runs() {
+    "${VENV_PATH}/bin/python" -m pip --version 2>/dev/null | grep -q '^pip '
+}
+
 # Throw away setuptools' intermediate tree before building anything.
 #
 # pip builds a local directory in place, and setuptools' build_py copies a
@@ -524,6 +539,16 @@ if [ "$LIB_DRY" -eq 1 ]; then
     echo "  would: remove stale build tree ${SCRIPT_DIR}/build"
 else
     rm -rf -- "${SCRIPT_DIR}/build" "${SCRIPT_DIR}"/*.egg-info
+fi
+
+# A venv that is there but does not run is rebuilt rather than reused: both
+# strategies below install INTO an existing venv, and neither repairs files it
+# believes are already in place.
+if [ "$LIB_DRY" -eq 0 ] && [ -d "${VENV_PATH}" ]; then
+    if ! venv_runs || { ! command -v uv >/dev/null 2>&1 && ! venv_pip_runs; }; then
+        log_warn "The virtual environment at ${VENV_PATH} does not run (damaged or incomplete); rebuilding it."
+        rm -rf -- "${VENV_PATH}"
+    fi
 fi
 
 # Building the venv is the one step a dry run cannot usefully simulate: it
@@ -566,6 +591,15 @@ else
     "${VENV_PATH}/bin/pip" install -q --upgrade pip
     "${VENV_PATH}/bin/pip" install --no-cache-dir -q --force-reinstall --no-deps "${SCRIPT_DIR}"
     "${VENV_PATH}/bin/pip" install --no-cache-dir -q "${SCRIPT_DIR}"
+fi
+
+# Proof the install runs, before a launcher is written that points at it.
+if [ "$LIB_DRY" -eq 0 ] && ! venv_runs; then
+    log_error "settuings was installed into ${VENV_PATH} but does not import:"
+    "${VENV_PATH}/bin/python" -c 'from textual.app import App; from settuings.cli import main' 2>&1 \
+        | tail -5 | sed 's/^/    /'
+    log_info "Remove ${VENV_PATH} and run this installer again."
+    exit 1
 fi
 
 # ------------------------------------------------------------------------------
@@ -720,8 +754,15 @@ echo ""
 # Verify launcher execution. Skipped on a dry run: the launcher was not
 # written, and executing a leftover one from an earlier install would be a
 # real side effect in a mode that promises none.
-if [ "$LIB_DRY" -eq 0 ] && "${LAUNCHER_PATH}" --list-backends >/dev/null 2>&1; then
-    log_success "Verified executable: ${LAUNCHER_PATH} is working properly."
+#
+# Judged by what it prints, not by its exit code: an empty bin/settuings in a
+# damaged venv exits 0 too, and this line used to call that "working properly".
+if [ "$LIB_DRY" -eq 0 ]; then
+    if "${LAUNCHER_PATH}" --list-backends 2>/dev/null | grep -q 'Registered Window Manager Backends'; then
+        log_success "Verified executable: ${LAUNCHER_PATH} is working properly."
+    else
+        log_warn "${LAUNCHER_PATH} --list-backends did not answer; run it by hand to see why."
+    fi
 fi
 
 # PATH check
